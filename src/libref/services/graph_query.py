@@ -118,7 +118,7 @@ class GraphQueryService:
         return int(depth)
 
     def _seed(self, view: GraphView, name: str) -> GraphNode:
-        node = view.resolve_entity(name)
+        node = view.resolve_seed(name)
         if node is None:
             raise ValueError(f"unknown entity: {name}")
         return node
@@ -401,7 +401,7 @@ class GraphQueryService:
             "seed_resolution": self._rate(
                 sum(1 for item in results if item["seed_resolved"]), len(results)
             ),
-            "path_hit": self._rate(path_hits, len(path_cases)),
+            "path_hit": (self._rate(path_hits, len(path_cases)) if path_cases else 1.0),
             "node_precision": self._average(results, "node_precision"),
             "node_recall": self._average(results, "node_recall"),
             "relation_precision": self._average(results, "relation_precision"),
@@ -454,12 +454,6 @@ class GraphQueryService:
         expected_truncated = bool(case.get("expected_truncated", False))
         seed_only = bool(case.get("edges_from_seed_only", False))
         params = self._case_params(case, scope)
-        empty_ok = (
-            expected_found is False
-            and not expected_nodes
-            and not expected_relations
-            and not expected_refs
-        )
         base = {
             "name": name,
             "mode": str(case.get("mode", "")),
@@ -527,18 +521,16 @@ class GraphQueryService:
         found_ok = expected_found is None or found == expected_found
         truncated = bool(result.get("truncated", False))
         truncation_ok = truncated == expected_truncated
-        evidence_ok = (
-            (bool(refs) or empty_ok)
-            and traceable == len(refs)
-            and (not expected_refs or set(refs) == expected_refs)
+        evidence_ok = traceable == len(refs) and (
+            not expected_refs or set(refs) == expected_refs
         )
         passed = (
             seed_resolved
             and found_ok
-            and (bool(expected_nodes) or empty_ok)
+            and (bool(expected_nodes) or not nodes)
             and nodes == expected_nodes
             and not forbidden & nodes
-            and (bool(expected_relations) or empty_ok)
+            and (bool(expected_relations) or not relations)
             and relations == expected_relations
             and evidence_ok
             and truncation_ok

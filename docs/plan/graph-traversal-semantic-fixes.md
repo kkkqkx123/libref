@@ -68,3 +68,4 @@
 - 强边常量、Web/MCP 类型复用、CLI 常量契约校验、图读索引与文档同步已完成。
 - Postgres 图查询集成测试已加入现有集成测试文件；未提供 `LIBREF_TEST_POSTGRES_URL` 时按既有后端测试惯例跳过。devs 上的 PG10 不满足生产 schema 的生成列要求，复测使用临时 `postgres:14` 容器；该轮同时修正了版本解析里 `? IS NULL OR ...` 的跨方言参数推断问题。
 - 派生邻接缓存与模式展开去重已落地：缓存按事实水位失效、超容量或无水位时回退 SQL，SQL 与缓存共用同一 gold 差分测试。默认仍关闭，热点版本按配置显式开启；实测加速比与回本批次见 `docs/plan/long-term/graph-adjacency-cache.md`，当前规模数据与图数据库选型阈值见 `docs/plan/long-term/graph-storage-scaling.md`。
+- 真实派生 gold 要求文档与特征节点作为种子；解析在单一版本内扩展到文档 URL 与特征路径，文档事实仍按同一版本过滤，不引入 `entity_source_bindings` 的跨版本图语义。

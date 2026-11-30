@@ -89,4 +89,5 @@
 - 配置新增 `graph_max_depth`、`graph_max_nodes`、`graph_max_fanout`、`graph_pattern_limit`、`graph_query_budget`，不新增排序权重。
 - 集成测试与 gold 集合覆盖强边、弱边、歧义边与冲突边默认排除、调用路径方向、有序模式、社区兄弟实体、文件级影响面、profile 隔离与 Web 出口。
 - 审核导出由 `tools/export_graph_audit.py` 生成，同时给出 JSON 与 Markdown 报告：按稳定节点 ID 精确判定节点、关系、证据出处、种子解析和截断状态，并汇总匹配率、路径命中率、节点/关系精确率与召回率；默认不写质量门禁，显式 `--strict` 才以退出码表达结果。
+- 种子解析在单一版本内支持 API 限定名、文档 URL 与特征路径，文档 URL 展开同页所有块；不引入跨版本绑定查询。
 - 完整问题清单、修改方案与落地状态见 `docs/plan/graph-traversal-completion.md`；语义一致性复核见同目录的图遍历查询语义修正文档；调研资料归档在 `docs/research/`。

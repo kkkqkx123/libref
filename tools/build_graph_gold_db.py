@@ -53,7 +53,14 @@ PROFILE_TABLES = (
     "cluster_labels",
     "pattern_labels",
 )
-DATASET_MEMBERS = frozenset({"graph-gold.db", "graph-gold.manifest.json"})
+DATASET_MEMBERS = frozenset(
+    {
+        "graph-gold.db",
+        "graph-gold.manifest.json",
+        "graph-gold.db-shm",
+        "graph-gold.db-wal",
+    }
+)
 _MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 
@@ -84,9 +91,7 @@ def _has_column(conn, table: str, column: str) -> bool:
     )
 
 
-def _binding(
-    conn, library: str, doc_version: str, tenant_id: str
-) -> dict[str, Any]:
+def _binding(conn, library: str, doc_version: str, tenant_id: str) -> dict[str, Any]:
     row = conn.execute(
         "SELECT b.doc_version_id, b.source_version_id, dv.version, sv.version,"
         " l.ecosystem FROM entity_source_bindings b"
@@ -210,15 +215,66 @@ def _markdown_links(raw: str) -> list[str]:
     return links
 
 
+def _canonical_doc_url(
+    target: str, known: set[str], tails: dict[tuple[str, str], set[str]], crawl_key
+) -> str:
+    """Map a captured cross-version URL to the archived page when unambiguous."""
+    key = crawl_key(target)
+    if key in known:
+        return key
+    parts = urlsplit(key)
+    segments = [segment for segment in parts.path.split("/") if segment]
+    if len(segments) < 2:
+        return key
+    tail = "/" + "/".join(segments[1:])
+    candidates = tails.get((parts.netloc, tail), set())
+    if len(candidates) == 1:
+        return next(iter(candidates))
+    return key
+
+
+TYPE_KINDS = ("class", "interface", "enum", "annotation")
+
+
+def _normalize_bases(conn, version_id: int) -> int:
+    """Expand short base names to unique type rows inside the derived copy."""
+    changed = 0
+    for row in conn.execute(
+        "SELECT id, bases FROM api_entities WHERE version_id=? AND bases != '[]'",
+        (version_id,),
+    ).fetchall():
+        try:
+            bases = [str(name) for name in json.loads(str(row[1]))]
+        except ValueError:
+            continue
+        resolved: list[str] = []
+        for base in bases:
+            candidates = conn.execute(
+                "SELECT qualified_name FROM api_entities"
+                " WHERE version_id=? AND kind IN (?,?,?,?)"
+                " AND (qualified_name=? OR qualified_name LIKE ?)",
+                (version_id, *TYPE_KINDS, base, f"%.{base}"),
+            ).fetchall()
+            resolved.append(str(candidates[0][0]) if len(candidates) == 1 else base)
+        updated = json.dumps(resolved, ensure_ascii=False)
+        if updated != str(row[1]):
+            conn.execute(
+                "UPDATE api_entities SET bases=? WHERE id=?", (updated, int(row[0]))
+            )
+            changed += 1
+    return changed
+
+
 def _extract_links(
     conn, library: str, doc_version: str, source_version_id: int, tenant_id: str
 ) -> int:
+    from tests.e2e.bench import archive as bench_archive
+    from tests.e2e.bench.fakes import bench_settings
+
     from libref.crawler.scope import crawl_key
     from libref.services.docs.links import replace_version_edges
     from libref.services.docs.page_pipeline import PagePipeline
     from libref.text.normalize import classify_content
-    from tests.e2e.bench import archive as bench_archive
-    from tests.e2e.bench.fakes import bench_settings
 
     entry = next(
         (
@@ -236,6 +292,20 @@ def _extract_links(
     payload = bench_archive.payload_path(entry, meta)
     settings = bench_settings(ROOT / "tests/e2e/bench/data/graph-gold.db")
     pipeline = PagePipeline(settings)
+    known = {
+        str(row[0])
+        for row in conn.execute(
+            "SELECT url FROM documents WHERE version_id=?", (source_version_id,)
+        )
+    }
+    tails: dict[tuple[str, str], set[str]] = {}
+    for url in known:
+        parts = urlsplit(url)
+        segments = [segment for segment in parts.path.split("/") if segment]
+        if len(segments) < 2:
+            continue
+        tail = "/" + "/".join(segments[1:])
+        tails.setdefault((parts.netloc, tail), set()).add(url)
     edges: dict[str, set[tuple[str, str]]] = {}
     for row in bench_archive.iter_pages(payload):
         url = str(row["url"])
@@ -256,10 +326,10 @@ def _extract_links(
         host = urlsplit(url).netloc
         for href in links:
             target = urljoin(url, href)
-            key = crawl_key(target)
+            key = _canonical_doc_url(target, known, tails, crawl_key)
             if not key:
                 continue
-            external = bool(urlsplit(target).netloc) and urlsplit(target).netloc != host
+            external = bool(urlsplit(key).netloc) and urlsplit(key).netloc != host
             dsts.add((key, "external" if external else "internal"))
     library_id = conn.execute(
         "SELECT id FROM libraries WHERE name=?", (library,)
@@ -293,13 +363,12 @@ def build(
         profile_map = _profile_map(conn, doc_version_id, source_version_id, tenant_id)
         _remap_profiles(conn, profile_map, doc_version_id, tenant_id)
         counts = _remap_versions(conn, doc_version_id, source_version_id, tenant_id)
+        normalized_bases = _normalize_bases(conn, source_version_id)
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_graph_gold_documents_url"
             " ON documents(version_id, url)"
         )
-        links = _extract_links(
-            conn, library, doc_version, source_version_id, tenant_id
-        )
+        links = _extract_links(conn, library, doc_version, source_version_id, tenant_id)
         conn.execute(
             "DELETE FROM entity_source_bindings WHERE doc_version_id=?"
             " AND source_version_id=? AND tenant_id=?",
@@ -318,7 +387,12 @@ def build(
         "profile_map": {str(k): v for k, v in sorted(profile_map.items())},
         "remapped_rows": counts,
         "doc_link_edges": links,
-        "derived_indexes": ["idx_graph_gold_documents_url"],
+        "normalized_base_rows": normalized_bases,
+        "derived_indexes": [
+            "idx_graph_gold_documents_url",
+            "cross-version document links mapped to archived pages",
+            "short base names expanded to unique type qualified names",
+        ],
         "elapsed_ms": int((time.monotonic() - started) * 1000),
     }
     (out_dir / "graph-gold.manifest.json").write_text(

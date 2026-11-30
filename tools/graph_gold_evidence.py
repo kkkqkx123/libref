@@ -182,11 +182,11 @@ def collect(
             break
     parents = _rows(
         conn,
-        """SELECT id, path, parent FROM feature_nodes
-           WHERE version_id=? AND parent != ''
+        """SELECT fn.id, fn.path, fn.parent FROM feature_nodes fn
+           WHERE fn.version_id=? AND fn.parent != ''
              AND EXISTS (SELECT 1 FROM feature_nodes p
-                         WHERE p.version_id=? AND p.path=parent)
-           ORDER BY id LIMIT 12""",
+                         WHERE p.version_id=? AND p.path=fn.parent)
+           ORDER BY fn.id LIMIT 12""",
         (version_id, version_id),
     )
     doc_links = _rows(
@@ -195,8 +195,11 @@ def collect(
            WHERE version_id=?
              AND EXISTS (SELECT 1 FROM documents s
                          WHERE s.version_id=? AND s.url=src_url)
+             AND EXISTS (SELECT 1 FROM documents d
+                         WHERE d.version_id=? AND d.url=dst_url)
+             AND src_url != dst_url
            ORDER BY id LIMIT 12""",
-        (version_id, version_id),
+        (version_id, version_id, version_id),
     )
     if not doc_only:
         for row in conn.execute(
@@ -253,7 +256,15 @@ def render(
     ]
     if not doc_only:
         lines.append(f"- conflict-excluded calls: {inventory['review_excluded_calls']}")
-    lines.extend(["", "## Call candidates", "", "| Direction | Entity | ID | Calls | First call row |", "|---|---|---:|---:|---:|"])
+    lines.extend(
+        [
+            "",
+            "## Call candidates",
+            "",
+            "| Direction | Entity | ID | Calls | First call row |",
+            "|---|---|---:|---:|---:|",
+        ]
+    )
     if not doc_only:
         for direction, key in (("in", "call_inbound"), ("out", "call_outbound")):
             for row in inventory[key]:
@@ -301,9 +312,7 @@ def render(
             f"| member | {row['cluster_id']} | {row['qualified_name']} | {row['row_id']} |"
         )
     for row in inventory["parents"]:
-        lines.append(
-            f"| parent | {row['parent']} | {row['path']} | {row['id']} |"
-        )
+        lines.append(f"| parent | {row['parent']} | {row['path']} | {row['id']} |")
     for row in inventory["doc_links"]:
         lines.append(
             f"| doc_link | {row['src_url']} | {row['dst_url']} | {row['id']} |"
@@ -343,9 +352,7 @@ def main() -> int:
         version_id, profile_id = _scope(
             conn, args.library, args.version, args.tenant_id
         )
-        inventory = collect(
-            conn, version_id, profile_id, doc_only=args.doc_only
-        )
+        inventory = collect(conn, version_id, profile_id, doc_only=args.doc_only)
     finally:
         conn.close()
     args.out_dir.mkdir(parents=True, exist_ok=True)

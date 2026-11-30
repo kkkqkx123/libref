@@ -15,6 +15,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field
 
@@ -699,6 +700,34 @@ class GraphView:
         self._add_node(matches[0])
         return matches[0]
 
+    def resolve_seed(self, name: str) -> GraphNode | None:
+        """Resolve an API name, document URL, or feature path inside this scope."""
+        api = self.resolve_entity(name)
+        if api is not None:
+            return api
+        text = str(name).strip()
+        if urlsplit(text).scheme in ("http", "https") and text:
+            docs = self._docs_by_url(text)
+            if docs:
+                return docs[0]
+            return None
+        if not self._profile_ids:
+            return None
+        tenant, params = self._tenant_sql("feature_nodes")
+        row = self._conn.execute(
+            "SELECT id FROM feature_nodes"
+            f" WHERE path = ? AND {self._version_sql()} AND {self._profile_sql()}{tenant}"
+            " ORDER BY id LIMIT 1",
+            [text, *self._version_ids, *self._profile_ids, *params],
+        ).fetchone()
+        if row is None:
+            return None
+        feature = self._feature_node(
+            text, self.version_id, int(self._profile_ids[0]), int(row[0])
+        )
+        self._add_node(feature)
+        return feature
+
     def _doc_by_id(self, doc_id: int) -> GraphNode | None:
         cached = self._nodes.get(f"doc:{doc_id}")
         if cached is not None:
@@ -1284,15 +1313,23 @@ class GraphView:
         if node.source_id is None or node.version_id is None:
             return []
         out: list[GraphEdge] = []
+        doc_ids = [
+            int(block.source_id)
+            for block in self._docs_by_url(node.url)
+            if block.source_id is not None
+        ]
+        if not doc_ids:
+            return out
+        marks = ",".join("?" for _ in doc_ids)
         tenant, params = self._tenant_sql("doc_api_links")
         strong, strong_params = _strong_link_sql()
         rows = self._conn.execute(
             "SELECT id, api_entity_id, match_kind, confidence, version_id"
             " FROM doc_api_links"
-            f" WHERE document_id = ? AND {self._version_sql()}"
-            f" AND {strong}{tenant} ORDER BY confidence DESC LIMIT ?",
+            f" WHERE document_id IN ({marks}) AND {self._version_sql()}"
+            f" AND {strong}{tenant} ORDER BY confidence DESC, id LIMIT ?",
             [
-                node.source_id,
+                *doc_ids,
                 *self._version_ids,
                 *strong_params,
                 *params,
@@ -1344,19 +1381,29 @@ class GraphView:
         tenant, params = self._tenant_sql("doc_pattern_coverage")
         profile = self._profile_sql()
         covered = self._conn.execute(
-            "SELECT id, pattern_hash, pattern, covered_kind, support, version_id,"
-            " profile_id FROM doc_pattern_coverage"
-            f" WHERE document_id = ? AND {self._version_sql()} AND {profile}{tenant}"
-            " ORDER BY support DESC LIMIT ?",
+            "SELECT id, document_id, pattern_hash, pattern, covered_kind, support,"
+            " version_id, profile_id FROM doc_pattern_coverage"
+            f" WHERE document_id IN ({marks}) AND {self._version_sql()}"
+            f" AND {profile}{tenant}"
+            " ORDER BY support DESC, id LIMIT ?",
             [
-                node.source_id,
+                *doc_ids,
                 *self._version_ids,
                 *self._profile_ids,
                 *params,
                 self._max_fanout,
             ],
         ).fetchall()
-        for row_id, pattern_hash, raw, kind, support, version_id, profile_id in covered:
+        for (
+            row_id,
+            doc_id,
+            pattern_hash,
+            raw,
+            kind,
+            support,
+            version_id,
+            profile_id,
+        ) in covered:
             try:
                 names = [str(n) for n in json.loads(raw) if str(n)] if raw else []
             except ValueError:
@@ -1388,7 +1435,7 @@ class GraphView:
                         "covered_kind": str(kind),
                         "support": int(support or 0),
                         "consistency": self._consistency_for_doc(
-                            int(node.source_id), int(version_id), int(profile_id)
+                            int(doc_id), int(version_id), int(profile_id)
                         ),
                     },
                 )

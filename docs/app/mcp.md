@@ -30,7 +30,7 @@ MCP 出口面向模型，共二十九个工具。实现在 `src/libref/mcp_serve
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | mode | 否 | neighbors | `neighbors/path/usage/community/impact` |
-| entity | 是 | 无 | 限定名或唯一后缀 |
+| entity | 是 | 无 | API 限定名或唯一后缀、文档 URL、特征路径；均限定在当前库版本内 |
 | target | path 时必填 | 无 | 路径终点限定名；非 `path` 模式传入会返回参数错误 |
 | library/version | 是 | 无 | 库与版本坐标 |
 | ecosystem | 否 | 无 | 生态过滤 |
