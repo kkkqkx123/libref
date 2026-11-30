@@ -307,6 +307,7 @@ class FeatureReader:
         tenant_id: str | None = None,
         profile: str | None = None,
     ) -> dict[str, Any]:
+        from libref.config import setting_or_default
         from libref.mining.facets import score_facet_row
 
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
@@ -335,6 +336,7 @@ class FeatureReader:
             peer_rows=rows,
             total_calls=total_calls,
             total_scopes=total_scopes,
+            smoothing=float(setting_or_default(self._settings, "facet_lift_smoothing")),
         )
 
     def list_cluster_labels(

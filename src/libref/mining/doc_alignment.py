@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -19,6 +20,18 @@ MATCH_SYMBOL = "symbol"
 MATCH_SIGNATURE = "signature"
 MATCH_CONTEXT = "context_symbol"
 MATCH_FUZZY = "name_fuzzy"
+
+TIER_CALL = "call"
+TIER_SIGNATURE = "signature"
+TIER_CONTEXT = "context"
+TIER_FUZZY = "fuzzy"
+DEFAULT_THRESHOLDS = {
+    TIER_CALL: 0.4,
+    TIER_SIGNATURE: 0.4,
+    TIER_CONTEXT: 0.4,
+    TIER_FUZZY: 0.4,
+}
+QUALITY_KINDS = frozenset({MATCH_SYMBOL, MATCH_SIGNATURE, MATCH_CONTEXT})
 
 _KIND_RANK = {
     MATCH_SYMBOL: 4,
@@ -106,6 +119,7 @@ class ApiIndex:
     ambiguous_exact: set[str] = field(default_factory=set)
     names: dict[int, str] = field(default_factory=dict)
     parents: dict[int, str] = field(default_factory=dict)
+    parent_weights: dict[int, dict[str, float]] = field(default_factory=dict)
 
 
 def _short(name: str) -> str:
@@ -116,8 +130,14 @@ def _norm(name: str) -> str:
     return ident_snake_form(_short(name))
 
 
-def build_api_index(entities: list[dict[str, Any]]) -> ApiIndex:
-    """Index qualified names and normalized short names; ambiguous keys are dropped."""
+def build_api_index(
+    entities: list[dict[str, Any]], *, weighted: bool = False
+) -> ApiIndex:
+    """Index qualified names and normalized short names; ambiguous keys are dropped.
+
+    With weighting enabled, parent parts are scored by inverse document
+    frequency across this version's entities once, so queries stay cheap.
+    """
     index = ApiIndex()
     exact_counts: dict[str, set[int]] = {}
     fuzzy_counts: dict[str, set[int]] = {}
@@ -144,6 +164,20 @@ def build_api_index(entities: list[dict[str, Any]]) -> ApiIndex:
             index.fuzzy[key] = ordered
         else:
             index.ambiguous[key] = ordered
+    if weighted:
+        total = max(1, len(index.names))
+        document_frequency: dict[str, int] = {}
+        for name in index.names.values():
+            for part in set(name.split(".")):
+                document_frequency[part] = document_frequency.get(part, 0) + 1
+        weights = {
+            part: 1.0 + math.log((total + 1) / (count + 1))
+            for part, count in document_frequency.items()
+        }
+        for entity_id, parent in index.parents.items():
+            index.parent_weights[entity_id] = {
+                part: weights.get(part, 1.0) for part in parent.split(".") if part
+            }
     return index
 
 
@@ -158,9 +192,9 @@ def _context_tokens(block: dict[str, Any]) -> set[str]:
 
 
 def _contextual_candidate(
-    candidates: list[int], index: ApiIndex, words: set[str]
+    candidates: list[int], index: ApiIndex, words: set[str], *, weighted: bool = False
 ) -> int:
-    """Pick one ambiguous entity when a distinctive parent name appears nearby."""
+    """Pick one ambiguous entity only when one parent context wins outright."""
     parent_parts = {
         entity_id: {
             part for part in str(index.parents.get(entity_id) or "").split(".") if part
@@ -170,9 +204,14 @@ def _contextual_candidate(
     shared: set[str] = (
         set.intersection(*parent_parts.values()) if parent_parts else set()
     )
-    best: list[tuple[int, int]] = []
+    best: list[tuple[float, int]] = []
     for entity_id, parts in parent_parts.items():
-        score = len((parts - shared) & words)
+        distinct = (parts - shared) & words
+        if weighted:
+            weights = index.parent_weights.get(entity_id, {})
+            score = sum(weights.get(part, 1.0) for part in distinct)
+        else:
+            score = float(len(distinct))
         if score:
             best.append((score, entity_id))
     if not best:
@@ -198,10 +237,22 @@ def align_documents(
     index: ApiIndex,
     snippet_calls: list[dict[str, Any]],
     *,
-    min_confidence: float = 0.4,
+    thresholds: dict[str, float] | None = None,
+    weighted_context: bool = False,
+    public_names: set[str] | None = None,
     limit_per_block: int = 50,
 ) -> list[dict[str, Any]]:
-    """Match one document block to version entities using ordered evidence kinds."""
+    """Match one block to version entities using independent tiered gates.
+
+    Evidence kinds keep their precedence; only call evidence may name an
+    unexported internal path, and such an edge is not a judgement reference.
+    """
+    gates = dict(DEFAULT_THRESHOLDS)
+    if thresholds is not None:
+        unknown = set(thresholds) - set(gates)
+        if unknown:
+            raise ValueError(f"unknown alignment tiers: {sorted(unknown)}")
+        gates.update({key: float(value) for key, value in thresholds.items()})
     by_url: dict[str, list[dict[str, Any]]] = {}
     for call in snippet_calls:
         url = str(call.get("url") or "")
@@ -219,13 +270,18 @@ def align_documents(
 
         def offer(
             entity_id: int,
+            tier: str,
             kind: str,
             confidence: float,
             evidence: dict[str, Any],
             found=found,
             document_id=document_id,
         ) -> None:
-            if entity_id <= 0 or confidence < min_confidence:
+            if entity_id <= 0 or confidence < gates[tier]:
+                return
+            name = index.names.get(entity_id, "")
+            judgement = public_names is None or name in public_names
+            if not judgement and tier != TIER_CALL:
                 return
             previous = found.get(entity_id)
             if (
@@ -233,6 +289,8 @@ def align_documents(
                 and _KIND_RANK[previous["match_kind"]] >= _KIND_RANK[kind]
             ):
                 return
+            evidence = dict(evidence)
+            evidence["judgement_reference"] = judgement
             found[entity_id] = {
                 "document_id": document_id,
                 "api_entity_id": entity_id,
@@ -257,7 +315,7 @@ def align_documents(
                 continue
             if bind_kind == "name":
                 if name in context_words or _short(name) in context_words:
-                    offer(entity_id, MATCH_CONTEXT, 0.6, evidence)
+                    offer(entity_id, TIER_CONTEXT, MATCH_CONTEXT, 0.6, evidence)
                 continue
             tied = bool(call_hash and call_hash in hashes) or (
                 bool(name) and name in words and not hashes
@@ -267,19 +325,19 @@ def align_documents(
             base = (
                 1.0 if str(call.get("confidence", "EXTRACTED")) == "EXTRACTED" else 0.8
             )
-            offer(entity_id, MATCH_SYMBOL, base, evidence)
+            offer(entity_id, TIER_CALL, MATCH_SYMBOL, base, evidence)
         for name, entity_id in index.exact.items():
             if name.startswith("signature:"):
                 continue
             if name in words:
-                offer(entity_id, MATCH_SIGNATURE, 0.8, {"name": name})
+                offer(entity_id, TIER_SIGNATURE, MATCH_SIGNATURE, 0.8, {"name": name})
         for key, entity_ids in index.fuzzy.items():
             candidate = key.split(":", 1)[1]
             hit = (key.startswith("norm:") and candidate in norms) or (
                 key.startswith("short:") and candidate in words
             )
             if hit:
-                offer(entity_ids[0], MATCH_FUZZY, 0.4, {"name": candidate})
+                offer(entity_ids[0], TIER_FUZZY, MATCH_FUZZY, 0.4, {"name": candidate})
         for key, entity_ids in index.ambiguous.items():
             candidate = key.split(":", 1)[1]
             hit = (key.startswith("norm:") and candidate in norms) or (
@@ -287,10 +345,13 @@ def align_documents(
             )
             if not hit:
                 continue
-            chosen = _contextual_candidate(entity_ids, index, context_words)
+            chosen = _contextual_candidate(
+                entity_ids, index, context_words, weighted=weighted_context
+            )
             if chosen:
                 offer(
                     chosen,
+                    TIER_CONTEXT,
                     MATCH_CONTEXT,
                     0.6,
                     {"name": candidate, "scope": index.parents.get(chosen, "")},
@@ -450,8 +511,15 @@ def _bound_deprecation(
     *,
     path: str = "",
     title: str = "",
+    window: int = 0,
+    excluded_titles: tuple[str, ...] | list[str] | set[str] = (),
 ) -> bool:
-    """Bind a deprecation sentence to an entity, code object, or scoped heading."""
+    """Bind a deprecation sentence to a nearby entity or scoped object.
+
+    A positive window requires the object to share the sentence's neighbourhood;
+    negation still vetoes only its own sentence. Generic titles never supply a
+    binding object unless the entity's own name appears in that sentence.
+    """
     labels: set[str] = set()
     for entity_id in entities:
         name = str(names.get(entity_id) or "").lower()
@@ -462,8 +530,6 @@ def _bound_deprecation(
         if len(short) >= 4:
             labels.add(short)
     text = str(content or "")
-    lowered = text.lower()
-    negated = any(word in lowered for word in _NEGATION_WORDS)
     heading = _heading_objects(path, title)
     heading_code = {obj for obj in heading if _CODE_OBJECT_RE.fullmatch(obj)}
     callout = bool(_CALLOUT_RE.search(text))
@@ -471,7 +537,8 @@ def _bound_deprecation(
         word in f"{path} {title}".lower() for word in _DEPRECATION_WORDS
     )
     lines = text.splitlines()
-    for sentence in _SENTENCE_RE.findall(text):
+    for match in _SENTENCE_RE.finditer(text):
+        sentence = match.group(0)
         low = sentence.lower()
         if not any(word in low for word in _DEPRECATION_WORDS):
             continue
@@ -480,28 +547,43 @@ def _bound_deprecation(
         if _EXCLUDED_WORDS_RE.search(low):
             continue
         line = next((item for item in lines if sentence.strip() in item), sentence)
+        near = (
+            text[max(0, match.start() - window) : match.end() + window]
+            if window > 0
+            else text
+        )
+        near_low = near.lower() if window > 0 else low
+        sentence_heading_code = set(heading_code)
+        same_sentence_label = any(label in low for label in labels)
         code = _sentence_objects(sentence) | _sentence_objects(line)
+        if window > 0:
+            code |= _sentence_objects(near)
         heading_match = (
             {
                 obj
                 for obj in heading
-                if obj not in heading_code and _matches_object(obj, low)
+                if obj not in sentence_heading_code and _matches_object(obj, near_low)
             }
             if heading_deprecated or callout
             else set()
         )
-        if negated and not code:
-            continue
+        generic_heading = any(
+            word in f"{path} {title}".lower() for word in excluded_titles if str(word)
+        )
+        if generic_heading and not same_sentence_label:
+            heading_match = set()
+            sentence_heading_code = set()
         if (
             any(phrase in low for phrase in _EXCLUDED_PHRASES)
             and not heading_match
-            and not heading_code
+            and not sentence_heading_code
             and not code
+            and not same_sentence_label
         ):
             continue
-        if any(label in low for label in labels):
+        if same_sentence_label or any(label in near_low for label in labels):
             return True
-        if code or heading_code or heading_match or (callout and heading):
+        if code or sentence_heading_code or heading_match or (callout and heading):
             return True
     return False
 
@@ -513,13 +595,24 @@ def compare_consistency(
     *,
     entity_names: dict[int, str],
     min_support: int = 2,
+    public_names: set[str] | None = None,
+    deprecation_window: int = 0,
+    excluded_titles: tuple[str, ...] | list[str] | set[str] = (),
 ) -> list[dict[str, Any]]:
-    """Derive drift verdicts from entity-bound deprecation and pattern coverage."""
+    """Derive drift verdicts from qualified entity links and coverage only.
+
+    Fuzzy edges stay diagnostic: they never enter a block's entity set, so a
+    no-answer qualification is decided on that block alone.
+    """
     linked: dict[int, set[int]] = {}
     for link in links:
-        linked.setdefault(int(link["document_id"]), set()).add(
-            int(link["api_entity_id"])
-        )
+        if str(link.get("match_kind") or "") not in QUALITY_KINDS:
+            continue
+        entity_id = int(link["api_entity_id"])
+        name = str(entity_names.get(entity_id) or "")
+        if public_names is not None and name not in public_names:
+            continue
+        linked.setdefault(int(link["document_id"]), set()).add(entity_id)
     covered: dict[int, set[str]] = {}
     pattern_names: dict[str, set[str]] = {}
     for row in coverage:
@@ -539,6 +632,8 @@ def compare_consistency(
             entity_names,
             path=str(block.get("path") or ""),
             title=str(block.get("title") or ""),
+            window=deprecation_window,
+            excluded_titles=excluded_titles,
         )
         evidence = {
             "deprecated": deprecated,
@@ -582,3 +677,38 @@ def compare_consistency(
             }
         )
     return out
+
+
+def mechanical_audit(
+    entries: list[dict[str, Any]], questions: list[dict[str, Any]]
+) -> list[str]:
+    """List anchor, facet, entity and no-answer violations before any scoring.
+
+    Inputs are the scored judgment entries; a clean list is the prerequisite
+    for writing retrieval gain gates.
+    """
+    by_id = {str(item["id"]): item for item in questions}
+    problems: list[str] = []
+    for entry in entries:
+        question = by_id.get(str(entry.get("id")), {})
+        label = str(entry.get("id") or "?")
+        for problem in entry.get("anchor_problems") or []:
+            problems.append(f"{label}: anchor {problem}")
+        facets = {
+            key: value
+            for key, value in (question.get("expected_facets") or {}).items()
+            if key != "heading"
+        }
+        if facets and not entry.get("facet_match"):
+            problems.append(f"{label}: facet mismatch")
+        expected = {str(name) for name in question.get("expected_entities") or []}
+        if expected:
+            if not entry.get("entity_match"):
+                problems.append(f"{label}: entity missing")
+            if not entry.get("entity_match_strong"):
+                problems.append(f"{label}: entity lacks qualified evidence")
+        if str(question.get("type") or "") == "no_answer":
+            found = entry.get("entities_found") or []
+            if found:
+                problems.append(f"{label}: no-answer block has edges {sorted(found)}")
+    return problems

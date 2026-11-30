@@ -51,6 +51,8 @@
 | probe_cache_ttl_hours | 浮点（≥0） | 1.0 | LIBREF_PROBE_CACHE_TTL_HOURS | 探查缓存有效期，小时 |
 | probe_fetch_sample_limit | 整数（≥0） | 5 | LIBREF_PROBE_FETCH_SAMPLE_LIMIT | 探查拉取标题与类型的页数，0 表示禁用 |
 | probe_fetch_timeout | 浮点（>0） | 10.0 | LIBREF_PROBE_FETCH_TIMEOUT | 探查单页超时，秒 |
+| snippet_parse_min_rate | 浮点（0～1） | 0.5 | LIBREF_SNIPPET_PARSE_MIN_RATE | 来源可解析率告警线，只打标不过滤 |
+| macro_coverage_warn_ratio | 浮点（0～1） | 0.5 | LIBREF_MACRO_COVERAGE_WARN_RATIO | 宏覆盖率告警线，只打标不过滤 |
 
 相关命令：`libref smoke-local`、`libref local probe-repo` 与 `librefctl ingest-docs/doc-probe`。
 
@@ -161,7 +163,13 @@
 | doc_feature_enabled | 布尔 | 开 | LIBREF_DOC_FEATURE_ENABLED | 抓取后重建文档派生特征 |
 | doc_feature_candidate_budget | 整数（≥1） | 200 | LIBREF_DOC_FEATURE_CANDIDATE_BUDGET | 每块特征候选上限 |
 | doc_feature_terms_per_facet | 整数（≥1） | 20 | LIBREF_DOC_FEATURE_TERMS_PER_FACET | 每个特征取值上限 |
-| doc_feature_min_confidence | 浮点（0～1） | 0.4 | LIBREF_DOC_FEATURE_MIN_CONFIDENCE | 对齐边最低置信度 |
+| doc_align_call_min_confidence | 浮点（0～1） | 0.4 | LIBREF_DOC_ALIGN_CALL_MIN_CONFIDENCE | 调用证据档最低置信度 |
+| doc_align_signature_min_confidence | 浮点（0～1） | 0.4 | LIBREF_DOC_ALIGN_SIGNATURE_MIN_CONFIDENCE | 限定名档最低置信度 |
+| doc_align_context_min_confidence | 浮点（0～1） | 0.4 | LIBREF_DOC_ALIGN_CONTEXT_MIN_CONFIDENCE | 上下文档最低置信度 |
+| doc_align_fuzzy_min_confidence | 浮点（0～1） | 0.4 | LIBREF_DOC_ALIGN_FUZZY_MIN_CONFIDENCE | 模糊档最低置信度，仅诊断 |
+| doc_align_weighted_context | 布尔 | 关 | LIBREF_DOC_ALIGN_WEIGHTED_CONTEXT | 按父路径词逆文档频率消歧，默认关闭 |
+| doc_deprecation_window | 整数（≥0） | 0 | LIBREF_DOC_DEPRECATION_WINDOW | 废弃绑定邻近窗口字符数，0 表示关闭 |
+| doc_deprecation_excluded_titles | 字符串列表 | 见示例 | LIBREF_DOC_DEPRECATION_EXCLUDED_TITLES | 不参与废弃绑定的通用标题词 |
 | doc_feature_enabled_facets | 字符串列表 | 全部 | LIBREF_DOC_FEATURE_ENABLED_FACETS | 允许落库的块特征面 |
 | doc_consistency_min_support | 整数（≥1） | 2 | LIBREF_DOC_CONSISTENCY_MIN_SUPPORT | 漂移判定的最小模式支持度 |
 | doc_consistency_llm_enabled | 布尔 | 关 | LIBREF_DOC_CONSISTENCY_LLM_ENABLED | 漂移说明的模型归纳开关 |
@@ -181,10 +189,16 @@
 | answer_weak_threshold | 浮点（0～1） | 0.5 | LIBREF_ANSWER_WEAK_THRESHOLD | 证据弱档下限，低于此值记为不可答并弃答 |
 | cluster_threshold | 浮点（≥0） | 0.15 | LIBREF_CLUSTER_THRESHOLD | 聚类阈值，挖掘与加权共用 |
 | cluster_min_size | 整数（≥1） | 2 | LIBREF_CLUSTER_MIN_SIZE | 聚类最小规模 |
+| cluster_link_metric | 字符串 | jaccard | LIBREF_CLUSTER_LINK_METRIC | 连边度量，jaccard 或平滑 lift |
+| cluster_rescue_singletons | 布尔 | 关 | LIBREF_CLUSTER_RESCUE_SINGLETONS | 保留稀有强关联单例 |
+| cluster_rescue_min_strength | 浮点（≥0） | 2.0 | LIBREF_CLUSTER_RESCUE_MIN_STRENGTH | 单例挽救的最小平滑强度 |
+| pattern_max_gap | 整数（≥0） | 0 | LIBREF_PATTERN_MAX_GAP | 序列相邻项最大行距，0 表示不限制 |
 | facet_topn | 整数（≥1） | 50 | LIBREF_FACET_TOPN | 形态每层截断上限 |
 | facet_candidate_budget | 整数（≥0） | 500 | LIBREF_FACET_CANDIDATE_BUDGET | 形态候选组合预算上限 |
 | facet_min_gain | 浮点（≥0） | 0.0 | LIBREF_FACET_MIN_GAIN | 形态贡献占比过滤阈值 |
+| facet_lift_smoothing | 浮点（≥0） | 0.05 | LIBREF_FACET_LIFT_SMOOTHING | 稀疏形态提升度平滑常数 |
 | guard_enabled | 布尔 | 关 | LIBREF_GUARD_ENABLED | 守卫特征开关，默认关闭 |
+| guard_max_line_distance | 整数（≥0） | 1000 | LIBREF_GUARD_MAX_LINE_DISTANCE | 守卫配对与检查的最大行距 |
 | facet_alpha | 浮点（≥0） | 0.05 | LIBREF_FACET_ALPHA | 形态检索加成权重 |
 | drift_topn | 整数（≥1） | 20 | LIBREF_DRIFT_TOPN | 漂移清单截断数 |
 | evidence_per_file_limit | 整数（≥1） | 1 | LIBREF_EVIDENCE_PER_FILE_LIMIT | 每文件证据上限（挖掘读取按此值解析） |

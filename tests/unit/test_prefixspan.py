@@ -6,7 +6,7 @@ closed correctness is checked by definition: no single-extension superpattern wi
 
 from __future__ import annotations
 
-from libref.mining import PrefixSpan
+from libref.mining import PrefixSpan, tied_shape_counts
 
 # README golden sample database
 DB = [
@@ -109,6 +109,25 @@ def test_minlen_maxlen_window(monkeypatch, tmp_path):
     got2 = {(sup, tuple(patt)) for sup, patt in ps2.frequent(2)}
     assert all(len(patt) <= 2 for _, patt in got2)
     assert (2, (1, 3, 4)) not in got2
+
+
+def test_max_gap_boundary_and_closedness(monkeypatch, tmp_path):
+    db = [[0, 1, 0, 1], [0, 1, 0, 1]]
+    positions = [[1, 2, 30, 31], [1, 2, 30, 31]]
+    near = PrefixSpan(db, max_gap=1, positions=positions)
+    near.minlen, near.maxlen = 2, 2
+    assert {(sup, tuple(p)) for sup, p in near.frequent(2)} == {(2, (0, 1))}
+    far = PrefixSpan(db, max_gap=100, positions=positions)
+    far.minlen, far.maxlen = 2, 4
+    assert (2, (0, 1)) in {(sup, tuple(p)) for sup, p in far.frequent(2)}
+    disabled = PrefixSpan(db, positions=positions)
+    disabled.minlen, disabled.maxlen = 2, 4
+    assert (2, (0, 1)) in {(sup, tuple(p)) for sup, p in disabled.frequent(2)}
+
+
+def test_tied_shape_counts_are_audit_only(monkeypatch, tmp_path):
+    rows = [("a.f", "(x=0)"), ("a.f", "(x=0)"), ("a.f", "(y=0)")]
+    assert tied_shape_counts(rows) == {"a.f": {"(x=0)": 2, "(y=0)": 1}}
 
 
 def test_callback_streams_without_results(monkeypatch, tmp_path):

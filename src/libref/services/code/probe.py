@@ -46,6 +46,50 @@ class RoleCandidate(BaseModel):
     evidence: list[str] = []
 
 
+class CandidateLanguage(BaseModel):
+    language: str
+    files: int
+
+
+_GENERATED_MARKERS = (
+    "/generated/",
+    ".generated.",
+    "_pb2.",
+    ".min.js",
+    "/dist/",
+    "/build/",
+)
+
+
+def _generated_markers(files: list[str]) -> list[str]:
+    """Bounded list of paths that look generated rather than authored."""
+    out: list[str] = []
+    for path in files:
+        normalized = "/" + path.replace("\\", "/")
+        if any(marker in normalized for marker in _GENERATED_MARKERS):
+            out.append(path)
+            if len(out) >= 20:
+                break
+    return out
+
+
+def _target_hits(
+    root: Path | None, files: list[str], targets: list[str], limit: int
+) -> dict[str, int]:
+    """Rough textual call counts from bounded file heads; never parses a file."""
+    if root is None or not targets:
+        return {}
+    hits = {name: 0 for name in targets}
+    for rel in files[: max(0, min(limit, 300))]:
+        try:
+            head = (root / rel).read_bytes()[:8192].decode("utf-8", "replace")
+        except OSError:
+            continue
+        for name in targets:
+            hits[name] += head.count(name)
+    return hits
+
+
 class RepoProbe(BaseModel):
     source: str
     root_kind: str
@@ -70,6 +114,10 @@ class RepoProbe(BaseModel):
     samples: list[str] = []
     manifest_deps: list[dict] = []
     role_candidates: list[RoleCandidate] = []
+    candidate_dirs: list[DirEntry] = []
+    candidate_languages: list[CandidateLanguage] = []
+    target_call_hits: dict[str, int] = {}
+    generated_file_markers: list[str] = []
 
 
 def _normalize_source(source: str) -> str:
@@ -199,6 +247,7 @@ def probe_repo(
     exclude_patterns: list[str] | None = None,
     tree_depth: int | None = None,
     samples_per_dir: int | None = None,
+    target_symbols: list[str] | None = None,
     allow_local: bool = True,
 ) -> RepoProbe:
     """Walk only; parsing, caching, and persistence never run on this path.
@@ -219,6 +268,7 @@ def probe_repo(
         for item in only_list:
             if not isinstance(item, str) or not item.strip():
                 raise ValueError("only_files must be non-empty strings")
+    target_list = [str(item) for item in (target_symbols or []) if str(item)]
     exclude_list = list(exclude_patterns) if exclude_patterns is not None else None
     if exclude_list is not None:
         for item in exclude_list:
@@ -267,6 +317,7 @@ def probe_repo(
             exclude_text,
             str(depth),
             str(samples_per_dir),
+            _json.dumps(target_list, sort_keys=True),
         )
     )
     cached = _cache_get(cache_key, ttl)
@@ -299,6 +350,7 @@ def probe_repo(
             exclude_patterns=exclude_list,
             tree_depth=depth,
             samples_per_dir=samples_per_dir,
+            target_symbols=target_list,
         )
         _cache_put(cache_key, probe)
         return probe
@@ -348,6 +400,7 @@ def probe_repo(
         exclude_patterns=exclude_list,
         tree_depth=depth,
         samples_per_dir=samples_per_dir,
+        target_symbols=target_list,
     )
     _cache_put(cache_key, probe)
     return probe
@@ -370,6 +423,7 @@ def _assemble(
     exclude_patterns: list[str] | None = None,
     tree_depth: int = 1,
     samples_per_dir: int | None = None,
+    target_symbols: list[str] | None = None,
 ) -> RepoProbe:
     files: list[str] = list(census["files"])
     unmatched: list[str] = []
@@ -441,6 +495,14 @@ def _assemble(
             )
         except OSError:
             deps = []
+    from libref.astminer.config import config_for_suffix
+
+    by_language: dict[str, int] = {}
+    for group in suffix_groups:
+        suffix = group.suffix if group.suffix.startswith(".") else "." + group.suffix
+        cfg = config_for_suffix(suffix)
+        language = cfg.name if cfg else "unknown"
+        by_language[language] = by_language.get(language, 0) + int(group.count)
     return RepoProbe(
         source=source,
         root_kind=kind,
@@ -466,6 +528,13 @@ def _assemble(
         top_dirs=top_dirs,
         samples=files[: max(0, limit)],
         manifest_deps=deps[:50],
+        candidate_dirs=dir_tree[:10],
+        candidate_languages=[
+            CandidateLanguage(language=name, files=count)
+            for name, count in sorted(by_language.items())
+        ],
+        target_call_hits=_target_hits(root, files, list(target_symbols or []), limit),
+        generated_file_markers=_generated_markers(files),
         role_candidates=_role_candidates(
             root,
             files + list(census.get("skipped_paths", [])),

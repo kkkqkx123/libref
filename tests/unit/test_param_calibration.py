@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from libref.mining.cluster import cluster_apis
+from libref.mining.cluster import cluster_apis, stability_report
 from libref.mining.scoring import (
     capped_alpha,
     support_for_content,
@@ -81,6 +81,98 @@ def test_cluster_threshold_is_monotone(monkeypatch, tmp_path) -> None:
         seen.update(group.get("members", []))
     assert seen == {"m.a", "m.b", "m.c"}
     assert tight == []
+
+
+def test_lift_metric_and_rare_rescue(monkeypatch, tmp_path) -> None:
+    sets = [{"m.a"}] * 100 + [{"m.b", "m.c"}] * 5
+    jaccard = cluster_apis(sets, threshold=0.15, min_size=2)
+    lifted = cluster_apis(sets, threshold=2.0, min_size=2, metric="lift")
+    assert len(jaccard) == 1
+    assert lifted[0]["members"] == ["m.b", "m.c"]
+    assert lifted[0]["rare_strong"] is False
+    rescued = cluster_apis(
+        sets,
+        threshold=2.0,
+        min_size=3,
+        metric="lift",
+        rescue_singletons=True,
+        rescue_min_strength=2.0,
+    )
+    assert [row["members"] for row in rescued] == [["m.b", "m.c"]]
+    assert rescued[0]["rare_strong"] is True
+    report = stability_report(sets, threshold=2.0, metric="lift", samples=5)
+    assert report[("m.b", "m.c")] == 1.0
+    same = [{"x", "y"}] * 5
+    assert [
+        group["members"] for group in cluster_apis(same, threshold=0.15, min_size=2)
+    ] == [
+        group["members"]
+        for group in cluster_apis(same, threshold=1.0, min_size=2, metric="lift")
+    ]
+
+
+def test_calibration_objective_weights_are_fixed(monkeypatch, tmp_path) -> None:
+    from tests.e2e.bench.calibrate_thresholds import (
+        OBJECTIVE_WEIGHTS,
+        frontier,
+        objective,
+    )
+
+    assert OBJECTIVE_WEIGHTS == {"ranking": 0.8, "coverage": 0.2}
+    first = {"name": "a", "ranking": 0.8, "coverage": 0.2}
+    second = {"name": "b", "ranking": 0.7, "coverage": 0.4}
+    dominated = {"name": "c", "ranking": 0.6, "coverage": 0.1}
+    assert objective(first) > objective(second)
+    assert [row["name"] for row in frontier([dominated, first, second])] == [
+        "a",
+        "b",
+    ]
+
+
+def test_calibration_script_writes_frontier_and_variance(monkeypatch, tmp_path) -> None:
+    import json
+
+    from tests.e2e.bench.calibrate_thresholds import main
+
+    grid = tmp_path / "grid.json"
+    grid.write_text(
+        json.dumps(
+            {
+                "judgment_version": "freeze-1",
+                "variance_limit": 0.01,
+                "candidates": [
+                    {
+                        "name": "stable",
+                        "ranking": 0.8,
+                        "coverage": 0.2,
+                        "runs": [
+                            {"ranking": 0.8, "coverage": 0.2},
+                            {"ranking": 0.8, "coverage": 0.2},
+                        ],
+                    },
+                    {
+                        "name": "noisy",
+                        "ranking": 0.9,
+                        "coverage": 0.3,
+                        "runs": [
+                            {"ranking": 0.5, "coverage": 0.3},
+                            {"ranking": 0.9, "coverage": 0.3},
+                        ],
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    out = tmp_path / "report"
+    monkeypatch.setattr(
+        "sys.argv", ["calibrate_thresholds.py", str(grid), "--out", str(out)]
+    )
+    assert main() == 0
+    report = json.loads((out / "calibration.json").read_text(encoding="utf-8"))
+    assert report["frontier"] == ["stable"]
+    assert report["rejected"] == ["noisy"]
+    assert report["document_weight"] == 0.0
 
 
 def test_minsup_is_monotone_on_small_db(monkeypatch, tmp_path) -> None:

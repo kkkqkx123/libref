@@ -6,11 +6,15 @@ import json
 from pathlib import Path
 
 from libref.mining.doc_alignment import (
+    MATCH_FUZZY,
+    MATCH_SYMBOL,
+    _bound_deprecation,
     align_documents,
     build_api_index,
     compare_consistency,
     cover_patterns,
     link_feature_nodes,
+    mechanical_audit,
     pattern_hash,
 )
 
@@ -24,9 +28,7 @@ def _golden():
 def test_golden_ast_links_win_over_fuzzy_matches():
     data = _golden()
     index = build_api_index(data["entities"])
-    links = align_documents(
-        data["blocks"], index, data["snippet_calls"], min_confidence=0.4
-    )
+    links = align_documents(data["blocks"], index, data["snippet_calls"])
     assert [
         (row["document_id"], row["api_entity_id"], row["match_kind"])
         for row in links
@@ -49,7 +51,6 @@ def test_ambiguous_short_name_is_dropped_without_context():
         [{"document_id": 1, "content": "connect()", "code_hashes": [], "url": "u"}],
         index,
         [],
-        min_confidence=0.4,
     )
     assert links == []
 
@@ -73,7 +74,6 @@ def test_ambiguous_short_name_uses_distinctive_parent_context():
         ],
         index,
         [],
-        min_confidence=0.4,
     )
     assert [(row["api_entity_id"], row["match_kind"]) for row in links] == [
         (1, "context_symbol")
@@ -102,7 +102,6 @@ def test_name_fallback_call_is_not_promoted_to_symbol():
                 "bind_kind": "name",
             }
         ],
-        min_confidence=0.4,
     )
     assert [(row["api_entity_id"], row["match_kind"]) for row in links] == [
         (1, "context_symbol")
@@ -301,6 +300,123 @@ def test_table_row_object_binds_short_deprecation():
     ]
     verdicts = compare_consistency(blocks, [], [], entity_names={}, min_support=2)
     assert verdicts[0]["verdict"] == "drift"
+
+
+def test_weighted_context_breaks_generic_short_name_tie():
+    entities = [
+        {"id": 1, "qualified_name": "alpha.special.connect"},
+        {"id": 2, "qualified_name": "beta.common.connect"},
+        {"id": 3, "qualified_name": "gamma.common.connect"},
+    ]
+    block = {
+        "document_id": 1,
+        "content": "connect() with alpha common",
+        "path": "Alpha / Common",
+        "code_hashes": [],
+        "url": "u",
+    }
+    plain = build_api_index(entities)
+    assert align_documents([block], plain, []) == []
+    weighted = build_api_index(entities, weighted=True)
+    links = align_documents([block], weighted, [], weighted_context=True)
+    assert [(row["api_entity_id"], row["match_kind"]) for row in links] == [
+        (1, "context_symbol")
+    ]
+
+
+def test_deprecation_window_and_negation():
+    entities = {1: "demo.Client.connect"}
+    negated = "demo.Client.connect is not deprecated."
+    assert not _bound_deprecation(negated, {1}, entities, window=50)
+    far = "the option is deprecated.\n" + ("x" * 300) + " demo.Client.connect"
+    assert not _bound_deprecation(far, {1}, entities, window=20)
+    assert _bound_deprecation(far, {1}, entities, window=400)
+
+
+def test_fuzzy_edges_are_diagnostic_only():
+    blocks = [
+        {
+            "document_id": 1,
+            "content": "unrelated",
+            "code_hashes": [],
+        }
+    ]
+    verdicts = compare_consistency(
+        blocks,
+        [{"document_id": 1, "api_entity_id": 1, "match_kind": MATCH_FUZZY}],
+        [],
+        entity_names={1: "demo.f"},
+    )
+    assert verdicts[0]["verdict"] == "unknown"
+    assert verdicts[0]["evidence"]["entities"] == []
+
+
+def test_internal_path_call_edge_is_not_a_judgement_reference():
+    index = build_api_index([{"id": 1, "qualified_name": "internal.Client.connect"}])
+    block = {
+        "document_id": 1,
+        "content": "internal.Client.connect is here",
+        "code_hashes": [],
+        "url": "u",
+    }
+    links = align_documents(
+        [block],
+        index,
+        [
+            {
+                "api_entity_id": 1,
+                "callee": "internal.Client.connect",
+                "url": "u",
+                "code_hash": "",
+                "bind_kind": "ordinal",
+            }
+        ],
+        public_names={"public.connect"},
+    )
+    assert [
+        (row["match_kind"], row["evidence"]["judgement_reference"]) for row in links
+    ] == [(MATCH_SYMBOL, False)]
+    verdicts = compare_consistency(
+        [block],
+        [
+            {
+                "document_id": 1,
+                "api_entity_id": 1,
+                "match_kind": MATCH_SYMBOL,
+            }
+        ],
+        [],
+        entity_names={1: "internal.Client.connect"},
+        public_names={"public.connect"},
+    )
+    assert verdicts[0]["evidence"]["entities"] == []
+
+
+def test_mechanical_audit_lists_all_failure_classes():
+    questions = [
+        {
+            "id": "Q1",
+            "type": "qualified",
+            "expected_entities": ["a.f"],
+            "expected_facets": {"block_type": "example"},
+        },
+        {"id": "Q2", "type": "no_answer"},
+    ]
+    entries = [
+        {
+            "id": "Q1",
+            "anchor_problems": ["url:u"],
+            "facet_match": False,
+            "entity_match": False,
+            "entity_match_strong": False,
+        },
+        {"id": "Q2", "anchor_problems": [], "entities_found": ["a.f"]},
+    ]
+    problems = mechanical_audit(entries, questions)
+    assert any("anchor" in item for item in problems)
+    assert any("facet" in item for item in problems)
+    assert any("entity" in item for item in problems)
+    assert any("no-answer" in item for item in problems)
 
 
 def test_generic_deprecation_heading_is_unknown():

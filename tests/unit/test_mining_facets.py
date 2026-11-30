@@ -9,6 +9,7 @@ from libref.mining.facets import (
     FACET_CALL_ORDER,
     FACET_CALL_SHAPE,
     FACET_COMBO,
+    _call_sort_key,
     aggregate_facets,
     facet_callee,
     mask_call_shape,
@@ -108,6 +109,88 @@ def test_guard_pairs_and_checks():
     assert "db.open@paired:db.close" in guards
     assert "db.close@paired:db.open" in guards
     assert "db.query@checked:db.check_conn" in guards
+
+
+def test_guard_distance_and_direction(monkeypatch, tmp_path):
+    rows = [
+        _row("db.open", scope="s1", line=1, order=0),
+        _row("db.close", scope="s1", line=50, order=1),
+        _row("db.check_conn", scope="s2", line=5, order=0),
+        _row("db.query", scope="s2", line=1, order=1),
+    ]
+    bounded = aggregate_facets(rows, guard_enabled=True, guard_max_line_distance=3)
+    assert not [r for r in bounded if r["facet"] == "guard"]
+    wide = aggregate_facets(rows, guard_enabled=True, guard_max_line_distance=100)
+    values = {r["value"] for r in wide if r["facet"] == "guard"}
+    assert "db.open@paired:db.close" in values
+    assert not any("checked" in value for value in values)
+
+
+def test_same_line_order_is_byte_then_name(monkeypatch, tmp_path):
+    rows = [
+        {
+            **_row("a.f", scope="s1", line=1, order=0),
+            "start": 20,
+        },
+        {
+            **_row("b.g", scope="s1", line=1, order=0),
+            "start": 10,
+        },
+        {
+            **_row("a.h", scope="s1", line=1, order=0),
+            "start": 10,
+        },
+    ]
+    values = {
+        r["value"] for r in aggregate_facets(rows) if r["facet"] == FACET_CALL_ORDER
+    }
+    assert values == {"a.h@first", "b.g@middle", "a.f@last"}
+    assert [_call_sort_key(row) for row in sorted(rows, key=_call_sort_key)] == [
+        (1, 0, 10, "a.h"),
+        (1, 0, 10, "b.g"),
+        (1, 0, 20, "a.f"),
+    ]
+    assert aggregate_facets(rows) == aggregate_facets(list(reversed(rows)))
+
+
+def test_smoothed_lift_converges_for_sparse_shape(monkeypatch, tmp_path):
+    peers = [
+        {"facet": FACET_ARG_SHAPE, "value": "a.f(x=0)", "calls": 1, "scopes": 1},
+        {"facet": FACET_ARG_SHAPE, "value": "b.g(y=0)", "calls": 20, "scopes": 1},
+    ]
+    raw = score_facet_row(
+        FACET_ARG_SHAPE,
+        "a.f(x=0)",
+        1,
+        1,
+        peer_rows=peers,
+        total_calls=21,
+        total_scopes=2,
+    )
+    smooth = score_facet_row(
+        FACET_ARG_SHAPE,
+        "a.f(x=0)",
+        1,
+        1,
+        peer_rows=peers,
+        total_calls=21,
+        total_scopes=2,
+        smoothing=1.0,
+    )
+    assert smooth["lift"] < raw["lift"]
+    assert (
+        score_facet_row(
+            FACET_ARG_SHAPE,
+            "a.f(x=0)",
+            0,
+            0,
+            peer_rows=[],
+            total_calls=0,
+            total_scopes=0,
+            smoothing=1.0,
+        )["lift"]
+        == 1.0
+    )
 
 
 def test_select_facets_caps_candidates():

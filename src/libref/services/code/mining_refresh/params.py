@@ -24,9 +24,18 @@ DEFAULT_MINLEN = 2
 
 MIN_MINLEN = 2
 
+DEFAULT_MAX_GAP = 0
+
+MAX_GAP_LIMIT = 10000
+
 
 def validate_mining_params(
-    minsup: int, maxlen: int, minlen: int, *, topn: int | None = None
+    minsup: int,
+    maxlen: int,
+    minlen: int,
+    *,
+    topn: int | None = None,
+    max_gap: int = DEFAULT_MAX_GAP,
 ) -> None:
     """Keep sequence mining inside a bounded capacity envelope."""
     values = {"minsup": minsup, "maxlen": maxlen, "minlen": minlen}
@@ -52,6 +61,16 @@ def validate_mining_params(
         raise LibrefError(
             "invalid_argument", "topn must be a positive integer", field="topn"
         )
+    if not isinstance(max_gap, int) or isinstance(max_gap, bool):
+        raise LibrefError(
+            "invalid_argument", "max_gap must be an integer", field="max_gap"
+        )
+    if not 0 <= max_gap <= MAX_GAP_LIMIT:
+        raise LibrefError(
+            "invalid_argument",
+            f"max_gap must be between 0 and {MAX_GAP_LIMIT}",
+            field="max_gap",
+        )
 
 
 def mine_job_params(
@@ -63,6 +82,7 @@ def mine_job_params(
     topn: int | None = None,
     maxlen: int = DEFAULT_MAXLEN,
     minlen: int = DEFAULT_MINLEN,
+    max_gap: int = DEFAULT_MAX_GAP,
     include_ambiguous: bool = False,
     include_unconfirmed: bool = False,
     cluster_threshold: float | None = None,
@@ -76,7 +96,7 @@ def mine_job_params(
     macro_policy: str | None = None,
 ) -> dict[str, Any]:
     """Build mining job params, symmetric with scrape job params, ensuring replayability."""
-    validate_mining_params(minsup, maxlen, minlen, topn=topn)
+    validate_mining_params(minsup, maxlen, minlen, topn=topn, max_gap=max_gap)
     return {
         "library": library,
         "version": version,
@@ -85,6 +105,7 @@ def mine_job_params(
         "topn": topn,
         "maxlen": maxlen,
         "minlen": minlen,
+        "max_gap": max_gap,
         "include_ambiguous": include_ambiguous,
         "include_unconfirmed": include_unconfirmed,
         "cluster_threshold": cluster_threshold,

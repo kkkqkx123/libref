@@ -76,6 +76,10 @@ class LibrefSettings(BaseSettings):
     # title and content type (0 disables), plus the per-fetch timeout.
     probe_fetch_sample_limit: int = Field(default=5, ge=0)
     probe_fetch_timeout: float = Field(default=10.0, gt=0)
+    # Observability thresholds only: sources below these rates are labelled,
+    # never dropped from the mining truth.
+    snippet_parse_min_rate: float = Field(default=0.5, ge=0, le=1)
+    macro_coverage_warn_ratio: float = Field(default=0.5, ge=0, le=1)
     user_agent: str = "libref-crawler/0.1"
     # Scrape-path proxy: explicit values beat standard env vars; httpx default env detection applies when unset.
     # Proxy bypass defaults include local loopback; explicit values beat the NO_PROXY env var.
@@ -161,9 +165,12 @@ class LibrefSettings(BaseSettings):
     rerank_candidate_limit: int = Field(default=30, ge=1)
     rerank_top_n: int = Field(default=10, ge=1)
     rerank_truncate: int = Field(default=500, ge=1)
+    # Calibration status: no grid report yet; the bundled values are the
+    # pre-calibration defaults and must not be described as measured optima.
     rrf_k: int = Field(default=20, ge=1)
     rrf_w_fts: float = Field(default=1.0, ge=0)
     rrf_w_vec: float = Field(default=1.0, ge=0)
+    # Document-side feature weighting stays zero until semantic review signs off.
     freq_alpha: float = Field(default=0.15, ge=0)
     candidate_multiplier: int = Field(default=3, ge=1)
     assemble_multiplier: int = Field(default=2, ge=1)
@@ -182,12 +189,20 @@ class LibrefSettings(BaseSettings):
     # rate on answerable queries near zero, the strong bound marks a settled answer.
     answer_strong_threshold: float = Field(default=0.8, ge=0, le=1)
     answer_weak_threshold: float = Field(default=0.5, ge=0, le=1)
+    # Calibration status: cluster and facet cutoffs are pending a grid report.
     cluster_threshold: float = Field(default=0.15, ge=0)
     cluster_min_size: int = Field(default=2, ge=1)
+    cluster_link_metric: Literal["jaccard", "lift"] = "jaccard"
+    cluster_rescue_singletons: bool = False
+    cluster_rescue_min_strength: float = Field(default=2.0, ge=0)
+    pattern_max_gap: int = Field(default=0, ge=0)
     facet_topn: int = Field(default=50, ge=1)
     facet_candidate_budget: int = Field(default=500, ge=0)
     facet_min_gain: float = Field(default=0.0, ge=0)
+    facet_lift_smoothing: float = Field(default=0.05, ge=0)
     guard_enabled: bool = False
+    guard_max_line_distance: int = Field(default=1000, ge=0)
+    # Calibration status: pending a grid report; zero keeps annotation only.
     facet_alpha: float = Field(default=0.05, ge=0)
     doc_feature_annotation_top_n: int = Field(default=5, ge=0)
     graph_max_depth: int = Field(default=2, ge=1, le=5)
@@ -202,7 +217,29 @@ class LibrefSettings(BaseSettings):
     doc_feature_enabled: bool = True
     doc_feature_candidate_budget: int = Field(default=200, ge=1)
     doc_feature_terms_per_facet: int = Field(default=20, ge=1)
-    doc_feature_min_confidence: float = Field(default=0.4, ge=0, le=1)
+    # Each alignment tier has its own gate; the bundled values reproduce the
+    # former single threshold and are pending an accuracy sweep.
+    doc_align_call_min_confidence: float = Field(default=0.4, ge=0, le=1)
+    doc_align_signature_min_confidence: float = Field(default=0.4, ge=0, le=1)
+    doc_align_context_min_confidence: float = Field(default=0.4, ge=0, le=1)
+    doc_align_fuzzy_min_confidence: float = Field(default=0.4, ge=0, le=1)
+    doc_align_weighted_context: bool = False
+    # Zero keeps the legacy unwindowed binding; a positive value bounds the
+    # co-occurrence window in characters.
+    doc_deprecation_window: int = Field(default=0, ge=0)
+    doc_deprecation_excluded_titles: Annotated[
+        list[str], NoDecode, BeforeValidator(_split_tool_names)
+    ] = Field(
+        default_factory=lambda: [
+            "deprecation warning",
+            "changelog",
+            "lifecycle states",
+            "feature states",
+            "release notes",
+            "变更日志",
+            "发布说明",
+        ]
+    )
     doc_feature_enabled_facets: Annotated[
         list[str], NoDecode, BeforeValidator(_split_tool_names)
     ] = Field(

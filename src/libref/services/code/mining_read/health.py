@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from libref.astminer.models import TARGET_STATUS_PREFIX
+from libref.config import setting_or_default as _setting
 from libref.limits import INSIGHT_ROWS
 from libref.services.code.mining_read.common import (
     ProfileContext,
@@ -12,6 +13,58 @@ from libref.services.code.mining_read.common import (
     _source_scope_sql,
 )
 from libref.services.registry.libraries import mining_version_ids
+
+_PARSE_CATEGORIES = (
+    "parsed",
+    "placeholder",
+    "truncated",
+    "mixed_unparseable",
+)
+_PARSE_STATUS_CATEGORY = {
+    "ok": "parsed",
+    "unlabeled": "placeholder",
+    "failed": "placeholder",
+    "partial": "truncated",
+    "unsupported": "mixed_unparseable",
+    "ambiguous": "mixed_unparseable",
+}
+
+
+def probe_registry_diff(
+    candidates: set[str] | list[str] | tuple[str, ...],
+    registered: set[str] | list[str] | tuple[str, ...],
+) -> dict[str, list[str]]:
+    """Pure set difference between probed candidates and registered sources."""
+    wanted = {str(item) for item in candidates if str(item)}
+    stored = {str(item) for item in registered if str(item)}
+    return {
+        "missing": sorted(stored - wanted),
+        "extra": sorted(wanted - stored),
+    }
+
+
+def _ratio(part: int, total: int) -> float | None:
+    return round(part / total, 4) if total else None
+
+
+def parse_rate_rows(rows: list[tuple[str, str, int]]) -> dict[str, dict[str, Any]]:
+    """Four-way parse outcome shares per source, summing to one when data exists."""
+    grouped: dict[str, dict[str, int]] = {}
+    for source, status, count in rows:
+        category = _PARSE_STATUS_CATEGORY.get(str(status), "placeholder")
+        slot = grouped.setdefault(
+            str(source), {category: 0 for category in _PARSE_CATEGORIES}
+        )
+        slot[category] += int(count)
+    out: dict[str, dict[str, Any]] = {}
+    for source in sorted(grouped):
+        counts = grouped[source]
+        total = sum(counts.values())
+        out[source] = {
+            **{key: _ratio(counts[key], total) for key in _PARSE_CATEGORIES},
+            "total": total,
+        }
+    return out
 
 
 class HealthReader:
@@ -27,6 +80,7 @@ class HealthReader:
         tenant_id: str | None = None,
         profile: str | None = None,
         *,
+        probe_candidates: set[str] | list[str] | tuple[str, ...] | None = None,
         _ctx: ProfileContext | None = None,
     ) -> dict[str, Any]:
         from libref.mining.idiom import reuse_diversity
@@ -81,6 +135,17 @@ class HealthReader:
         else:
             health["target_status"] = {}
             health["prefix_candidate_rate"] = 0.0
+        health.setdefault(
+            "macro_coverage",
+            {
+                "macro": 0,
+                "total": 0,
+                "ratio": 0.0,
+                "by_file": [],
+                "by_language": {},
+                "branch_interval": {"lower": None, "upper": None},
+            },
+        )
         if sources:
             marks = ",".join("?" for _ in sources)
             rows = self._conn.execute(
@@ -160,8 +225,146 @@ class HealthReader:
                 "unresolved_macro_calls": sum(item["calls"] for item in unresolved),
                 "unresolved": unresolved,
             }
+        health["macro_coverage"].setdefault("by_file", [])
+        health["macro_coverage"]["by_language"] = self._macro_coverage_groups(
+            vids, sorted(sources)
+        )
+        health["macro_coverage"]["branch_interval"] = self._macro_branch_interval(
+            vids, sorted(sources)
+        )
+        health["macro_coverage"]["limited"] = (
+            health["macro_coverage"]["ratio"]
+            < float(_setting(self._settings, "macro_coverage_warn_ratio"))
+            if health["macro_coverage"]["total"]
+            else None
+        )
+        health["parse_rates"] = self._parse_rates(vids)
+        health["probe_consistency"] = (
+            self._probe_consistency(vids, probe_candidates)
+            if probe_candidates is not None
+            else {}
+        )
         health["facet_counts"] = self._facet_counts(pids)
         return health
+
+    def _macro_coverage_groups(
+        self, vids: list[int], sources: list[int]
+    ) -> dict[str, dict[str, float | int]]:
+        """Macro-to-direct-call ratio grouped by language, directory and profile."""
+        if not vids or not sources:
+            return {}
+        from libref.astminer.config import config_for_suffix
+
+        marks = ",".join("?" for _ in vids)
+        source_marks = ",".join("?" for _ in sources)
+        rows = self._conn.execute(
+            "SELECT caller_file, COALESCE(relation_kind,'direct'), source_id, count(*)"
+            " FROM call_instances WHERE version_id IN ("
+            + marks
+            + f") AND source_id IN ({source_marks})"
+            " GROUP BY 1, 2, 3 ORDER BY 1, 2, 3",
+            (*vids, *sources),
+        ).fetchall()
+        grouped: dict[str, dict[str, int]] = {}
+        for path, relation, source_id, count in rows:
+            suffix = "." + str(path).rpartition(".")[2]
+            cfg = config_for_suffix(suffix)
+            directory = str(path).rpartition("/")[0] or "(root)"
+            for key in (
+                f"language:{cfg.name if cfg else 'unknown'}",
+                f"directory:{directory}",
+                f"source:{source_id}",
+            ):
+                slot = grouped.setdefault(key, {"macro": 0, "direct": 0})
+                slot["macro" if str(relation) == "macro" else "direct"] += int(count)
+        return {
+            key: {
+                **counts,
+                "ratio": _ratio(counts["macro"], counts["macro"] + counts["direct"])
+                or 0.0,
+            }
+            for key, counts in sorted(grouped.items())
+        }
+
+    def _macro_branch_interval(
+        self, vids: list[int], sources: list[int]
+    ) -> dict[str, float | int | None]:
+        """Observed macro definitions give a lower bound; candidates give an upper bound."""
+        if not vids:
+            return {"lower": None, "upper": None}
+        marks = ",".join("?" for _ in vids)
+        rows = self._conn.execute(
+            "SELECT qualified_name FROM api_entities WHERE version_id IN ("
+            + marks
+            + ") AND kind='macro' ORDER BY qualified_name",
+            tuple(vids),
+        ).fetchall()
+        definitions = {str(row[0]) for row in rows}
+        if not definitions:
+            return {"lower": None, "upper": None}
+        covered = 0
+        if sources:
+            source_marks = ",".join("?" for _ in sources)
+            covered = len(
+                {
+                    str(row[0])
+                    for row in self._conn.execute(
+                        "SELECT DISTINCT callee_name FROM call_instances"
+                        " WHERE version_id IN ("
+                        + marks
+                        + f") AND source_id IN ({source_marks}) AND relation_kind='macro'",
+                        (*vids, *sources),
+                    ).fetchall()
+                }
+                & definitions
+            )
+        return {
+            "lower": _ratio(covered, len(definitions)),
+            "upper": 1.0,
+            "definitions": len(definitions),
+            "covered": covered,
+        }
+
+    def _parse_rates(self, vids: list[int]) -> dict[str, dict[str, Any]]:
+        """Four-way parse outcome shares per documentation source."""
+        if not vids:
+            return {}
+        try:
+            self._conn.execute("SELECT 1 FROM doc_snippet_records LIMIT 0").fetchone()
+        except Exception:  # noqa: BLE001 — an absent derived table is empty health data
+            return {}
+        marks = ",".join("?" for _ in vids)
+        rows = self._conn.execute(
+            "SELECT source_key, parse_status, count(*) FROM doc_snippet_records"
+            " WHERE version_id IN (" + marks + ") GROUP BY 1, 2 ORDER BY 1, 2",
+            tuple(vids),
+        ).fetchall()
+        rates = parse_rate_rows(
+            [(str(row[0]), str(row[1]), int(row[2])) for row in rows]
+        )
+        floor = float(_setting(self._settings, "snippet_parse_min_rate"))
+        for row in rates.values():
+            row["limited"] = row["parsed"] is not None and float(row["parsed"]) < floor
+        return rates
+
+    def _probe_consistency(
+        self, vids: list[int], candidates: set[str] | list[str] | tuple[str, ...]
+    ) -> dict[str, Any]:
+        """Set difference between probe candidates and registered sources."""
+        if not vids:
+            return probe_registry_diff(candidates, [])
+        marks = ",".join("?" for _ in vids)
+        rows = self._conn.execute(
+            "SELECT DISTINCT source_key, source_url FROM code_sources"
+            " WHERE version_id IN (" + marks + ") ORDER BY 1, 2",
+            tuple(vids),
+        ).fetchall()
+        registered = {str(value) for row in rows for value in row if str(value)}
+        return {
+            **probe_registry_diff(candidates, registered),
+            "candidates": len(set(candidates)),
+            "registered": len(registered),
+        }
 
     def _sample_clusters(
         self, pids: list[int], cap: int

@@ -30,6 +30,7 @@ def mine_patterns(
     topn: int | None = None,
     maxlen: int = DEFAULT_MAXLEN,
     minlen: int = DEFAULT_MINLEN,
+    max_gap: int | None = None,
     include_ambiguous: bool = False,
     include_unconfirmed: bool = False,
     cluster_threshold: float | None = None,
@@ -43,11 +44,14 @@ def mine_patterns(
     macro_policy: str | None = None,
     tenant_id: str = "default",
 ) -> list[dict]:
-    validate_mining_params(minsup, maxlen, minlen, topn=topn)
+    from libref.config import LibrefSettings
+
+    gap = int(max_gap) if max_gap is not None else int(LibrefSettings().pattern_max_gap)
+    validate_mining_params(minsup, maxlen, minlen, topn=topn, max_gap=gap)
 
     import json as _json
 
-    from libref.mining import PrefixSpan
+    from libref.mining import PrefixSpan, tied_shape_counts
     from libref.mining import frequency as _freq
     from libref.mining import normalize as _norm
     from libref.mining import scope_key as _scope_key
@@ -87,6 +91,7 @@ def mine_patterns(
         source_ids=source_ids,
         relation_kinds=relation_kinds,
         macro_policy=policy,
+        with_lines=gap > 0,
     )
 
     def _refresh_derived() -> None:
@@ -108,37 +113,47 @@ def mine_patterns(
         _clear_derived(conn, version_id, profile_id)
         conn.commit()
         return []
-    groups: dict[str, list[tuple[int, int, int, int, str]]] = {}
-    for (
-        callee,
-        caller_file,
-        caller,
-        _conf,
-        row_id,
-        line_start,
-        order,
-        start,
-        _rk,
-        _argc,
-        sample_id,
-        _relation,
-        _target_status,
-        _args,
-    ) in rows:
-        key = str(sample_id) or _scope_key(str(caller_file), caller)
-        groups.setdefault(key, []).append(
-            (int(line_start), int(start), int(order), int(row_id), str(callee))
+    groups: dict[str, list[tuple[int, int, int, int, str, str]]] = {}
+    for row in rows:
+        callee = str(row[0])
+        key = str(row[10]) or _scope_key(str(row[1]), row[2])
+        raw_args = row[13]
+        try:
+            parsed_args = _json.loads(raw_args) if raw_args else []
+        except ValueError:
+            parsed_args = [raw_args]
+        from libref.mining import mask_call_shape as _mask_call_shape
+
+        shape = _mask_call_shape(
+            callee, parsed_args if isinstance(parsed_args, list) else [parsed_args]
         )
-    str_seqs = [[name for *_key, name in sorted(items)] for items in groups.values()]
-    cleaned: list[list[str]] = []
-    for seq in str_seqs:
-        seq = [name for name in seq if name]
-        if len(seq) < 2:
+        line = int(row[14]) if gap > 0 else int(row[5])
+        groups.setdefault(key, []).append(
+            (line, int(row[7]), int(row[6]), int(row[4]), callee, shape)
+        )
+    assembled = []
+    for items in groups.values():
+        ordered = sorted(items)
+        assembled.append(
+            (
+                [item[4] for item in ordered],
+                [item[0] for item in ordered],
+                [(item[4], item[5]) for item in ordered],
+            )
+        )
+    cleaned: list[tuple[list[str], list[int], list[tuple[str, str]]]] = []
+    for names, lines, shapes in assembled:
+        names = [name for name in names if name]
+        if len(names) < 2:
             continue
-        if len(seq) > 1000:
-            seq = seq[:1000]
-        cleaned.append(seq)
-    str_seqs = cleaned
+        if len(names) > 1000:
+            names, lines, shapes = names[:1000], lines[:1000], shapes[:1000]
+        cleaned.append((names, lines, shapes))
+    str_seqs = [names for names, _lines, _shapes in cleaned]
+    positions = [lines for _names, lines, _shapes in cleaned]
+    shape_counts = tied_shape_counts(
+        [pair for _names, _lines, shapes in cleaned for pair in shapes]
+    )
 
     def _empty() -> list[dict]:
         _clear_derived(conn, version_id, profile_id)
@@ -152,14 +167,22 @@ def mine_patterns(
     if topn is not None:
         ranked = _freq.exact_counts([n for seq in str_seqs for n in seq])
         allowed = _freq.top_exact_names(ranked, topn)
-        str_seqs = [[n for n in seq if n in allowed] for seq in str_seqs]
-        str_seqs = [seq for seq in str_seqs if seq]
+        kept = [
+            ([n for n in names if n in allowed], lines, shapes)
+            for names, lines, shapes in cleaned
+        ]
+        cleaned = [(names, lines, shapes) for names, lines, shapes in kept if names]
+        str_seqs = [names for names, _lines, _shapes in cleaned]
+        positions = [lines for _names, lines, _shapes in cleaned]
+        shape_counts = tied_shape_counts(
+            [pair for _names, _lines, shapes in cleaned for pair in shapes]
+        )
         if not str_seqs:
             return _empty()
     table = _norm.build_table([n for seq in str_seqs for n in seq])
     reverse = _norm.reverse_table(table)
     db = _norm.encode_sequences(str_seqs, table)
-    miner = PrefixSpan(db)
+    miner = PrefixSpan(db, max_gap=gap, positions=positions if gap > 0 else None)
     miner.minlen = minlen
     miner.maxlen = maxlen
     mined = miner.frequent(minsup, closed=True)
@@ -171,7 +194,14 @@ def mine_patterns(
         payload = _json.dumps(names, ensure_ascii=False)
         wanted.append(payload)
         batch.append((library_id, version_id, profile_id, payload, int(support)))
-        results.append({"pattern": names, "support": int(support), "is_closed": 1})
+        results.append(
+            {
+                "pattern": names,
+                "support": int(support),
+                "is_closed": 1,
+                "shape_audit": {name: shape_counts.get(name, {}) for name in names},
+            }
+        )
     if batch:
         conn.executemany(
             "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"

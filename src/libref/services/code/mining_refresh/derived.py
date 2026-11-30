@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal, cast
+
 from libref.services.code.mining_refresh.induction import (
     _label_table_ready,
     _table_ready,
@@ -9,17 +11,48 @@ from libref.services.code.mining_refresh.induction import (
 
 
 def _cluster_defaults(
-    threshold: float | None, min_size: int | None
-) -> tuple[float, int]:
+    threshold: float | None,
+    min_size: int | None,
+    metric: str | None = None,
+    rescue_singletons: bool | None = None,
+    rescue_min_strength: float | None = None,
+) -> tuple[float, int, Literal["jaccard", "lift"], bool, float]:
     """When cluster params are missing, resolve through the full settings precedence chain (env and config file included)."""
-    if threshold is not None and min_size is not None:
-        return threshold, min_size
+    if (
+        threshold is not None
+        and min_size is not None
+        and metric is not None
+        and rescue_singletons is not None
+        and rescue_min_strength is not None
+    ):
+        return (
+            float(threshold),
+            int(min_size),
+            cast(Literal["jaccard", "lift"], metric),
+            bool(rescue_singletons),
+            float(rescue_min_strength),
+        )
     from libref.config import LibrefSettings
 
     settings = LibrefSettings()
-    resolved_threshold = settings.cluster_threshold if threshold is None else threshold
-    resolved_size = settings.cluster_min_size if min_size is None else min_size
-    return float(resolved_threshold), int(resolved_size)
+    return (
+        float(settings.cluster_threshold if threshold is None else threshold),
+        int(settings.cluster_min_size if min_size is None else min_size),
+        cast(
+            Literal["jaccard", "lift"],
+            settings.cluster_link_metric if metric is None else metric,
+        ),
+        bool(
+            settings.cluster_rescue_singletons
+            if rescue_singletons is None
+            else rescue_singletons
+        ),
+        float(
+            settings.cluster_rescue_min_strength
+            if rescue_min_strength is None
+            else rescue_min_strength
+        ),
+    )
 
 
 def _facet_defaults(
@@ -27,15 +60,26 @@ def _facet_defaults(
     candidate_budget: int | None,
     min_gain: float | None,
     guard_enabled: bool | None,
-) -> tuple[int, int, float, bool]:
+    smoothing: float | None = None,
+    guard_distance: int | None = None,
+) -> tuple[int, int, float, bool, float, int]:
     """Fill missing facet selection params from the settings precedence chain."""
     if (
         topn is not None
         and candidate_budget is not None
         and min_gain is not None
         and guard_enabled is not None
+        and smoothing is not None
+        and guard_distance is not None
     ):
-        return topn, candidate_budget, min_gain, guard_enabled
+        return (
+            topn,
+            candidate_budget,
+            min_gain,
+            guard_enabled,
+            smoothing,
+            guard_distance,
+        )
     from libref.config import LibrefSettings
 
     settings = LibrefSettings()
@@ -46,6 +90,12 @@ def _facet_defaults(
         else candidate_budget,
         float(settings.facet_min_gain) if min_gain is None else min_gain,
         bool(settings.guard_enabled) if guard_enabled is None else guard_enabled,
+        float(settings.facet_lift_smoothing) if smoothing is None else smoothing,
+        int(
+            settings.guard_max_line_distance
+            if guard_distance is None
+            else guard_distance
+        ),
     )
 
 
@@ -177,6 +227,8 @@ def refresh_facets(
     candidate_budget: int | None = None,
     min_gain: float | None = None,
     guard_enabled: bool | None = None,
+    facet_lift_smoothing: float | None = None,
+    guard_max_line_distance: int | None = None,
 ) -> int:
     """Rebuild usage facet rows in bulk; returns the facet row count."""
     import json as _json
@@ -184,8 +236,20 @@ def refresh_facets(
     from libref.mining import facets as _facets
     from libref.mining import scope_key as _scope_key
 
-    topn, budget, gain, guards = _facet_defaults(
-        facet_topn, candidate_budget, min_gain, guard_enabled
+    (
+        topn,
+        budget,
+        gain,
+        guards,
+        smoothing,
+        guard_distance,
+    ) = _facet_defaults(
+        facet_topn,
+        candidate_budget,
+        min_gain,
+        guard_enabled,
+        facet_lift_smoothing,
+        guard_max_line_distance,
     )
     if not _table_ready(conn, "feature_facets"):
         return 0
@@ -211,6 +275,7 @@ def refresh_facets(
                 "scope": str(r[10]) or _scope_key(str(r[1]), r[2]),
                 "line": int(r[5]),
                 "order": int(r[6]),
+                "start": int(r[7]),
             }
         )
     selected = _facets.aggregate_facets(
@@ -219,6 +284,8 @@ def refresh_facets(
         candidate_budget=budget,
         topn=topn,
         min_gain=gain,
+        guard_max_line_distance=guard_distance,
+        lift_smoothing=smoothing,
     )
     wanted = [f"{row['facet']}\0{row['value']}" for row in selected]
     if not wanted:
@@ -258,6 +325,9 @@ def refresh_clusters(
     rows: list,
     threshold: float | None = None,
     min_size: int | None = None,
+    metric: str | None = None,
+    rescue_singletons: bool | None = None,
+    rescue_min_strength: float | None = None,
     profile_id: int,
 ) -> int:
     """Rebuild API clusters from one shared call set."""
@@ -265,7 +335,15 @@ def refresh_clusters(
     from libref.mining import scope_key as _scope_key
     from libref.mining.cluster import cluster_apis as _cluster_fn
 
-    threshold, min_size = _cluster_defaults(threshold, min_size)
+    (
+        threshold,
+        min_size,
+        link_metric,
+        rescue,
+        rescue_strength,
+    ) = _cluster_defaults(
+        threshold, min_size, metric, rescue_singletons, rescue_min_strength
+    )
 
     triplets = [
         (str(r[0]), str(r[10]) or _scope_key(str(r[1]), r[2]), r[2])
@@ -273,7 +351,14 @@ def refresh_clusters(
         if r[0]
     ]
     sets = _scope_sets(triplets)
-    groups = _cluster_fn(sets, threshold=threshold, min_size=min_size)
+    groups = _cluster_fn(
+        sets,
+        threshold=threshold,
+        min_size=min_size,
+        metric=link_metric,
+        rescue_singletons=rescue,
+        rescue_min_strength=rescue_strength,
+    )
     wanted = sorted({m for g in groups for m in g["members"]})
     if not wanted:
         conn.execute(

@@ -41,7 +41,7 @@ from .induction import (
     pattern_hash,
 )
 from .normalize import build_table, decode_pattern, encode_sequences, reverse_table
-from .prefixspan import PrefixSpan
+from .prefixspan import PrefixSpan, tied_shape_counts
 from .scoring import (
     capped_alpha,
     cluster_hit,
@@ -111,5 +111,6 @@ __all__ = [
     "support_for_content",
     "support_for_entities",
     "synthesize_snippet",
+    "tied_shape_counts",
     "top_exact_names",
 ]

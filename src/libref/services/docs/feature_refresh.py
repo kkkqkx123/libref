@@ -22,6 +22,10 @@ from libref.chunking.doc_facets import (
     fence_codes,
 )
 from libref.mining.doc_alignment import (
+    TIER_CALL,
+    TIER_CONTEXT,
+    TIER_FUZZY,
+    TIER_SIGNATURE,
     align_documents,
     build_api_index,
     compare_consistency,
@@ -344,7 +348,9 @@ def _write_links(
     return len(data)
 
 
-def _backfill_entities(conn, version_id: int) -> int:
+def _backfill_entities(
+    conn, version_id: int, public_names: set[str] | None = None
+) -> int:
     rows = conn.execute(
         "SELECT document_id, ae.qualified_name FROM doc_api_links l"
         " JOIN api_entities ae ON ae.id=l.api_entity_id"
@@ -354,7 +360,10 @@ def _backfill_entities(conn, version_id: int) -> int:
     ).fetchall()
     wanted: dict[int, list[str]] = defaultdict(list)
     for doc_id, name in rows:
-        wanted[int(doc_id)].append(str(name))
+        name = str(name)
+        if public_names is not None and name not in public_names:
+            continue
+        wanted[int(doc_id)].append(name)
     doc_rows = conn.execute(
         "SELECT id, metadata FROM documents WHERE version_id=?", (version_id,)
     ).fetchall()
@@ -374,6 +383,23 @@ def _backfill_entities(conn, version_id: int) -> int:
         )
         changed += 1
     return changed
+
+
+def _public_alias_names(
+    conn, version_id: int, tenant_id: str
+) -> tuple[set[str], set[str]]:
+    """Public aliases and their exported targets for one entity version."""
+    from libref.services.infra.tenant import tenant_clause
+
+    clause, params = tenant_clause(conn, "api_export_aliases", tenant_id)
+    sql = "SELECT alias, target FROM api_export_aliases WHERE version_id=?"
+    if clause:
+        sql += f" AND {clause}"
+    rows = conn.execute(sql, (version_id, *params)).fetchall()
+    return (
+        {str(row[0]) for row in rows if row[0]},
+        {str(row[1]) for row in rows if row[1]},
+    )
 
 
 def _write_coverage(
@@ -670,7 +696,27 @@ def refresh_doc_features(
             }
             for row in entity_rows
         }
-        index = build_api_index(entities)
+        weighted = bool(_setting(settings, "doc_align_weighted_context", False))
+        deprecation_window = int(_setting(settings, "doc_deprecation_window", 0))
+        excluded_titles = list(
+            _setting(settings, "doc_deprecation_excluded_titles", []) or []
+        )
+        thresholds = {
+            TIER_CALL: float(_setting(settings, "doc_align_call_min_confidence", 0.4)),
+            TIER_SIGNATURE: float(
+                _setting(settings, "doc_align_signature_min_confidence", 0.4)
+            ),
+            TIER_CONTEXT: float(
+                _setting(settings, "doc_align_context_min_confidence", 0.4)
+            ),
+            TIER_FUZZY: float(
+                _setting(settings, "doc_align_fuzzy_min_confidence", 0.4)
+            ),
+        }
+        aliases, exported = _public_alias_names(conn, entity_version_id, tenant_id)
+        all_names = {str(row["qualified_name"]) for row in entities}
+        public_names = aliases | (all_names - exported)
+        index = build_api_index(entities, weighted=weighted)
 
         if "structure" in wanted:
             enabled = list(
@@ -712,14 +758,16 @@ def refresh_doc_features(
                 enriched,
                 index,
                 [call for group in mapped.values() for call in group],
-                min_confidence=float(
-                    _setting(settings, "doc_feature_min_confidence", 0.4)
-                ),
+                thresholds=thresholds,
+                weighted_context=weighted,
+                public_names=public_names,
             )
             counts["links"] = _write_links(
                 conn, library_id, version_id, links, tenant_id
             )
-            counts["entities_updated"] = _backfill_entities(conn, version_id)
+            counts["entities_updated"] = _backfill_entities(
+                conn, version_id, public_names
+            )
 
         if "coverage" in wanted or "consistency" in wanted:
             from libref.services.code.usage_sources import resolve_profile
@@ -740,11 +788,6 @@ def refresh_doc_features(
                 {"document_id": r[0], "api_entity_id": r[1], "match_kind": r[2]}
                 for r in link_rows
             ]
-            node_links = [
-                {"document_id": r[0], "api_entity_id": r[1]}
-                for r in link_rows
-                if str(r[2]) in ("symbol", "signature")
-            ]
             entity_names = {
                 int(row[0]): str(row[1])
                 for row in conn.execute(
@@ -752,6 +795,12 @@ def refresh_doc_features(
                     (entity_version_id,),
                 ).fetchall()
             }
+            node_links = [
+                {"document_id": r[0], "api_entity_id": r[1]}
+                for r in link_rows
+                if str(r[2]) in ("symbol", "signature")
+                and entity_names.get(int(r[1])) in public_names
+            ]
             node_rows = conn.execute(
                 "SELECT path, parent FROM feature_nodes WHERE version_id=? AND profile_id=?",
                 (version_id, profile_id),
@@ -792,6 +841,9 @@ def refresh_doc_features(
                     coverage,
                     entity_names=entity_names,
                     min_support=min_support,
+                    public_names=public_names,
+                    deprecation_window=deprecation_window,
+                    excluded_titles=excluded_titles,
                 )
                 written, failed = _write_consistency(
                     conn,

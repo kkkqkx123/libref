@@ -29,6 +29,11 @@ def build_mine_runner(settings, conn):
             topn=p.get("topn"),
             maxlen=int(p.get("maxlen", DEFAULT_MAXLEN)),
             minlen=int(p.get("minlen", DEFAULT_MINLEN)),
+            max_gap=int(
+                p.get("max_gap")
+                if p.get("max_gap") is not None
+                else settings.pattern_max_gap
+            ),
             include_ambiguous=bool(p.get("include_ambiguous", False)),
             include_unconfirmed=bool(p.get("include_unconfirmed", False)),
             cluster_threshold=float(

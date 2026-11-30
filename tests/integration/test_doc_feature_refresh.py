@@ -151,6 +151,41 @@ def test_refresh_backfills_entities_and_is_idempotent(conn, monkeypatch, tmp_pat
     assert before == after
 
 
+def test_conflict_call_and_deleted_page_leave_no_edges(conn, monkeypatch, tmp_path):
+    _library_id, version_id, doc_id = _seed(conn)
+    call_ids = [
+        int(row[0])
+        for row in conn.execute(
+            "SELECT id FROM call_instances WHERE version_id=? ORDER BY id",
+            (version_id,),
+        ).fetchall()
+    ]
+    conn.executemany(
+        "INSERT INTO review_status(entity_type, entity_id, status)"
+        " VALUES('call_instance', ?, 'conflict')",
+        [(call_id,) for call_id in call_ids],
+    )
+    conn.commit()
+    settings = make_settings(monkeypatch, tmp_path)
+    counts = refresh_doc_features(conn, "demo", "1.0", settings=settings)
+    assert counts["links"] == 0
+    assert (
+        conn.execute(
+            "SELECT count(*) FROM doc_api_links WHERE version_id=?", (version_id,)
+        ).fetchone()[0]
+        == 0
+    )
+    conn.execute("DELETE FROM documents WHERE id=?", (doc_id,))
+    conn.commit()
+    refresh_doc_features(conn, "demo", "1.0", settings=settings)
+    assert (
+        conn.execute(
+            "SELECT count(*) FROM doc_api_links WHERE version_id=?", (version_id,)
+        ).fetchone()[0]
+        == 0
+    )
+
+
 def test_insight_views_and_filters(conn, monkeypatch, tmp_path):
     _library_id, version_id, doc_id = _seed(conn)
     settings = make_settings(monkeypatch, tmp_path)

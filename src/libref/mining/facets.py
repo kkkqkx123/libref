@@ -87,6 +87,17 @@ def order_bucket(rank: int, total: int) -> str:
     return "last"
 
 
+def _call_sort_key(call: dict[str, Any]) -> tuple[int, int, int, str]:
+    """Stable order: line, call order, byte offset, then callee name."""
+    byte = call.get("start") or call.get("start_byte") or call.get("byte_start") or 0
+    return (
+        int(call.get("line") or 0),
+        int(call.get("order") or 0),
+        int(byte or 0),
+        str(call.get("callee") or ""),
+    )
+
+
 def _short_name(callee: str) -> str:
     return str(callee or "").rsplit(".", 1)[-1].lower()
 
@@ -97,36 +108,58 @@ def _parent_path(callee: str) -> str:
     return head
 
 
-def _guard_pairs(scope_calls: list[dict[str, Any]]) -> list[tuple[str, str]]:
-    """Paired open/close style usage inside one scope, sharing one owner path."""
+def _guard_pairs(
+    scope_calls: list[dict[str, Any]], max_distance: int
+) -> list[tuple[str, str]]:
+    """Paired open/close usage inside one scope and within one line distance bound."""
     hits: list[tuple[str, str]] = []
-    by_parent: dict[str, list[str]] = {}
+    by_parent: dict[str, list[dict[str, Any]]] = {}
     for call in scope_calls:
         name = str(call.get("callee") or "")
         if name:
-            by_parent.setdefault(_parent_path(name), []).append(name)
-    for names in by_parent.values():
-        shorts = {name: _short_name(name) for name in names}
+            by_parent.setdefault(_parent_path(name), []).append(call)
+    for calls in by_parent.values():
+        shorts = {str(c["callee"]): _short_name(str(c["callee"])) for c in calls}
         for first, second in _PAIR_SUFFIXES:
             openers = [
-                n for n, s in shorts.items() if s == first or s.endswith("_" + first)
+                name
+                for name, short in shorts.items()
+                if short == first or short.endswith("_" + first)
             ]
             closers = [
-                n for n, s in shorts.items() if s == second or s.endswith("_" + second)
+                name
+                for name, short in shorts.items()
+                if short == second or short.endswith("_" + second)
             ]
             for opener in openers:
                 for closer in closers:
-                    if opener != closer:
+                    if opener == closer:
+                        continue
+                    lines_a = [
+                        int(c.get("line") or 0)
+                        for c in calls
+                        if str(c["callee"]) == opener
+                    ]
+                    lines_b = [
+                        int(c.get("line") or 0)
+                        for c in calls
+                        if str(c["callee"]) == closer
+                    ]
+                    if any(
+                        max_distance <= 0 or abs(left - right) <= max_distance
+                        for left in lines_a
+                        for right in lines_b
+                    ):
                         hits.append((opener, closer))
-    return hits
+    return sorted(set(hits))
 
 
-def _guard_checks(scope_calls: list[dict[str, Any]]) -> list[tuple[str, str]]:
-    """Check-then-use hints: a check-like call earlier in the same scope."""
+def _guard_checks(
+    scope_calls: list[dict[str, Any]], max_distance: int
+) -> list[tuple[str, str]]:
+    """Check-then-use hints: a bounded-distance checker before the target in one scope."""
     hits: list[tuple[str, str]] = []
-    ordered = sorted(
-        scope_calls, key=lambda c: (int(c.get("line") or 0), int(c.get("order") or 0))
-    )
+    ordered = sorted(scope_calls, key=_call_sort_key)
     for pos, call in enumerate(ordered):
         checker = str(call.get("callee") or "")
         if not any(
@@ -135,10 +168,15 @@ def _guard_checks(scope_calls: list[dict[str, Any]]) -> list[tuple[str, str]]:
         ):
             continue
         parent = _parent_path(checker)
+        check_line = int(call.get("line") or 0)
         for later in ordered[pos + 1 :]:
             target = str(later.get("callee") or "")
-            if target and target != checker and _parent_path(target) == parent:
-                hits.append((target, checker))
+            if not target or target == checker or _parent_path(target) != parent:
+                continue
+            distance = int(later.get("line") or 0) - check_line
+            if distance < 0 or (max_distance > 0 and distance > max_distance):
+                continue
+            hits.append((target, checker))
     return hits
 
 
@@ -149,6 +187,8 @@ def aggregate_facets(
     candidate_budget: int = 500,
     topn: int = 50,
     min_gain: float = 0.0,
+    guard_max_line_distance: int = 0,
+    lift_smoothing: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Aggregate kept calls into facet rows with scopes deduplicated.
 
@@ -180,26 +220,29 @@ def aggregate_facets(
         _bump(FACET_CALL_SHAPE, f"{callee}@{relation}", scope)
         by_scope.setdefault(scope, []).append(row)
     for scope, calls in by_scope.items():
-        ordered = sorted(
-            calls, key=lambda c: (int(c.get("line") or 0), int(c.get("order") or 0))
-        )
+        ordered = sorted(calls, key=_call_sort_key)
         total = len(ordered)
         for rank, call in enumerate(ordered):
             callee = str(call.get("callee") or "")
             if callee:
                 _bump(FACET_CALL_ORDER, f"{callee}@{order_bucket(rank, total)}", scope)
         if guard_enabled and scope:
-            for opener, closer in _guard_pairs(ordered):
+            for opener, closer in _guard_pairs(ordered, guard_max_line_distance):
                 _bump(FACET_GUARD, f"{opener}@paired:{closer}", scope)
                 _bump(FACET_GUARD, f"{closer}@paired:{opener}", scope)
-            for target, checker in _guard_checks(ordered):
+            for target, checker in _guard_checks(ordered, guard_max_line_distance):
                 _bump(FACET_GUARD, f"{target}@checked:{checker}", scope)
     base = [
         {"facet": facet, "value": value, "calls": calls, "scopes": len(scopes)}
         for (facet, value), (calls, scopes) in counts.items()
     ]
     combos = expand_candidates(rows, budget=candidate_budget)
-    return select_facets(base + combos, topn=topn, min_gain=min_gain)
+    return select_facets(
+        base + combos,
+        topn=topn,
+        min_gain=min_gain,
+        smoothing=lift_smoothing,
+    )
 
 
 def expand_candidates(
@@ -241,7 +284,11 @@ def expand_candidates(
 
 
 def select_facets(
-    facet_rows: list[dict[str, Any]], *, topn: int = 50, min_gain: float = 0.0
+    facet_rows: list[dict[str, Any]],
+    *,
+    topn: int = 50,
+    min_gain: float = 0.0,
+    smoothing: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Keep rows with enough contribution share, then truncate per facet."""
     totals: dict[str, int] = {}
@@ -252,7 +299,11 @@ def select_facets(
     for row in facet_rows:
         facet = str(row.get("facet") or "")
         total = totals.get(facet, 0)
-        share = (int(row.get("calls") or 0) / total) if total > 0 else 0.0
+        share = (
+            (int(row.get("calls") or 0) + smoothing) / (total + smoothing)
+            if total > 0
+            else 0.0
+        )
         if share < min_gain:
             continue
         grouped.setdefault(facet, []).append(row)
@@ -275,11 +326,13 @@ def score_facet_row(
     peer_rows: list[dict[str, Any]],
     total_calls: int,
     total_scopes: int,
+    smoothing: float = 0.0,
 ) -> dict[str, Any]:
     """Read-time quality signals for one facet value: coverage and lift.
 
     Coverage is the scope share; lift compares the shape rate on its callee
-    against the shape rate across callees. Both are computed from stored rows.
+    against the shape rate across callees. Smoothing keeps sparse shapes from
+    producing extreme ratios; zero totals report a neutral lift.
     """
     coverage = (scopes / total_scopes) if total_scopes > 0 else 0.0
     concentration = 0.0
@@ -299,8 +352,10 @@ def score_facet_row(
             for r in peer_rows
             if split_shape_value(str(r.get("value") or ""))[1] == shape and shape
         )
-        expected = (callee_total / total_calls) * (shape_total / total_calls)
-        observed = calls / total_calls
+        expected = ((callee_total + smoothing) / (total_calls + smoothing)) * (
+            (shape_total + smoothing) / (total_calls + smoothing)
+        )
+        observed = (calls + smoothing) / (total_calls + smoothing)
         if expected > 0:
             lift = observed / expected
     return {

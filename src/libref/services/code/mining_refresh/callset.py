@@ -67,8 +67,12 @@ def _load_kept_calls(
     source_ids: list[int] | tuple[int, ...] | None = None,
     relation_kinds: list[str] | tuple[str, ...] | None = None,
     macro_policy: str = "exclude",
+    with_lines: bool = False,
 ):
-    """Single shared scan with review, target and source-aware filters."""
+    """Single shared scan with review, target and source-aware filters.
+
+    The extra line column is selected only for interval-constrained mining.
+    """
     if source_ids is not None and not source_ids:
         return []
     wanted = sorted({str(k) for k in (resolve_kinds or []) if str(k).strip()})
@@ -80,7 +84,8 @@ def _load_kept_calls(
         " line_start, call_order, start_byte, resolve_kind, argument_count, sample_id,"
         " COALESCE(relation_kind,'direct'), COALESCE(target_status,'resolved_target'),"
         " args"
-        " FROM call_instances WHERE version_id=? AND in_target_api=1"
+        + (", line_start AS gap_line" if with_lines else "")
+        + " FROM call_instances WHERE version_id=? AND in_target_api=1"
     )
     params: list[Any] = [version_id]
     if source_ids is not None:
@@ -128,5 +133,5 @@ def _load_kept_calls(
             include_unconfirmed,
             macro_policy,
         ):
-            out.append(r)
+            out.append(tuple(r) + (int(r[14]),) if with_lines else r)
     return out

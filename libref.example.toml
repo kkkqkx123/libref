@@ -35,6 +35,9 @@ render_js_default = false
 render_timeout_ms = 15000
 seeder_cache_ttl_hours = 0.0
 follow_links_default = false
+# 只读可观测阈值：低于阈值只打限制标记，不丢弃数据
+snippet_parse_min_rate = 0.5
+macro_coverage_warn_ratio = 0.5
 
 [storage]
 # 向量索引：默认本地 simvec（HNSW 档），Qdrant 为可选后端；集合名两后端共用，可重建派生索引，崩溃后按 SQLite 重灌
@@ -139,6 +142,15 @@ fts_w_url = 1.0
 fts_w_path = 3.0
 cluster_threshold = 0.15
 cluster_min_size = 2
+# 共现连边度量默认保持交并比；平滑强度与单例挽救默认关闭
+cluster_link_metric = "jaccard"
+cluster_rescue_singletons = false
+cluster_rescue_min_strength = 2.0
+# 序列投影间隔：0 表示不限制
+pattern_max_gap = 0
+# 形态提升度平滑与守卫最大行距
+facet_lift_smoothing = 0.05
+guard_max_line_distance = 1000
 # 证据去重：单文件保留条数与跨文件去重开关
 evidence_per_file_limit = 1
 evidence_dedup = true
@@ -155,7 +167,14 @@ retriever_expand_window = false
 doc_feature_enabled = true
 doc_feature_candidate_budget = 200
 doc_feature_terms_per_facet = 20
-doc_feature_min_confidence = 0.4
+doc_align_call_min_confidence = 0.4
+doc_align_signature_min_confidence = 0.4
+doc_align_context_min_confidence = 0.4
+doc_align_fuzzy_min_confidence = 0.4
+# 加权消歧与邻近窗口废弃绑定默认关闭，保持既有行为
+doc_align_weighted_context = false
+doc_deprecation_window = 0
+doc_deprecation_excluded_titles = ["deprecation warning", "changelog", "lifecycle states", "feature states", "release notes", "变更日志", "发布说明"]
 doc_feature_enabled_facets = ["block_type", "heading_depth", "length_bucket", "code_ratio", "has_table", "deprecated", "version_marker", "example_language", "example_symbols", "param_names", "return_hint", "term_candidates"]
 doc_consistency_min_support = 2
 doc_consistency_llm_enabled = false

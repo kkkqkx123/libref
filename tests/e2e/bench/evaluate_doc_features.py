@@ -949,6 +949,20 @@ def run(data: Path, out_dir: Path, annotation_top_n: int) -> list[dict[str, Any]
         )
         _observed_drift_verdicts(conn, samples, manifest)
         conn.close()
+    from libref.mining.doc_alignment import mechanical_audit
+
+    problems: list[str] = []
+    for result in results:
+        fixture_questions = questions.get(result["name"].split("/", 1)[-1], [])
+        problems.extend(
+            f"{result['name']} {item}"
+            for item in mechanical_audit(result["questions"], fixture_questions)
+        )
+    if problems:
+        raise RuntimeError(
+            "mechanical audit failed; no retrieval gate may be written:\n"
+            + "\n".join(problems)
+        )
     _report(results, questions, annotation_top_n, out_dir, samples)
     _write_annotation_review(results, out_dir, annotation_top_n)
     return results
