@@ -11,8 +11,8 @@ from typing import Any
 
 __all__ = ["DebugCollector", "build_debug_collector"]
 
-# Stages recorded for a search; the order is the pipeline order.
-STAGES = ("fts", "vec", "fused", "rerank", "final")
+# Stages recorded for a search and answer; the order is the pipeline order.
+STAGES = ("fts", "vec", "fused", "rerank", "final", "materials")
 
 
 class DebugCollector:
@@ -22,11 +22,17 @@ class DebugCollector:
         self.enabled = bool(enabled)
         self._stages: dict[str, list[dict[str, Any]]] = {}
 
+    @staticmethod
+    def _score_value(value: Any) -> Any:
+        if isinstance(value, (int, float)):
+            return float(value)
+        return value
+
     def record(
         self,
         stage: str,
         ids: list[int],
-        scores: dict[int, float] | None = None,
+        scores: dict[int, Any] | None = None,
     ) -> None:
         """Record one pipeline stage as an ordered (doc_id, score) list."""
         if not self.enabled:
@@ -34,7 +40,9 @@ class DebugCollector:
         self._stages[stage] = [
             {
                 "id": int(doc_id),
-                "score": float(scores[doc_id]) if scores and doc_id in scores else None,
+                "score": self._score_value(scores[doc_id])
+                if scores and doc_id in scores
+                else None,
             }
             for doc_id in ids
         ]

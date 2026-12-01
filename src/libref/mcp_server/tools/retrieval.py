@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from libref.crawler.registry import RegistryError
+from libref.debug import DebugCollector
 from libref.limits import (
     ANSWER_MATERIALS,
     SEARCH_RESULTS,
@@ -64,6 +65,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                     block_type=block_type,
                     exclude_deprecated=exclude_deprecated,
                     aligned_only=aligned_only,
+                    debug=DebugCollector(False),
                 )
             finally:
                 _close(_rc, _should_close)
@@ -172,6 +174,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                     chat=_bundle2.get("chat"),
                     preset=preset,
                     tenant_id=_tenant(_principal()),
+                    debug=DebugCollector(False),
                 )
             except ValueError as exc:
                 raise ToolFailure(

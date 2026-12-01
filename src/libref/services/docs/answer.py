@@ -187,6 +187,9 @@ async def answer_query_async(
         from libref.services.factory import build_gateway
 
         answer_chat_result = build_gateway(settings).chat_result_fn()
+    from libref.debug import build_debug_collector
+
+    debug = debug if debug is not None else build_debug_collector(settings)
     search = SearchService(
         conn, settings, vec_store=vec_store, embed=embed, rerank=rerank
     )
@@ -202,15 +205,22 @@ async def answer_query_async(
         block_type=block_type,
         exclude_deprecated=exclude_deprecated,
         aligned_only=aligned_only,
+        debug=debug,
     )
     degraded = bool(status.get("degraded", False))
     reasons = list(status.get("reasons", []) or [])
     if not results:
-        return _empty_answer(degraded, reasons)
+        payload = _empty_answer(degraded, reasons)
+        if debug.enabled:
+            debug.attach(payload)
+        return payload
     # Weak candidates are still returned to a search caller, but generating an answer
     # from them costs a call and invites a fabricated citation; abstaining is the answer.
     if status["evidence"] == "none":
-        return _empty_answer(degraded, [*reasons, "low_evidence"])
+        payload = _empty_answer(degraded, [*reasons, "low_evidence"])
+        if debug.enabled:
+            debug.attach(payload)
+        return payload
     rows = DocumentStore(conn).get_documents([int(r["id"]) for r in results])
     full_by_id = {int(r["id"]): str(r.get("content") or "") for r in rows}
     if any(int(r["id"]) not in full_by_id for r in results):
@@ -221,7 +231,10 @@ async def answer_query_async(
         results, full_by_id, per_limit, int(settings.answer_total_budget)
     )
     if not kept:
-        return _empty_answer(degraded, reasons)
+        payload = _empty_answer(degraded, reasons)
+        if debug.enabled:
+            debug.attach(payload)
+        return payload
     labels = _pattern_labels(
         conn, settings, kept, library, version, ecosystem, use_preset, tenant_id
     )
@@ -245,7 +258,10 @@ async def answer_query_async(
             from libref.services.infra import metrics as _metrics
 
             _metrics.incr("quota_denied_total{resource=llm_tokens}")
-            return _empty_answer(True, [*reasons, "llm_quota_exceeded"])
+            payload = _empty_answer(True, [*reasons, "llm_quota_exceeded"])
+            if debug.enabled:
+                debug.attach(payload)
+            return payload
         result = await answer_chat_result(messages)
         answer = result.text
         _meter_llm_usage(conn, settings, answer, dict(result.usage or {}), prompt_chars)
@@ -263,9 +279,6 @@ async def answer_query_async(
         "confidence": "high" if cited else "low",
         "cited_ids": [int(r["id"]) for r in cited_results],
     }
-    from libref.debug import build_debug_collector
-
-    debug = debug if debug is not None else build_debug_collector(settings)
     if debug.enabled:
         kept_ids = {int(r["id"]) for r in kept}
         cited_set = {int(r["id"]) for r in cited_results}
@@ -305,6 +318,7 @@ def answer_query(
     block_type: str | None = None,
     exclude_deprecated: bool = False,
     aligned_only: bool = False,
+    debug=None,
 ) -> dict[str, Any]:
     """Synchronous entry for command-line use."""
     return _run_coro(
@@ -325,5 +339,6 @@ def answer_query(
             block_type=block_type,
             exclude_deprecated=exclude_deprecated,
             aligned_only=aligned_only,
+            debug=debug,
         )
     )

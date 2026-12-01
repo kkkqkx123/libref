@@ -184,7 +184,7 @@ class HybridRetriever(Assembly, Fusion):
             self._debug.record("vec", vec_ids)
             self._debug.record("fused", fused_order)
         if not fused:
-            return [], self._status(
+            status = self._status(
                 degraded,
                 reasons,
                 fts_ids,
@@ -194,6 +194,10 @@ class HybridRetriever(Assembly, Fusion):
                 verdict(query, [], {}),
                 cross_lingual,
             )
+            if self._debug is not None:
+                self._debug.record("final", [])
+                self._debug.attach(status)
+            return [], status
         fused, rerank_scores, rerank_failed = await self._apply_rerank(
             query,
             fused,

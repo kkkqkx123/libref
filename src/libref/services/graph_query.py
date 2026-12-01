@@ -581,9 +581,7 @@ class GraphQueryService:
             "truncated": bool(graph.truncated),
             **scope,
         }
-        from libref.config import setting_or_default
-
-        if not (verify or bool(setting_or_default(self._settings, "retrieval_debug"))):
+        if not verify:
             return result
         edges = result["edges"]
         edge_refs = [str(edge.get("evidence_ref") or "") for edge in edges]

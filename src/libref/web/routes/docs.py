@@ -33,10 +33,10 @@ from libref.web.request_context import (
 )
 
 
-def _debug_collector(request, principal, debug: bool) -> DebugCollector | None:
+def _debug_collector(request, principal, debug: bool) -> DebugCollector:
     """Resolve the per-request debug flag; only a platform principal may enable it."""
     if not debug:
-        return None
+        return DebugCollector(False)
     from libref.services.infra.auth import PLATFORM_SCOPE
 
     scopes = set(getattr(principal, "scopes", set()) or ())
@@ -125,6 +125,8 @@ def register(app, ctx) -> None:
             out["answerable"] = bool(status["answerable"])
             out["answerability"] = float(status["answerability"])
             out["cross_lingual"] = bool(status.get("cross_lingual", False))
+            if "debug" in status:
+                out["debug"] = status["debug"]
             if params.suggest and not results:
                 try:
                     from libref.services.registry.discovery import (
@@ -201,7 +203,7 @@ def register(app, ctx) -> None:
                     depth=params.depth,
                     relation_types=params.relation_types,
                     include_ambiguous=params.include_ambiguous,
-                    debug=debug_collector is not None,
+                    debug=debug_collector.enabled,
                 )
             except ValueError as exc:
                 raise ApiRejection(400, "invalid_argument", str(exc)) from exc
