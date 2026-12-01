@@ -30,6 +30,11 @@ class SearchService:
         self._vec, self._embed = paired_vector(vec_store, embed)
         self._rerank = rerank
 
+    def _debug(self):
+        from libref.debug import build_debug_collector
+
+        return build_debug_collector(self._settings)
+
     def search_docs(
         self,
         query: str,
@@ -182,6 +187,7 @@ class SearchService:
         block_type: str | None = None,
         exclude_deprecated: bool = False,
         aligned_only: bool = False,
+        debug=None,
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """Route presets: precise keeps the exact full-text path, the others fuse recall.
 
@@ -209,7 +215,7 @@ class SearchService:
             # uses; the flag marks the downgrade so the benchmark does not score it
             # as a missed retrieval.
             cross_lingual = script_mismatch(query, list(pool.values()))
-            return results, {
+            status = {
                 "degraded": False,
                 "reasons": [],
                 "fts_count": len(results),
@@ -224,6 +230,11 @@ class SearchService:
                     self._settings,
                 ),
             }
+            debug = debug if debug is not None else self._debug()
+            if debug.enabled:
+                debug.record("final", [int(r["id"]) for r in results])
+                debug.attach(status)
+            return results, status
         if expand_window is not None:
             expand: bool | None = bool(expand_window)
         elif use_preset == "thorough":
@@ -236,6 +247,7 @@ class SearchService:
             vec_store=self._vec,
             embed=self._embed,
             rerank=self._rerank,
+            debug=debug if debug is not None else self._debug(),
         )
         return await retriever.search_async(
             query,

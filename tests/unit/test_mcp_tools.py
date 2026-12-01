@@ -87,3 +87,22 @@ def test_unknown_tool_name_fails_fast(monkeypatch, tmp_path, conn) -> None:
     denied = LibrefSettings(mcp_disabled_tools=["nope"])
     with pytest.raises(ConfigError, match="nope"):
         build_mcp_server(conn, denied)
+
+
+def test_no_tool_schema_exposes_debug_parameters(monkeypatch, tmp_path, conn) -> None:
+    """Debug output is a human-audit channel; agents must not see or trigger it."""
+    _isolated_env(monkeypatch, tmp_path)
+    settings = LibrefSettings(retrieval_debug=True)
+    tools = asyncio.run(build_mcp_server(conn, settings).list_tools())
+    forbidden = {"debug", "explain", "include_scores", "verbose", "trace"}
+    for tool in tools:
+        properties = (tool.input_schema or {}).get("properties", {})
+        leaked = forbidden & set(properties)
+        assert not leaked, (
+            f"tool {tool.name} exposes debug parameters: {sorted(leaked)}"
+        )
+        for value in properties.values():
+            description = str(value.get("description", "")).lower()
+            assert "debug" not in description, (
+                f"tool {tool.name} mentions debug in {value.get('description')!r}"
+            )

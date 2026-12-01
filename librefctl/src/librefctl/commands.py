@@ -160,6 +160,12 @@ COMMANDS: tuple[Command, ...] = (
             query("block_type", "--block-type"),
             query("exclude_deprecated", "--exclude-deprecated", action="store_true"),
             query("aligned_only", "--aligned-only", action="store_true"),
+            query(
+                "debug",
+                "--debug",
+                action="store_true",
+                help="Attach retrieval debug stages for human audit",
+            ),
         ),
     ),
     Command(
@@ -177,6 +183,12 @@ COMMANDS: tuple[Command, ...] = (
             query("depth", "--depth", kind="int"),
             query("relation_types", "--relation-type", action="append"),
             query("include_ambiguous", "--include-ambiguous", action="store_true"),
+            query(
+                "debug",
+                "--debug",
+                action="store_true",
+                help="Attach evidence traceability checks for human audit",
+            ),
         ),
     ),
     Command(
@@ -189,6 +201,12 @@ COMMANDS: tuple[Command, ...] = (
             *_SCOPE,
             query("limit", "--limit", kind="int"),
             query("preset", "--preset", choices=_PRESET),
+            query(
+                "debug",
+                "--debug",
+                action="store_true",
+                help="Attach the material trace for human audit",
+            ),
         ),
     ),
     Command(

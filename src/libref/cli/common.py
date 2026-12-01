@@ -37,6 +37,11 @@ _config_parent.add_argument(
     action="store_true",
     help="Print failures as one JSON object on stdout",
 )
+_config_parent.add_argument(
+    "--debug",
+    action="store_true",
+    help="Attach retrieval debug stages (per-stage scores, material traces) to query output; human audit only, never exposed through MCP",
+)
 
 
 def _load_settings(args: argparse.Namespace, overrides: dict | None = None):
@@ -47,6 +52,8 @@ def _load_settings(args: argparse.Namespace, overrides: dict | None = None):
         merged["log_file"] = args.log_file
     if getattr(args, "log_format", None) is not None:
         merged["log_format"] = args.log_format
+    if getattr(args, "debug", False):
+        merged["retrieval_debug"] = True
     settings = load_settings(getattr(args, "config", None), merged)
     setup_logging(settings)
     return settings

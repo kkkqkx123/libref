@@ -138,6 +138,7 @@ class GraphQueryService:
         depth: int | None = None,
         relation_types: list[str] | None = None,
         include_ambiguous: bool = False,
+        debug: bool = False,
     ) -> dict[str, Any]:
         """Route one graph mode through the same bounded read view."""
         if mode not in GRAPH_MODES:
@@ -177,7 +178,7 @@ class GraphQueryService:
                 direction=direction,
                 relation_types=relation_types,
             )
-            return self._result(mode, seed, graph, scope)
+            return self._result(mode, seed, graph, scope, verify=debug)
         if mode == "path":
             assert target is not None
             end = self._seed(view, str(target))
@@ -200,7 +201,7 @@ class GraphQueryService:
                     **scope,
                 }
             return {
-                **self._result(mode, seed, path_graph, scope),
+                **self._result(mode, seed, path_graph, scope, verify=debug),
                 "target": end.model_dump(mode="json"),
                 "found": True,
             }
@@ -211,7 +212,7 @@ class GraphQueryService:
                 direction="both",
                 relation_types=relation_types or ["member", "parent", "mentions"],
             )
-            return self._result(mode, seed, graph, scope)
+            return self._result(mode, seed, graph, scope, verify=debug)
         if mode == "impact":
             graph = view.bfs(
                 seed,
@@ -219,7 +220,7 @@ class GraphQueryService:
                 direction="backward",
                 relation_types=relation_types or ["call"],
             )
-            return self._result(mode, seed, graph, scope)
+            return self._result(mode, seed, graph, scope, verify=debug)
         graph = view.bfs(
             seed,
             depth=1,
@@ -227,7 +228,7 @@ class GraphQueryService:
             relation_types=relation_types
             or ["call", "mentions", "pattern_next", "covers_pattern"],
         )
-        result = self._result(mode, seed, graph, scope)
+        result = self._result(mode, seed, graph, scope, verify=debug)
         result["usage"] = {
             "related_apis": self._mining.related_apis(
                 seed.label,
@@ -564,11 +565,15 @@ class GraphQueryService:
             "truncation_ok": truncation_ok,
         }
 
-    @staticmethod
     def _result(
-        mode: str, seed: GraphNode, graph: GraphSubgraph, scope: dict[str, Any]
+        self,
+        mode: str,
+        seed: GraphNode,
+        graph: GraphSubgraph,
+        scope: dict[str, Any],
+        verify: bool = False,
     ) -> dict[str, Any]:
-        return {
+        result = {
             "mode": mode,
             "seed": seed.model_dump(mode="json"),
             "nodes": [node.model_dump(mode="json") for node in graph.nodes],
@@ -576,3 +581,20 @@ class GraphQueryService:
             "truncated": bool(graph.truncated),
             **scope,
         }
+        from libref.config import setting_or_default
+
+        if not (verify or bool(setting_or_default(self._settings, "retrieval_debug"))):
+            return result
+        edges = result["edges"]
+        edge_refs = [str(edge.get("evidence_ref") or "") for edge in edges]
+        traceable = [
+            self._trace_evidence(ref, edge=edge)
+            for ref, edge in zip(edge_refs, edges, strict=False)
+        ]
+        for edge, ok in zip(edges, traceable, strict=False):
+            edge["evidence_traceable"] = bool(ok)
+        result["debug"] = {
+            "evidence_total": len(edge_refs),
+            "evidence_traceable": sum(bool(ok) for ok in traceable),
+        }
+        return result

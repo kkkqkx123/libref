@@ -77,6 +77,8 @@ class GraphResponse(BaseModel):
     tenant_id: str | None = None
     usage: dict[str, Any] | None = None
     documents: list[GraphNode] = Field(default_factory=list)
+    # Human-audit only: present when the request enabled the debug mode.
+    debug: dict[str, Any] | None = None
 
 
 class LibrarySearchQuery(BaseModel):
@@ -440,6 +442,8 @@ class SearchResponse(Envelope[SearchItem]):
     cross_lingual: bool = False
     suggestions: list[DiscoveryCandidate] = Field(default_factory=list)
     suggest_error: str | None = None
+    # Human-audit only: present when the request enabled the debug mode.
+    debug: dict[str, Any] | None = None
 
 
 class AnswerCitation(ContractModel):
@@ -462,6 +466,8 @@ class AnswerResponse(ContractModel):
     model: str
     confidence: Literal["high", "low"]
     cited_ids: list[int]
+    # Human-audit only: present when the request enabled the debug mode.
+    debug: dict[str, Any] | None = None
 
 
 class ChunkLocator(ContractModel):

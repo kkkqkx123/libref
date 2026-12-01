@@ -189,6 +189,10 @@ class LibrefSettings(BaseSettings):
     # rate on answerable queries near zero, the strong bound marks a settled answer.
     answer_strong_threshold: float = Field(default=0.8, ge=0, le=1)
     answer_weak_threshold: float = Field(default=0.5, ge=0, le=1)
+    # Human audit only: when enabled, search/answer/graph responses gain a debug
+    # namespace with per-stage scores and material traces. Never exposed through
+    # the MCP exit; the collector stays inert (zero cost) when disabled.
+    retrieval_debug: bool = False
     # Calibration status: cluster and facet cutoffs are pending a grid report.
     cluster_threshold: float = Field(default=0.15, ge=0)
     cluster_min_size: int = Field(default=2, ge=1)

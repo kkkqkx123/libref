@@ -24,7 +24,14 @@ __all__ = ["HybridRetriever", "build_retriever"]
 
 class HybridRetriever(Assembly, Fusion):
     def __init__(
-        self, conn, settings=None, *, vec_store=None, embed=None, rerank=None
+        self,
+        conn,
+        settings=None,
+        *,
+        vec_store=None,
+        embed=None,
+        rerank=None,
+        debug=None,
     ) -> None:
         from libref.store.vec_store import paired_vector
 
@@ -32,6 +39,7 @@ class HybridRetriever(Assembly, Fusion):
         self._settings = settings
         self._vec, self._embed = paired_vector(vec_store, embed)
         self._rerank = rerank
+        self._debug = debug
 
     async def search_async(
         self,
@@ -171,6 +179,10 @@ class HybridRetriever(Assembly, Fusion):
             aligned_only=aligned_only,
         )
         cross_lingual = _cross_lingual_miss(query, fts_ids, vec_ids)
+        if self._debug is not None:
+            self._debug.record("fts", fts_ids)
+            self._debug.record("vec", vec_ids)
+            self._debug.record("fused", fused_order)
         if not fused:
             return [], self._status(
                 degraded,
@@ -192,6 +204,17 @@ class HybridRetriever(Assembly, Fusion):
         if rerank_failed:
             degraded = True
             reasons.append("rerank_error")
+        if self._debug is not None and rerank_scores:
+            self._debug.record(
+                "rerank",
+                [
+                    d
+                    for d, _ in sorted(
+                        rerank_scores.items(), key=lambda kv: kv[1], reverse=True
+                    )
+                ],
+                scores=rerank_scores,
+            )
         expand = (
             bool(setting_or_default(self._settings, "retriever_expand_window"))
             if expand_window is None
@@ -210,7 +233,7 @@ class HybridRetriever(Assembly, Fusion):
         if not window_ok:
             degraded = True
             reasons.append("window_error")
-        return results[:limit], self._status(
+        status = self._status(
             degraded,
             reasons,
             fts_ids,
@@ -225,6 +248,10 @@ class HybridRetriever(Assembly, Fusion):
             ),
             cross_lingual,
         )
+        if self._debug is not None:
+            self._debug.record("final", [int(r["id"]) for r in results[:limit]])
+            self._debug.attach(status)
+        return results[:limit], status
 
 
 def build_retriever(settings, conn, *, vec_store=None, embed=None, rerank=None):

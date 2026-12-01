@@ -167,6 +167,7 @@ async def answer_query_async(
     block_type: str | None = None,
     exclude_deprecated: bool = False,
     aligned_only: bool = False,
+    debug=None,
 ) -> dict[str, Any]:
     """Retrieve candidates then generate an answer grounded in those materials."""
     from libref.services.docs.search import SearchService, normalize_preset
@@ -253,7 +254,7 @@ async def answer_query_async(
         answer = await answer_chat(messages)
         _meter_llm_usage(conn, settings, answer, None, prompt_chars_for_estimate)
     cited_results, cited = filter_citations_by_answer(kept, answer)
-    return {
+    result_payload = {
         "answer": answer,
         "citations": build_citations(cited_results),
         "degraded": degraded,
@@ -262,6 +263,28 @@ async def answer_query_async(
         "confidence": "high" if cited else "low",
         "cited_ids": [int(r["id"]) for r in cited_results],
     }
+    from libref.debug import build_debug_collector
+
+    debug = debug if debug is not None else build_debug_collector(settings)
+    if debug.enabled:
+        kept_ids = {int(r["id"]) for r in kept}
+        cited_set = {int(r["id"]) for r in cited_results}
+        debug.record(
+            "materials",
+            [int(r["id"]) for r in results],
+            scores={
+                int(r["id"]): (
+                    "cited"
+                    if int(r["id"]) in cited_set
+                    else "kept"
+                    if int(r["id"]) in kept_ids
+                    else "omitted"
+                )
+                for r in results
+            },
+        )
+        debug.attach(result_payload)
+    return result_payload
 
 
 def answer_query(

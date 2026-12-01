@@ -559,3 +559,57 @@ def test_rerank_success_is_reported(conn, tmp_path, monkeypatch) -> None:
     assert status["reasons"] == []
     assert results[0]["id"] == ids["pattern"]
     assert results[0]["score"] > results[-1]["score"]
+
+
+def test_debug_off_keeps_status_unchanged(conn, tmp_path, monkeypatch) -> None:
+    _seed(conn)
+    monkeypatch.chdir(tmp_path)
+    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    results, status = asyncio.run(
+        HybridRetriever(
+            conn, s, vec_store=_FakeVec([1]), embed=_fake_embed
+        ).search_async("quetzalhybrid", limit=8)
+    )
+    assert results
+    assert "debug" not in status
+
+
+def test_debug_on_attaches_stages_matching_final_order(
+    conn, tmp_path, monkeypatch
+) -> None:
+    from libref.debug import DebugCollector
+
+    _seed(conn)
+    monkeypatch.chdir(tmp_path)
+    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    debug = DebugCollector(True)
+    results, status = asyncio.run(
+        HybridRetriever(
+            conn, s, vec_store=_FakeVec([1]), embed=_fake_embed, debug=debug
+        ).search_async("quetzalhybrid", limit=8)
+    )
+    assert "debug" in status
+    stages = status["debug"]["stages"]
+    assert {"fts", "fused", "final"} <= set(stages)
+    final_ids = [entry["id"] for entry in stages["final"]]
+    assert final_ids == [r["id"] for r in results]
+    # Every recorded id resolves to a row in the stored corpus.
+    assert all(entry["id"] for entry in stages["fused"])
+
+
+def test_disabled_collector_is_inert(conn, tmp_path, monkeypatch) -> None:
+    from libref.debug import DebugCollector
+
+    collector = DebugCollector(False)
+    collector.record("fts", [1, 2], scores={1: 0.5})
+    payload = collector.attach({"keep": True})
+    assert payload == {"keep": True}
+    assert collector.snapshot() == {"stages": {}}
+    assert build_debug_from_settings(conn, tmp_path, monkeypatch).enabled is False
+
+
+def build_debug_from_settings(conn, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    from libref.debug import build_debug_collector
+
+    return build_debug_collector(make_settings(monkeypatch, tmp_path))

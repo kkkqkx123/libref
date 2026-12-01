@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Depends, Query, Request
 
 from libref.crawler.registry import RegistryError
+from libref.debug import DebugCollector
 from libref.services.graph_query import GraphDirection, GraphMode
 from libref.web.api import (
     AnswerQuery,
@@ -30,6 +31,18 @@ from libref.web.request_context import (
     _tenant_of,
     close_rc,
 )
+
+
+def _debug_collector(request, principal, debug: bool) -> DebugCollector | None:
+    """Resolve the per-request debug flag; only a platform principal may enable it."""
+    if not debug:
+        return None
+    from libref.services.infra.auth import PLATFORM_SCOPE
+
+    scopes = set(getattr(principal, "scopes", set()) or ())
+    if PLATFORM_SCOPE not in scopes:
+        raise ApiRejection(403, "forbidden", "debug output requires the platform scope")
+    return DebugCollector(True)
 
 
 def register(app, ctx) -> None:
@@ -71,6 +84,7 @@ def register(app, ctx) -> None:
         block_type: str | None = None,
         exclude_deprecated: bool = False,
         aligned_only: bool = False,
+        debug: bool = False,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         params = SearchQuery(
@@ -87,6 +101,7 @@ def register(app, ctx) -> None:
             aligned_only=aligned_only,
         )
         _need(principal, "read")
+        debug_collector = _debug_collector(request, principal, debug)
         rc, should_close, est, bundle = _req_bundle(request, principal)
         try:
             try:
@@ -101,6 +116,7 @@ def register(app, ctx) -> None:
                     block_type=params.block_type,
                     exclude_deprecated=params.exclude_deprecated,
                     aligned_only=params.aligned_only,
+                    debug=debug_collector,
                 )
             except ValueError as exc:
                 raise ApiRejection(400, "invalid_argument", str(exc)) from exc
@@ -145,6 +161,7 @@ def register(app, ctx) -> None:
         depth: int | None = None,
         relation_types: Annotated[list[str] | None, Query()] = None,
         include_ambiguous: bool = False,
+        debug: bool = False,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         if not entity.strip() or not library or not version:
@@ -167,6 +184,7 @@ def register(app, ctx) -> None:
             include_ambiguous=include_ambiguous,
         )
         _need(principal, "read")
+        debug_collector = _debug_collector(request, principal, debug)
         rc, should_close, _est, bundle = _req_bundle(request, principal)
         try:
             try:
@@ -183,6 +201,7 @@ def register(app, ctx) -> None:
                     depth=params.depth,
                     relation_types=params.relation_types,
                     include_ambiguous=params.include_ambiguous,
+                    debug=debug_collector is not None,
                 )
             except ValueError as exc:
                 raise ApiRejection(400, "invalid_argument", str(exc)) from exc
@@ -229,6 +248,7 @@ def register(app, ctx) -> None:
         ecosystem: str | None = None,
         limit: int = 5,
         preset: Literal["precise", "balanced", "thorough"] = "balanced",
+        debug: bool = False,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         from libref.llm.errors import LlmConfigError
@@ -243,6 +263,7 @@ def register(app, ctx) -> None:
             preset=preset,
         )
         _need(principal, "read")
+        debug_collector = _debug_collector(request, principal, debug)
         rc, should_close, est, bundle = _req_bundle(request, principal)
         try:
             try:
@@ -260,6 +281,7 @@ def register(app, ctx) -> None:
                     chat=bundle.get("chat"),
                     preset=params.preset,
                     tenant_id=_tenant_of(principal),
+                    debug=debug_collector,
                 )
             except LlmConfigError as exc:
                 # Config-level refusal: the UI phrases this as "chat not enabled"
