@@ -694,6 +694,8 @@ def mechanical_audit(
         label = str(entry.get("id") or "?")
         for problem in entry.get("anchor_problems") or []:
             problems.append(f"{label}: anchor {problem}")
+        if str(question.get("type") or "") == "semantic":
+            continue
         facets = {
             key: value
             for key, value in (question.get("expected_facets") or {}).items()
@@ -708,7 +710,11 @@ def mechanical_audit(
             if not entry.get("entity_match_strong"):
                 problems.append(f"{label}: entity lacks qualified evidence")
         if str(question.get("type") or "") == "no_answer":
-            found = entry.get("entities_found") or []
+            found = (
+                entry.get("entities_found_target")
+                if "entities_found_target" in entry
+                else entry.get("entities_found")
+            ) or []
             if found:
                 problems.append(f"{label}: no-answer block has edges {sorted(found)}")
     return problems

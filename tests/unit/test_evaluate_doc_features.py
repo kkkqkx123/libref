@@ -324,3 +324,53 @@ def test_evidence_layers_empty_evidence_stays_unmeasured() -> None:
         "candidate_validated": 0,
         "no_evidence": 0,
     }
+
+
+def test_ranking_only_question_skips_alignment_matches(monkeypatch: object) -> None:
+    from libref.services.docs import doc_insight
+    from libref.services.registry import libraries
+
+    monkeypatch.setattr(doc_insight, "DocInsightService", FakeInsight)
+    monkeypatch.setattr(
+        libraries.LibraryService, "entity_source_version_id", lambda self, vid: 2
+    )
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute(
+        "CREATE TABLE documents (id INTEGER, url TEXT, version_id INTEGER, metadata TEXT)"
+    )
+    conn.execute("CREATE TABLE versions (id INTEGER, library_id INTEGER)")
+    conn.execute(
+        "CREATE TABLE api_entities (id INTEGER, qualified_name TEXT, version_id INTEGER)"
+    )
+    conn.execute(
+        "CREATE TABLE doc_feature_node_links ("
+        "version_id INTEGER, document_id INTEGER, node_path TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE doc_api_links ("
+        "version_id INTEGER, document_id INTEGER, api_entity_id INTEGER,"
+        " match_kind TEXT)"
+    )
+    conn.execute(
+        "INSERT INTO documents VALUES (1, 'https://example.test/api', 1,"
+        ' \'{"path": "Client / Connect"}\')'
+    )
+    conn.execute("INSERT INTO versions VALUES (1, 7)")
+    conn.execute("INSERT INTO api_entities VALUES (1, 'demo.Client.connect', 2)")
+    conn.execute("INSERT INTO doc_api_links VALUES (1, 1, 1, 'symbol')")
+    question = {
+        "id": "S1",
+        "type": "semantic",
+        "targets": ["https://example.test/api"],
+        "expected_entities": ["demo.Client.connect"],
+        "expected_facets": {"heading": "Connect", "block_type": "example"},
+        "expected_feature_nodes": ["demo.Client"],
+        "expected_verdict": "aligned",
+    }
+    row = evaluate_doc_features._score_entry(conn, question, 1)
+    assert row["question_type"] == "semantic"
+    assert row["entity_match"] is None
+    assert row["node_match"] is None
+    assert row["verdict_match"] is None
+    assert row["facet_match"] is None

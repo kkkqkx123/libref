@@ -517,7 +517,8 @@ class HealthReader:
         )
         missing_n = int(
             self._conn.execute(
-                target_call_sql + f" AND {signature_missing}", params
+                target_call_sql + f" AND {entity_exists} AND {signature_missing}",
+                params,
             ).fetchone()[0]
         )
         return {

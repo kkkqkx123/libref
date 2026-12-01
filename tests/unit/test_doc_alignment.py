@@ -419,6 +419,52 @@ def test_mechanical_audit_lists_all_failure_classes():
     assert any("no-answer" in item for item in problems)
 
 
+def test_mechanical_audit_prefers_target_block_edges():
+    questions = [{"id": "Q1", "type": "no_answer"}]
+    page_only = [
+        {
+            "id": "Q1",
+            "anchor_problems": [],
+            "entities_found": ["a.f"],
+            "entities_found_target": [],
+        }
+    ]
+    assert mechanical_audit(page_only, questions) == []
+    target_hit = [
+        {
+            "id": "Q1",
+            "anchor_problems": [],
+            "entities_found": ["a.f"],
+            "entities_found_target": ["a.f"],
+        }
+    ]
+    problems = mechanical_audit(target_hit, questions)
+    assert any("no-answer" in item for item in problems)
+    fallback = [{"id": "Q1", "anchor_problems": [], "entities_found": ["a.f"]}]
+    assert any("no-answer" in item for item in mechanical_audit(fallback, questions))
+
+
+def test_mechanical_audit_skips_semantic_alignment():
+    questions = [
+        {
+            "id": "S1",
+            "type": "semantic",
+            "expected_entities": ["a.f"],
+            "expected_facets": {"block_type": "example"},
+        }
+    ]
+    entries = [
+        {
+            "id": "S1",
+            "anchor_problems": [],
+            "facet_match": False,
+            "entity_match": False,
+            "entity_match_strong": False,
+        }
+    ]
+    assert mechanical_audit(entries, questions) == []
+
+
 def test_generic_deprecation_heading_is_unknown():
     blocks = [
         {

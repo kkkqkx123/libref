@@ -1234,7 +1234,18 @@
       "targets": [
         "https://zod.dev/api"
       ],
-      "expected_entities": [],
+      "expected_entities": [
+        "packages.zod.src.v4.classic.schemas.literal"
+      ],
+      "expected_feature_nodes": [
+        "packages",
+        "packages.zod",
+        "packages.zod.src",
+        "packages.zod.src.v4",
+        "packages.zod.src.v4.classic",
+        "packages.zod.src.v4.classic.schemas",
+        "packages.zod.src.v4.classic.schemas.literal"
+      ],
       "expected_facets": {
         "heading": "Customizing the input type",
         "block_type": "example",
@@ -1255,7 +1266,7 @@
     {
       "source": "docs",
       "source_ref": "archive:957601375cc6",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "Which built-in locales does Zod provide for internationalizing error messages?",
       "targets": [
@@ -1309,7 +1320,7 @@
     {
       "source": "docs",
       "source_ref": "archive:5e34717b41b7",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "How have Zod issue formats been streamlined in v4?",
       "targets": [
@@ -1548,7 +1559,18 @@
       "targets": [
         "https://zod.dev/v4"
       ],
-      "expected_entities": [],
+      "expected_entities": [
+        "packages.zod.src.v4.classic.schemas.email"
+      ],
+      "expected_feature_nodes": [
+        "packages",
+        "packages.zod",
+        "packages.zod.src",
+        "packages.zod.src.v4",
+        "packages.zod.src.v4.classic",
+        "packages.zod.src.v4.classic.schemas",
+        "packages.zod.src.v4.classic.schemas.email"
+      ],
       "expected_facets": {
         "heading": "Top-level string formats",
         "block_type": "changelog",
@@ -1813,7 +1835,7 @@
     {
       "source": "docs",
       "source_ref": "archive:0b2560b7621d",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "In which direction are defaults and prefaults applied by Zod?",
       "targets": [
@@ -1840,7 +1862,7 @@
     {
       "source": "docs",
       "source_ref": "archive:c96116d81e32",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "How does z.compile() walk a schema to produce faster validation code?",
       "targets": [
@@ -1979,7 +2001,7 @@
     {
       "source": "docs",
       "source_ref": "archive:481be60333de",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "What property do zod/v4/core subclasses contain in the inheritance diagram?",
       "targets": [
@@ -2006,7 +2028,7 @@
     {
       "source": "docs",
       "source_ref": "archive:0fd4cadc3a76",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "What rules does Zod use to validate credit card numbers?",
       "targets": [
@@ -7372,7 +7394,7 @@
     {
       "source": "docs",
       "source_ref": "archive:b0274b255eee",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "How does Ant message priority map to Gradle LIFECYCLE logging?",
       "targets": [
@@ -7526,7 +7548,7 @@
     {
       "source": "docs",
       "source_ref": "archive:48ece31bde7f",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "Which interface does a dependency transform implement?",
       "targets": [
@@ -7559,7 +7581,7 @@
     {
       "source": "docs",
       "source_ref": "archive:ca965f3ba76e",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "How does variant reselection choose among component variants?",
       "targets": [
@@ -8247,7 +8269,7 @@
     {
       "source": "docs",
       "source_ref": "archive:d9b4729259c0",
-      "type": "no_answer",
+      "type": "semantic",
       "query_lang": "en",
       "query": "How do I activate dependency locking for a configuration?",
       "targets": [

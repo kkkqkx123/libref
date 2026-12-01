@@ -59,6 +59,14 @@ def _dump(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True)
 
 
+def _is_ranking_only(question: dict) -> bool:
+    return str(question.get("type") or "") == "semantic"
+
+
+def _heading_tail(heading: object) -> str:
+    return str(heading or "").split("/")[-1].strip()
+
+
 def _observed_offline_verdicts(
     conn, version_id: int, samples: list[dict[str, Any]]
 ) -> None:
@@ -73,7 +81,7 @@ def _observed_offline_verdicts(
             (
                 row.get("url"),
                 version_id,
-                f"%{row.get('heading', '').split('/')[-1].strip()}%",
+                f"%{_heading_tail(row.get('heading'))}%",
             ),
         ).fetchall():
             verdicts.update(
@@ -101,18 +109,25 @@ def _drift_review_lines(
     the derived table, so both layers share one false-positive regression set.
     """
     samples = json.loads(DRIFT_SAMPLES.read_text(encoding="utf-8")).get("samples", [])
-    if conn is not None and version_id is not None:
+    offline = conn is not None and version_id is not None
+    if offline:
         _observed_offline_verdicts(conn, version_id, samples)
     for row in samples:
         row.setdefault("observed_auto_verdict", row.get("auto_verdict"))
-    auto = [row for row in samples if row.get("observed_auto_verdict") == "drift"]
+    measurable = (
+        [row for row in samples if str(row.get("corpus") or "") == "demo"]
+        if offline
+        else list(samples)
+    )
+    auto = [row for row in measurable if row.get("observed_auto_verdict") == "drift"]
     false_positive = [row for row in auto if row.get("human_verdict") != "drift"]
-    human_drift = [row for row in samples if row.get("human_verdict") == "drift"]
+    human_drift = [row for row in measurable if row.get("human_verdict") == "drift"]
     false_negative = [
         row for row in human_drift if row.get("observed_auto_verdict") != "drift"
     ]
     stats = {
-        "samples": len(samples),
+        "samples": len(measurable),
+        "total_samples": len(samples),
         "auto_drift": len(auto),
         "false_positive": len(false_positive),
         "false_positive_rate": (len(false_positive) / len(auto) if auto else 0.0),
@@ -125,7 +140,7 @@ def _drift_review_lines(
     lines = [
         "# Human-reviewed drift samples",
         "",
-        f"- samples: {stats['samples']}",
+        f"- samples: {stats['samples']}/{stats['total_samples']} (measurable/total)",
         f"- auto drift (observed): {stats['auto_drift']}",
         f"- false positive: {stats['false_positive']}",
         f"- false positive rate: {stats['false_positive_rate']:.3f}",
@@ -772,7 +787,10 @@ def _metrics(
     facet_match = []
     drift_mismatch = []
     node_match = []
-    for question in questions:
+    feature_questions = [
+        question for question in questions if not _is_ranking_only(question)
+    ]
+    for question in feature_questions:
         targets = [str(url) for url in question.get("targets", [])]
         docs = [doc_ids[url] for url in targets if url in doc_ids]
         if not docs:
@@ -820,7 +838,9 @@ def _metrics(
     }
     measured_alignment = [value for value in alignment if value is not None]
     values = {
-        "questions": len(questions),
+        "questions": len(feature_questions),
+        "ranking_questions": len(questions),
+        "ranking_only": len(questions) - len(feature_questions),
         "entity_alignment_labeled": len(measured_alignment),
         "entity_alignment_accuracy": sum(measured_alignment)
         / max(1, len(measured_alignment)),

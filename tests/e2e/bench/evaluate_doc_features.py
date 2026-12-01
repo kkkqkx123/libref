@@ -260,6 +260,14 @@ def _resolve_anchor(conn, question: dict, version_id: int) -> list[str]:
     return problems
 
 
+def _is_ranking_only(question: dict) -> bool:
+    return str(question.get("type") or "") == "semantic"
+
+
+def _heading_tail(heading: object) -> str:
+    return str(heading or "").split("/")[-1].strip()
+
+
 def _score_entry(conn, question: dict, version_id: int) -> dict[str, Any]:
     from libref.services.docs.doc_insight import DocInsightService
 
@@ -297,6 +305,19 @@ def _score_entry(conn, question: dict, version_id: int) -> dict[str, Any]:
                 [version_id, *doc_ids],
             ).fetchall()
         }
+    target_ids = _target_doc_ids(conn, question, version_id)
+    target_links: set[str] = set()
+    if target_ids:
+        marks_target = ",".join("?" for _ in target_ids)
+        target_links = {
+            str(row[0])
+            for row in conn.execute(
+                "SELECT ae.qualified_name FROM doc_api_links l"
+                " JOIN api_entities ae ON ae.id=l.api_entity_id"
+                f" WHERE l.version_id=? AND l.document_id IN ({marks_target})",
+                [version_id, *sorted(target_ids)],
+            ).fetchall()
+        }
     want = {str(name) for name in question.get("expected_entities", [])}
     expected_facets = {
         str(key): value
@@ -318,12 +339,38 @@ def _score_entry(conn, question: dict, version_id: int) -> dict[str, Any]:
             node_paths.add(str(row[0]))
     want_nodes = {str(path) for path in question.get("expected_feature_nodes", [])}
     want_verdict = str(question.get("expected_verdict") or "")
+    if _is_ranking_only(question):
+        return {
+            "id": str(question["id"]),
+            "source_ref": str(question.get("source_ref") or ""),
+            "question_type": str(question.get("type") or ""),
+            "anchor_problems": _resolve_anchor(conn, question, version_id),
+            "entities_expected": sorted(want),
+            "entities_found": sorted(links),
+            "entities_found_target": sorted(target_links),
+            "entities_extra": sorted(links - want),
+            "entities_found_strong": sorted(strong),
+            "entity_match": None,
+            "entity_match_strong": None,
+            "facets_expected": expected_facets,
+            "facet_checks": {},
+            "facet_match": None,
+            "block_type_expected": expected_type,
+            "block_type_match": None,
+            "verdict_expected": want_verdict,
+            "verdict_match": None,
+            "nodes_expected": sorted(want_nodes),
+            "nodes_found": sorted(node_paths),
+            "node_match": None,
+        }
     return {
         "id": str(question["id"]),
         "source_ref": str(question.get("source_ref") or ""),
+        "question_type": str(question.get("type") or ""),
         "anchor_problems": _resolve_anchor(conn, question, version_id),
         "entities_expected": sorted(want),
         "entities_found": sorted(links),
+        "entities_found_target": sorted(target_links),
         "entities_extra": sorted(links - want),
         "entities_found_strong": sorted(strong),
         "entity_match": want <= links if want else None,
@@ -635,14 +682,25 @@ def _report(
         samples = json.loads(DRIFT_SAMPLES.read_text(encoding="utf-8")).get(
             "samples", []
         )
+    by_question_id = {
+        str(row["id"]): row for rows in questions.values() for row in rows
+    }
+    has_observed = any("observed_auto_verdict" in row for row in samples)
+    measurable_samples = (
+        [row for row in samples if "observed_auto_verdict" in row]
+        if has_observed
+        else list(samples)
+    )
     auto_drift = [
         row
-        for row in samples
+        for row in measurable_samples
         if row.get("observed_auto_verdict", row.get("auto_verdict")) == "drift"
     ]
     false_positive = [row for row in auto_drift if row.get("human_verdict") != "drift"]
     false_positive_rate = len(false_positive) / len(auto_drift) if auto_drift else 0.0
-    human_drift = [row for row in samples if row.get("human_verdict") == "drift"]
+    human_drift = [
+        row for row in measurable_samples if row.get("human_verdict") == "drift"
+    ]
     false_negative = [
         row
         for row in human_drift
@@ -658,7 +716,8 @@ def _report(
         "- 报告只记录观测值，不写门禁；归档修订变化后需重新标定下限。",
         "- 题目标签按目标文档的派生证据核对；一致性只表示标签与派生表相符，语义正确性需独立复核。",
         (
-            f"- 漂移抽检：样本 {len(samples)}，自动 drift {len(auto_drift)}，"
+            f"- 漂移抽检：样本 {len(measurable_samples)}/{len(samples)}（可测量/全部），"
+            f"自动 drift {len(auto_drift)}，"
             f"误报 {len(false_positive)}（{false_positive_rate:.1%}），"
             f"漏报 {len(false_negative)}（{false_negative_rate:.1%}）；"
             "样本不足，只记录误报与漏报，不写门禁。"
@@ -679,16 +738,27 @@ def _report(
         )
     if false_positive or false_negative:
         lines.append("")
+
+    def _is_feature_entry(row: dict) -> bool:
+        entry_type = str(
+            row.get("question_type")
+            or by_question_id.get(str(row.get("id")), {}).get("type")
+            or ""
+        )
+        return entry_type != "semantic"
+
     all_questions = [row for item in results for row in item["questions"]]
-    entity_labeled = sum(1 for row in all_questions if row["entities_expected"])
-    node_labeled = sum(1 for row in all_questions if row["nodes_expected"])
-    verdict_labeled = sum(1 for row in all_questions if row["verdict_expected"])
+    feature_questions = [row for row in all_questions if _is_feature_entry(row)]
+    semantic_questions = len(all_questions) - len(feature_questions)
+    entity_labeled = sum(1 for row in feature_questions if row["entities_expected"])
+    node_labeled = sum(1 for row in feature_questions if row["nodes_expected"])
+    verdict_labeled = sum(1 for row in feature_questions if row["verdict_expected"])
     lines.extend(
         [
-            f"- 题目总数：{len(all_questions)}",
-            f"- 实体标签覆盖：{entity_labeled}/{len(all_questions)}",
-            f"- 判定标签覆盖：{verdict_labeled}/{len(all_questions)}",
-            f"- 树节点标签覆盖：{node_labeled}/{len(all_questions)}",
+            f"- 题目总数：{len(all_questions)}（特征{len(feature_questions)}+语义{semantic_questions}，语义只算排序）",
+            f"- 实体标签覆盖：{entity_labeled}/{len(feature_questions) if feature_questions else 0}（仅特征题）",
+            f"- 判定标签覆盖：{verdict_labeled}/{len(feature_questions) if feature_questions else 0}（仅特征题）",
+            f"- 树节点标签覆盖：{node_labeled}/{len(feature_questions) if feature_questions else 0}（仅特征题）",
             "",
         ]
     )
@@ -741,17 +811,32 @@ def _report(
                 if row["verdict_match"] is None
                 else ("OK" if row["verdict_match"] else row["verdict_expected"])
             )
+            facet_cell = (
+                "unmeasurable"
+                if row["facet_match"] is None
+                else (
+                    "OK"
+                    if row["facet_match"]
+                    else _dump([row["facets_expected"], row["facet_checks"]])
+                )
+            )
+            block_cell = (
+                "unmeasurable"
+                if row["block_type_match"] is None
+                else ("OK" if row["block_type_match"] else row["block_type_expected"])
+            )
             lines.append(
                 f"| {row['id']} | {source} | {'OK' if not row['anchor_problems'] else _dump(row['anchor_problems'])} "
                 f"| {entity_cell} "
                 f"| {strong_cell} "
                 f"| {node_cell} "
-                f"| {'OK' if row['facet_match'] else _dump([row['facets_expected'], row['facet_checks']])} "
-                f"| {'OK' if row['block_type_match'] else row['block_type_expected']} "
+                f"| {facet_cell} "
+                f"| {block_cell} "
                 f"| {verdict_cell} "
                 f"| {rank} |"
             )
-        entries = item["questions"]
+        feature_entries = [row for row in item["questions"] if _is_feature_entry(row)]
+        entries = feature_entries
         notes = item["annotations"]
         lines += [
             "",
@@ -910,7 +995,11 @@ def _observed_drift_verdicts(conn, samples: list[dict], manifest: dict) -> None:
         for (doc_id,) in conn.execute(
             "SELECT id FROM documents WHERE url=? AND version_id=?"
             " AND json_extract(metadata, '$.path') LIKE ?",
-            (row.get("url"), version_id[0], f"%{row.get('heading')}%"),
+            (
+                row.get("url"),
+                version_id[0],
+                f"%{_heading_tail(row.get('heading'))}%",
+            ),
         ).fetchall():
             verdicts.update(
                 item[0]
