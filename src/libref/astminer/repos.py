@@ -34,6 +34,42 @@ _SKIP_DIRS = frozenset(
 )
 
 
+def _peel_commit(repo, sha):
+    """Follow annotated tags to the commit they point at."""
+    from dulwich.objects import Tag
+
+    obj = repo[bytes(sha)]
+    while isinstance(obj, Tag):
+        obj = repo[obj.object[1]]
+    return obj.id
+
+
+def _resolve_revision(repo, revision):
+    """Resolve a tag, branch, or commit SHA to a commit id, or None when absent."""
+    import re
+
+    rev = str(revision or "").strip()
+    if not rev:
+        return None
+    needle = rev.encode()
+    for ref in (
+        b"refs/tags/" + needle,
+        b"refs/heads/" + needle,
+        b"refs/remotes/origin/" + needle,
+    ):
+        try:
+            sha = repo.refs[ref]
+        except KeyError:
+            continue
+        return _peel_commit(repo, sha)
+    if re.fullmatch(r"[0-9a-fA-F]{40}", rev):
+        try:
+            return _peel_commit(repo, needle.lower())
+        except KeyError:
+            return None
+    return None
+
+
 def _should_skip(rel: str) -> bool:
     lowered = rel.lower()
     for part in lowered.split("/"):
@@ -193,6 +229,7 @@ class RepoManager:
         source: str,
         *,
         update: bool = False,
+        revision: str | None = None,
     ) -> tuple[Path, str]:
         if not source:
             raise ValueError("empty repo source")
@@ -200,6 +237,8 @@ class RepoManager:
         if maybe_local.is_dir():
             local = maybe_local.resolve()
             if (local / ".git").is_dir():
+                if revision:
+                    self._enforce_revision(local, revision)
                 try:
                     commit = self._head_commit(local)
                 except Exception:  # noqa: BLE001 — corrupt git dir degrades to local marker
@@ -225,13 +264,96 @@ class RepoManager:
         if target.is_dir() and (target / ".git").is_dir():
             if update:
                 self._pull(target)
+            if revision:
+                self._enforce_revision(target, revision)
             commit = self._head_commit(target)
             self._record(conn, name, source, commit, str(target))
             return target, commit
         self._clone(source, target)
+        if revision:
+            self._enforce_revision(target, revision)
         commit = self._head_commit(target)
         self._record(conn, name, source, commit, str(target))
         return target, commit
+
+    def _enforce_revision(self, target: Path, revision: str) -> None:
+        """Move a managed git checkout to the requested revision.
+
+        The current branch is pointed at the revision (it may diverge from its
+        remote afterwards) and the worktree is hard-reset to match, so the
+        indexed content always equals the declared version. Unknown revisions
+        are fetched once; when the revision stays unresolvable (for example
+        offline with a shallow checkout) the existing checkout is reused with
+        a warning instead of failing. Dirty worktrees are never moved: they
+        raise instead.
+        """
+        import warnings
+
+        from dulwich import porcelain
+        from dulwich.repo import Repo
+
+        if not (target / ".git").is_dir():
+            return
+        try:
+            repo = Repo(str(target))
+        except Exception:  # noqa: BLE001 — unusable git dir keeps previous laxity
+            return
+        try:
+            want = _resolve_revision(repo, revision)
+            if want is None:
+                try:
+                    porcelain.fetch(str(target), quiet=True)
+                except Exception:  # noqa: BLE001, S110 — offline fetch degrades to reuse
+                    pass
+                else:
+                    repo.close()
+                    repo = Repo(str(target))
+                want = _resolve_revision(repo, revision)
+                if want is None:
+                    warnings.warn(
+                        f"repo {target}: revision {revision!r} not present; "
+                        "reusing the existing checkout as-is",
+                        stacklevel=2,
+                    )
+                    return
+            try:
+                head = repo.head()
+            except Exception:  # noqa: BLE001 — unreadable HEAD always re-syncs
+                head = None
+            if head is not None:
+                if bytes(head) == str(revision or "").strip().lower().encode():
+                    # Detached exactly at the requested pin (for example a tag
+                    # object id): nothing to do.
+                    return
+                try:
+                    head_commit = _peel_commit(repo, bytes(head))
+                except Exception:  # noqa: BLE001 — unresolvable HEAD always re-syncs
+                    head_commit = None
+                if head_commit is not None and bytes(head_commit) == bytes(want):
+                    return
+            try:
+                status = porcelain.status(repo)
+            except Exception as exc:  # dulwich cannot assess some HEAD states
+                raise ValueError(
+                    f"repo {target}: cannot verify a clean worktree for "
+                    f"revision {revision!r}: {exc}"
+                ) from exc
+            staged = status.staged
+            if isinstance(staged, dict):
+                dirty = any(staged.values()) or status.unstaged
+            else:
+                dirty = bool(staged) or bool(status.unstaged)
+            if dirty:
+                raise ValueError(
+                    f"repo {target} has local modifications; refusing to check "
+                    f"out revision {revision!r}"
+                )
+            from dulwich.refs import Ref
+
+            repo.refs[Ref(b"HEAD")] = want
+            porcelain.reset(repo, "hard")
+        finally:
+            repo.close()
 
     def _clone(self, url: str, target: Path) -> None:
         import random as _random

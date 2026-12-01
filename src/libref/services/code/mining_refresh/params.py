@@ -28,6 +28,38 @@ DEFAULT_MAX_GAP = 0
 
 MAX_GAP_LIMIT = 10000
 
+PRODUCTION_MINSUP = 3
+
+PRODUCTION_MINLEN = 2
+
+PRODUCTION_MAXLEN = 8
+
+PRODUCTION_TOPN = 50
+
+MAX_REPORT_PATTERNS = 50
+
+PRODUCTION_MINE_PARAMS = {
+    "minsup": PRODUCTION_MINSUP,
+    "minlen": PRODUCTION_MINLEN,
+    "maxlen": PRODUCTION_MAXLEN,
+    "topn": PRODUCTION_TOPN,
+}
+
+
+def resolve_mining_params(explicit: dict[str, Any] | None = None) -> dict[str, int]:
+    """Fill missing mining bounds from production defaults; unbounded runs stay explicit."""
+    params = dict(explicit or {})
+    for key, value in PRODUCTION_MINE_PARAMS.items():
+        if params.get(key) is None:
+            params[key] = value
+    validate_mining_params(
+        int(params["minsup"]),
+        int(params["maxlen"]),
+        int(params["minlen"]),
+        topn=params.get("topn"),
+    )
+    return {key: params[key] for key in ("minsup", "minlen", "maxlen", "topn")}
+
 
 def validate_mining_params(
     minsup: int,

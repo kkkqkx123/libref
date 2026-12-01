@@ -61,7 +61,7 @@ def _read(out_dir: Path, name: str):
 
 
 def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
-    from tests.e2e.run_usage_mining_real import render
+    from tests.e2e.usage_mining.render import render
 
     if not LOCK.is_file():
         pytest.skip("run tests/e2e/sync_usage_repos.py first")
@@ -81,6 +81,9 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
         simvec_dir=str(tmp_path / "simvec"),
     )
     out_dir = tmp_path / "outputs" / "usage_mining_real"
+    # make_settings scrubs LIBREF_* for hermetic runs, so enable the explicit
+    # header-slice audit only after the settings are built.
+    monkeypatch.setenv("LIBREF_USAGE_BASELINE_AUDIT", "1")
     summary = render(conn, settings, out_dir, repos_dir=tmp_path / "indexed-repos")
 
     assert all(summary["checks"].values()), summary["checks"]
@@ -132,6 +135,10 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
     assert reference["declared_library_version"] == "23.07"
     assert reference["target_status"] == "version_unconfirmed"
     assert "CHANGELOG.md" in reference["evidence"]
+    assert reference["affected_calls"] > 0
+    assert reference["affected_target_calls"] > 0
+    assert reference["downgrade_destination"] == "named_review_only"
+    assert isinstance(reference["affected_target_status"], dict)
 
     resolution = _read(out_dir, "09-resolution-coverage-diff.txt")
     assert {"unresolved_rate", "prefix_candidate_rate"} <= set(
@@ -188,6 +195,11 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
     comparison = _read(out_dir, "40-health-comparison.txt")
     assert comparison["dpdk-official-examples"]["macro_coverage"]["total"] > 0
     assert comparison["dpdk-on-mtl"]["macro_coverage"]["total"] > 0
+    for profile in PROFILE_NAMES:
+        edges = comparison[profile]["caller_edges"]
+        assert edges["total"] > 0
+        assert 0.0 <= edges["same_file_density"] <= edges["edge_density"] <= 1.0
+        assert comparison[profile]["caller_link_rate"] >= 0.0
 
     metrics = _read(out_dir, "41-macro-metrics.txt")
     for profile in PROFILE_NAMES:
@@ -249,6 +261,7 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
     )
     assert partition["observed"]["repo_totals"]["target"] > 1000
     assert "drivers" in partition["observed"]["uncovered_dirs"]["target"]
+    assert "drivers" in partition["observed"]["uncovered_reasons"]
     assert set(gates["thresholds"]) == {
         "unresolved_rate",
         "prefix_candidate_rate",
@@ -257,9 +270,8 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
     }
 
     summary_text = _read(out_dir, "SUMMARY.txt")
-    assert summary_text["corpus"]["scope"] == (
-        "complete source-file partition of pinned repositories by role"
-    )
+    assert summary_text["corpus"]["scope"].startswith("role-partitioned source files")
+    assert "not full-repo coverage" in summary_text["corpus"]["scope"]
     files = summary_text["corpus"]["files"]
     totals = summary_text["corpus"]["repo_totals"]
     assert (

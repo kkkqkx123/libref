@@ -68,10 +68,14 @@ def _load_kept_calls(
     relation_kinds: list[str] | tuple[str, ...] | None = None,
     macro_policy: str = "exclude",
     with_lines: bool = False,
+    profile: str | None = None,
 ):
     """Single shared scan with review, target and source-aware filters.
 
     The extra line column is selected only for interval-constrained mining.
+    The implementation profile additionally honors the declared target prefixes
+    of its sources, so internal calls outside the target surface never enter
+    target pattern candidates.
     """
     if source_ids is not None and not source_ids:
         return []
@@ -107,6 +111,10 @@ def _load_kept_calls(
         sql += " AND COALESCE(argument_count,0) <= ?"
         params.append(int(max_args))
     rows = conn.execute(sql, params).fetchall()
+    if profile == "implementation":
+        prefixes = _implementation_target_prefixes(conn, version_id, source_ids)
+        if prefixes:
+            rows = [row for row in rows if str(row[0]).startswith(prefixes)]
     review = _review_map(conn, version_id)
     macro_names: set[str] = set()
     if macro_policy == "exclude":
@@ -135,3 +143,31 @@ def _load_kept_calls(
         ):
             out.append(tuple(r) + (int(r[14]),) if with_lines else r)
     return out
+
+
+def _implementation_target_prefixes(
+    conn, version_id: int, source_ids: list[int] | tuple[int, ...] | None
+) -> tuple[str, ...]:
+    """Declared target prefixes of implementation sources, empty when undeclared."""
+    import json
+
+    sql = "SELECT target_filter FROM code_sources WHERE version_id=?"
+    params: list[Any] = [version_id]
+    if source_ids is not None:
+        marks = ",".join("?" for _ in source_ids)
+        sql += f" AND id IN ({marks})"
+        params.extend(int(v) for v in source_ids)
+    try:
+        rows = conn.execute(sql, params).fetchall()
+    except Exception:  # noqa: BLE001 — absent source metadata means no tightening
+        return ()
+    prefixes: set[str] = set()
+    for (raw,) in rows:
+        try:
+            filt = json.loads(raw) if raw else {}
+        except ValueError:
+            continue
+        for prefix in filt.get("prefixes", []) if isinstance(filt, dict) else []:
+            if str(prefix).strip():
+                prefixes.add(str(prefix))
+    return tuple(sorted(prefixes))

@@ -458,13 +458,20 @@ def _aggregate(evaluation: dict[str, Any], k: int) -> dict[str, Any]:
         absent = payload["by_type"].get("absent", [])
         test = [row for row in answerable if row["split"] == "test"]
         # A flagged downgrade is the pipeline behaving correctly, not a miss:
-        # the in-scope lane is what the full-text floors gate on.
+        # the in-scope lane is what the full-text floors gate on. The downgraded
+        # rows stay visible as a separate cross-lingual view instead of vanishing.
         in_scope = [row for row in test if not row.get("cross_lingual", False)]
+        downgraded = [row for row in test if row.get("cross_lingual", False)]
         summary[method] = {
             "all": summarize(answerable, k),
             "dev": summarize([row for row in answerable if row["split"] == "dev"], k),
             "test": summarize(test, k),
             "test_in_scope": summarize(in_scope, k),
+            "cross_lingual": {
+                "downgraded": len(downgraded),
+                "test_queries": len(test),
+                "downgraded_ids": sorted(str(row.get("id", "")) for row in downgraded),
+            },
             "by_type": {
                 name: summarize(group, k)
                 for name, group in payload["by_type"].items()
@@ -574,7 +581,8 @@ def _probe_side_tables(
     vectors,
 ) -> dict[str, Any]:
     """Mining side-table load: stored rows and per-query rows assembled across limits."""
-    from libref.store import retriever as retriever_mod
+    from libref.store.retriever import assembly as assembly_mod
+    from libref.store.retriever import features as features_mod
 
     version_id = _version_id(conn, scope)
     patterns = int(
@@ -588,8 +596,9 @@ def _probe_side_tables(
         ).fetchone()[0]
     )
     consulted = {"patterns": 0, "clusters": 0}
-    original_patterns = retriever_mod._pattern_supports
-    original_clusters = retriever_mod._cluster_sets
+    original_patterns = features_mod._pattern_supports
+    original_clusters = features_mod._cluster_sets
+    original_assembly_patterns = assembly_mod._pattern_supports
 
     def counting_patterns(conn, vids, wanted=None):
         out = original_patterns(conn, vids, wanted)
@@ -601,8 +610,9 @@ def _probe_side_tables(
         consulted["clusters"] = sum(len(items) for items in out.values())
         return out
 
-    retriever_mod._pattern_supports = counting_patterns
-    retriever_mod._cluster_sets = counting_clusters
+    features_mod._pattern_supports = counting_patterns
+    features_mod._cluster_sets = counting_clusters
+    assembly_mod._pattern_supports = counting_patterns
     per_limit: dict[str, Any] = {}
     services = _services(conn, settings, embedder=embedder, vectors=vectors)
     try:
@@ -630,8 +640,9 @@ def _probe_side_tables(
                 "median_clusters": statistics.median(cluster_rows),
             }
     finally:
-        retriever_mod._pattern_supports = original_patterns
-        retriever_mod._cluster_sets = original_clusters
+        features_mod._pattern_supports = original_patterns
+        features_mod._cluster_sets = original_clusters
+        assembly_mod._pattern_supports = original_assembly_patterns
     return {
         "seq_patterns": patterns,
         "api_cluster_rows": clusters,
@@ -1144,8 +1155,23 @@ def _report(
         lines.append("")
         lines.append(
             "全文路门禁读的是 test 分栏里未被跨语言降级的查询"
-            "（`test_in_scope`），降级行不计入召回失败。"
+            "（`test_in_scope`），降级行不计入召回失败，但降级数单独列出。"
         )
+        for method, payload in methods.items():
+            downgrade = payload.get("cross_lingual", {})
+            lines.append(
+                f"- {method} 跨语言降级"
+                f" {downgrade.get('downgraded', 0)}"
+                f"/{downgrade.get('test_queries', 0)}"
+                f"（{', '.join(downgrade.get('downgraded_ids', [])[:6]) or '无'}）"
+            )
+            semantic = payload.get("by_type", {}).get("semantic", {})
+            lines.append(
+                f"- {method} 语义题观测 recall={semantic.get('recall_at_k', 0):.3f} "
+                f"MRR={semantic.get('mrr_at_k', 0):.3f} "
+                f"查询数={semantic.get('queries', 0)}（只记录，不进门禁）"
+            )
+        lines.append("")
         absent_rows = [
             (
                 f"| {method} | {payload['absent'].get('queries', 0)} "
@@ -1165,7 +1191,12 @@ def _report(
         ]
         lines.append("")
     lines += ["## 专项探针", ""]
-    identity = probes.get("chunk_identity", {})
+    if not probes:
+        lines += [
+            "探针被跳过，本报告只含方法矩阵与门禁；完整诊断需运行默认探针。",
+            "",
+        ]
+    identity = probes.get("chunk_identity", {}) if probes else {}
     lines += [
         "### 存储块标识",
         "",
@@ -1173,14 +1204,14 @@ def _report(
     ]
     for item in identity.get("worst", []):
         lines.append(f"  - {item.get('rows')} 行：`{item.get('chunk_id')}`")
-    side = probes.get("side_tables", {})
+    side = probes.get("side_tables", {}) if probes else {}
     lines += [
         "### 挖掘副表加载成本",
         "",
         (
-            f"- 语料：`{side.get('fixture')}`；"
-            f"存储规模 seq_patterns={side.get('seq_patterns')} 行，"
-            f"api_cluster={side.get('api_cluster_rows')} 行"
+            f"- 语料：`{side.get('fixture', '跳过')}`；"
+            f"存储规模 seq_patterns={side.get('seq_patterns', 0)} 行，"
+            f"api_cluster={side.get('api_cluster_rows', 0)} 行"
         ),
         "- 每次查询装配（中位）与耗时：",
         "",
@@ -1205,13 +1236,13 @@ def _report(
                 f"| {corpus} | {method} | {stats.get('min', 0):.4f} "
                 f"| {stats.get('median', 0):.4f} | {stats.get('max', 0):.4f} |"
             )
-    loss = probes.get("fusion_rank_loss", {})
+    loss = probes.get("fusion_rank_loss", {}) if probes else {}
     lines += [
         "",
         "### 融合对全文首位结果的保留",
         "",
         (
-            f"- 语料 `{loss.get('fixture')}`：第一位页面在融合前 {k} 条内保留 "
+            f"- 语料 `{loss.get('fixture', '跳过')}`：第一位页面在融合前 {k} 条内保留 "
             f"{loss.get('queries', 0) - loss.get('top1_lost', 0)}"
             f"/{loss.get('queries', 0)}，"
             f"丢失 {loss.get('top1_lost', 0)} 条："
@@ -1240,12 +1271,12 @@ def _report(
             )
     for name, counts in loss.get("by_type", {}).items():
         lines.append(f"- {name}: 丢失 {counts.get('lost')}/{counts.get('queries')}")
-    shaping = probes.get("query_shaping", {})
+    shaping = probes.get("query_shaping", {}) if probes else {}
     lines += [
         "",
         "### 查询整形变体",
         "",
-        f"语料 `{shaping.get('fixture')}`。",
+        f"语料 `{shaping.get('fixture', '跳过')}`。",
         "",
         "| 变体 | recall@k | MRR@k |",
         "|---|---|---|",
@@ -1257,38 +1288,38 @@ def _report(
         lines.append(
             f"| {name} | {metrics['recall_at_k']:.3f} | {metrics['mrr_at_k']:.3f} |"
         )
-    units = probes.get("material_units", {})
+    units = probes.get("material_units", {}) if probes else {}
     lines += [
         "",
         "### 材料预算单位",
         "",
         (
-            f"- 语料 `{units.get('fixture')}`；配置：单材料 "
-            f"{units.get('material_limit')} 字符，总预算 "
-            f"{units.get('answer_total_budget')} 字符"
+            f"- 语料 `{units.get('fixture', '跳过')}`；配置：单材料 "
+            f"{units.get('material_limit', 0)} 字符，总预算 "
+            f"{units.get('answer_total_budget', 0)} 字符"
         ),
         (
-            f"- 实测：中位 {units.get('median_chars')} 字符 / "
-            f"{units.get('median_tokens')} 估计令牌，最大 "
-            f"{units.get('max_tokens')} 估计令牌"
+            f"- 实测：中位 {units.get('median_chars', 0)} 字符 / "
+            f"{units.get('median_tokens', 0)} 估计令牌，最大 "
+            f"{units.get('max_tokens', 0)} 估计令牌"
         ),
         (
             f"- 令牌字符比中位 {units.get('median_tokens_per_char', 0):.3f}；"
-            f"中位被丢弃材料 {units.get('median_omitted')} 条"
+            f"中位被丢弃材料 {units.get('median_omitted', 0)} 条"
         ),
     ]
-    confidence = probes.get("confidence", {})
+    confidence = probes.get("confidence", {}) if probes else {}
     lines += [
         "",
         "### 置信度策略",
         "",
         (
-            f"- 语料 `{confidence.get('fixture')}`；回放用例 "
-            f"{confidence.get('cases')} 个；"
-            f"误报高置信 {confidence.get('false_high')} 个"
+            f"- 语料 `{confidence.get('fixture', '跳过')}`；回放用例 "
+            f"{confidence.get('cases', 0)} 个；"
+            f"误报高置信 {confidence.get('false_high', 0)} 个"
             f"（{confidence.get('false_high_rate', 0):.3f}）"
         ),
-        f"- 正确引用材料时是否全为高置信：{confidence.get('high_on_grounded')}",
+        f"- 正确引用材料时是否全为高置信：{confidence.get('high_on_grounded', '跳过')}",
     ]
     lines += ["", "## 门禁结论", ""]
     if failures:

@@ -114,6 +114,21 @@ LIBREF_RUN_BENCH=1 uv run pytest tests/integration/test_retrieval_bench.py -q
 - 人工核对归档内容时，用标准解包命令展开到临时目录查看，不要解到仓库树内：第三方源码会被
   测试收集器与静态检查扫到，归档本身也因此保持单文件形态。
 
+## 衍生金丝雀（graph-gold）
+
+- `data/graph-gold/` 是 `tools/build_graph_gold_db.py` 从 `data/bench.db` 派生的本地金丝雀
+  （全量拷贝 + 版本归一 + 链接重提），与 `bench.db` 一起忽略不入库：定义（规格/脚本/判定集/
+  门禁）进版本库，产物（数据集/衍生库/报告）只活在本地，与上文“不入库”一致。
+- 复现链：`fetch`（联网，一次）→ `build`（离线回放出 `bench.db`）→
+  `tools/build_graph_gold_db.py --source-db ... --out-dir ... --library ... --doc-version ...`
+  → `test_graph_query_derived.py` / `test_graph_query_real.py`。缺产物时这两组测试跳过，
+  不算回归。
+- `graph-gold.manifest.json` 里的 `source_db_sha256` 是 per-build 本地钉：它只保证“这份衍生库
+  就是从这个字节的源库派生的”。重建数据集后必须重跑 builder 刷新 manifest（随产物一起更新），
+  禁止手工改钉；跨环境、跨时间的 pin 不可比（抓取内容与页布局随时差必然不同）。
+- 评测脚本一律拷副本跑，不写共享源库（`evaluate_doc_features` 已改，`evaluate/sweep` 经核查只读）。
+  任何写源库的行为都会破坏 pin，发现即修，不要靠重钉掩盖。
+
 ## 文件职责
 
 | 文件 | 职责 |

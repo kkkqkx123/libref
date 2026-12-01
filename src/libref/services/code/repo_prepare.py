@@ -47,6 +47,7 @@ def prepare_repo_index(
     origin_kind: str,
     target_filter: dict | None,
     warm_ast: bool,
+    revision: str | None = None,
 ) -> dict[str, Any]:
     """Resolve the repo, collect source files and stage their declarations."""
     from libref.astminer import cache as ast_cache
@@ -190,7 +191,9 @@ def prepare_repo_index(
             raise ValueError(
                 f"version already indexed from different source: {old_url}"
             )
-    root, commit = manager.ensure(conn, repo_name, source, update=update)
+    root, commit = manager.ensure(
+        conn, repo_name, source, update=update, revision=revision
+    )
     update_source_commit(conn, source_id, commit)
     if settings is not None and bool(getattr(settings, "quota_enabled", False)):
         from libref.services.infra.quota import add_usage as _add_repo_usage

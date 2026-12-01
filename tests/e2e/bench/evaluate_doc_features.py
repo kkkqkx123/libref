@@ -21,7 +21,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -200,6 +202,30 @@ def _snippet_evidence(conn, version_id: int) -> dict[str, dict[str, int]]:
     for source, status, count in rows:
         out.setdefault(str(source or "none"), {})[str(status)] = int(count)
     return out
+
+
+def _evidence_layers(evidence: dict[str, dict[str, int]]) -> dict[str, int]:
+    """Roll snippet evidence into explicit, validator-tried, and missing layers."""
+    explicit_sources = {
+        "block_tag",
+        "ancestor_class",
+        "nearby_heading",
+        "nearby_text",
+        "manual_rule",
+        "manual",
+        "annotated",
+        "front_matter",
+    }
+    layers = {"explicit": 0, "candidate_validated": 0, "no_evidence": 0}
+    for source, statuses in evidence.items():
+        total = sum(statuses.values())
+        if source in explicit_sources:
+            layers["explicit"] += total
+        elif source == "candidate":
+            layers["candidate_validated"] += total
+        else:
+            layers["no_evidence"] += total
+    return layers
 
 
 def _resolve_anchor(conn, question: dict, version_id: int) -> list[str]:
@@ -675,6 +701,7 @@ def _report(
             f"- 实体来源：{item['entity_source']}；代码块：{_dump(item['snippet_counts'])}",
             f"- 解析漏斗：{_dump(item.get('snippet_funnel', {}))}",
             f"- 语言证据：{_dump(item.get('snippet_evidence', {}))}",
+            f"- 证据分层（显式/候选验证/无证据）：{_dump(_evidence_layers(item.get('snippet_evidence', {})))}",
             f"- 派生计数：{_dump(item['derivation'])}",
             f"- 阶段耗时：{_dump(item.get('stages', {}))}",
             "",
@@ -913,8 +940,13 @@ def run(data: Path, out_dir: Path, annotation_top_n: int) -> list[dict[str, Any]
     manifest = _load_json(manifest_path)
     questions = _load_json(QUESTIONS)
     db_path = data / "bench.db"
-    settings = bench_settings(db_path, doc_feature_annotation_top_n=0)
-    conn = open_db(db_path)
+    # Evaluate against a scratch copy: feature refresh persists rows, and the
+    # shared bench.db is the frozen source other gold checks are pinned to.
+    scratch_dir = tempfile.mkdtemp(prefix="docfeat-eval-")
+    scratch_db = Path(scratch_dir) / "bench.eval.db"
+    shutil.copy2(db_path, scratch_db)
+    settings = bench_settings(scratch_db, doc_feature_annotation_top_n=0)
+    conn = open_db(scratch_db)
     applied = apply_migrations(conn)
     if applied:
         print(f"applied migrations: {', '.join(str(item) for item in applied)}")
@@ -949,6 +981,7 @@ def run(data: Path, out_dir: Path, annotation_top_n: int) -> list[dict[str, Any]
         )
         _observed_drift_verdicts(conn, samples, manifest)
         conn.close()
+        shutil.rmtree(scratch_dir, ignore_errors=True)
     from libref.mining.doc_alignment import mechanical_audit
 
     problems: list[str] = []

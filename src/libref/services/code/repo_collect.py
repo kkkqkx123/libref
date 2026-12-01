@@ -64,27 +64,12 @@ def _collect_decl_index(
                 decls, aliases, _raw = ast_cache.decode_records(hit[1], rel)
             except ValueError:
                 counts["parsed"] += 1
-                decls, aliases, raw_calls, evidence = (
+                decls, aliases, raw_calls, _evidence = (
                     ast_engine.extract_file_with_evidence(rel, cfg, data)
                 )
-                if evidence.has_api_evidence:
-                    ast_cache.store(
-                        conn,
-                        repo_name,
-                        rel,
-                        sha,
-                        fp,
-                        cfg.config_version,
-                        ast_cache.encode_records(decls, aliases, raw_calls),
-                    )
-            else:
-                counts["cached"] += 1
-        else:
-            counts["parsed"] += 1
-            decls, aliases, raw_calls, evidence = ast_engine.extract_file_with_evidence(
-                rel, cfg, data
-            )
-            if evidence.has_api_evidence:
+                # Cache every parsed file, including signal-free ones: an empty
+                # record still proves the content was parsed, so the next
+                # incremental pass can reuse it instead of re-parsing.
                 ast_cache.store(
                     conn,
                     repo_name,
@@ -94,6 +79,25 @@ def _collect_decl_index(
                     cfg.config_version,
                     ast_cache.encode_records(decls, aliases, raw_calls),
                 )
+            else:
+                counts["cached"] += 1
+        else:
+            counts["parsed"] += 1
+            decls, aliases, raw_calls, _evidence = (
+                ast_engine.extract_file_with_evidence(rel, cfg, data)
+            )
+            # Cache every parsed file, including signal-free ones: an empty
+            # record still proves the content was parsed, so the next
+            # incremental pass can reuse it instead of re-parsing.
+            ast_cache.store(
+                conn,
+                repo_name,
+                rel,
+                sha,
+                fp,
+                cfg.config_version,
+                ast_cache.encode_records(decls, aliases, raw_calls),
+            )
         all_decls.extend(decls)
         for fact in ast_exports.export_facts(rel, cfg.name, data):
             export_facts.append((fact.alias, fact.target, fact.kind))
@@ -137,18 +141,19 @@ def _load_raw_batch(
             else:
                 raw_calls.extend(raw)
                 continue
-        _decls, _aliases, raw, evidence = ast_engine.extract_file_with_evidence(
+        _decls, _aliases, raw, _evidence = ast_engine.extract_file_with_evidence(
             rel, cfg, data
         )
         raw_calls.extend(raw)
-        if evidence.has_api_evidence:
-            ast_cache.store(
-                conn,
-                repo_name,
-                rel,
-                sha,
-                fp,
-                cfg.config_version,
-                ast_cache.encode_records(_decls, _aliases, raw),
-            )
+        # Cache every parsed file, including signal-free ones, so later batch
+        # reloads reuse the record instead of re-parsing.
+        ast_cache.store(
+            conn,
+            repo_name,
+            rel,
+            sha,
+            fp,
+            cfg.config_version,
+            ast_cache.encode_records(_decls, _aliases, raw),
+        )
     return raw_calls

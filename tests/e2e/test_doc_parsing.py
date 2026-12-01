@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import make_crawler_settings, mock_ingest
 from tests.e2e.run_doc_index import export_site
 
-pytestmark = pytest.mark.skipif(
+NETWORK_E2E = pytest.mark.skipif(
     os.environ.get("LIBREF_RUN_E2E") != "1",
     reason="e2e requires LIBREF_RUN_E2E=1 and real network",
 )
@@ -35,6 +36,7 @@ def _stored_total(conn, library: str, version: str) -> int:
     return int(row[0]) if row else 0
 
 
+@NETWORK_E2E
 def test_e2e_doc_index_invariants(tmp_path, conn):
     from libref.config import LibrefSettings
     from libref.services.docs.ingest import IngestService
@@ -85,3 +87,79 @@ def test_e2e_doc_index_invariants(tmp_path, conn):
     report = tmp_path / "e2e-doc-report.txt"
     report.write_text("\n".join(report_lines) + "\n", encoding="utf-8")
     assert report_lines
+
+
+def test_e2e_doc_discovery_chain_offline(tmp_path, conn, monkeypatch):
+    """Offline discovery chain: sitemap entries, link follow, incremental reuse."""
+    import httpx
+
+    from libref.services.docs.ingest import IngestService
+
+    host = "d.example"
+    pages = {
+        "/index.html": (
+            "<html><head><title>Home</title></head><body><main>"
+            "<p>home quetzalhome</p>"
+            '<a href="https://d.example/a.html">A</a>'
+            '<a href="https://d.example/b.html">B</a>'
+            "</main></body></html>"
+        ),
+        "/a.html": (
+            "<html><head><title>A</title></head><body><main>"
+            "<p>guide quetzala</p></main></body></html>"
+        ),
+        "/b.html": (
+            "<html><head><title>B</title></head><body><main>"
+            "<p>reference quetzalb</p></main></body></html>"
+        ),
+    }
+    sitemap = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        + "".join(f"<url><loc>https://{host}{path}</loc></url>" for path in pages)
+        + "</urlset>"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/robots.txt":
+            return httpx.Response(200, text="")
+        if path == "/llms.txt":
+            return httpx.Response(404)
+        if path == "/llms-full.txt":
+            return httpx.Response(404)
+        if path == "/sitemap.xml":
+            return httpx.Response(
+                200,
+                headers={"content-type": "application/xml"},
+                text=sitemap,
+            )
+        if path in pages:
+            return httpx.Response(200, text=pages[path])
+        raise AssertionError(request.url.path)
+
+    settings = make_crawler_settings(monkeypatch, tmp_path)
+    service = IngestService(settings, conn)
+    with mock_ingest(handler):
+        counts = service.scrape_docs(
+            "e2e-docs-chain",
+            "chain",
+            f"https://{host}/index.html",
+            max_pages=10,
+            scope={"follow_links": True},
+        )
+        assert counts.get("failed", 0) == 0
+        assert counts.get("seed_discovered", 0) >= 3
+        assert counts.get("stored", 0) >= 3
+        second = service.scrape_docs(
+            "e2e-docs-chain",
+            "chain",
+            f"https://{host}/index.html",
+            max_pages=10,
+            scope={"follow_links": True},
+        )
+        assert second.get("failed", 0) == 0
+        assert second.get("unchanged", 0) >= 3
+        assert _stored_total(conn, "e2e-docs-chain", "chain") >= 3
+    report = tmp_path / "e2e-doc-chain-report.txt"
+    report.write_text(f"first={counts} second={second}\n", encoding="utf-8")

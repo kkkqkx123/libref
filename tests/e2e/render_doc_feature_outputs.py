@@ -59,31 +59,85 @@ def _dump(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True)
 
 
-def _drift_review_lines() -> tuple[str, dict[str, Any]]:
-    """Human-labeled drift samples; the report observes, never gates."""
+def _observed_offline_verdicts(
+    conn, version_id: int, samples: list[dict[str, Any]]
+) -> None:
+    """Read offline auto verdicts from the derived table, not the fixture snapshot."""
+    for row in samples:
+        if str(row.get("corpus") or "") != "demo":
+            continue
+        verdicts = set()
+        for (doc_id,) in conn.execute(
+            "SELECT id FROM documents WHERE url=? AND version_id=?"
+            " AND json_extract(metadata, '$.path') LIKE ?",
+            (
+                row.get("url"),
+                version_id,
+                f"%{row.get('heading', '').split('/')[-1].strip()}%",
+            ),
+        ).fetchall():
+            verdicts.update(
+                item[0]
+                for item in conn.execute(
+                    "SELECT verdict FROM doc_consistency"
+                    " WHERE version_id=? AND document_id=?",
+                    (version_id, doc_id),
+                ).fetchall()
+            )
+        row["observed_auto_verdict"] = (
+            "drift"
+            if "drift" in verdicts
+            else ("match" if "match" in verdicts else "unknown")
+        )
+
+
+def _drift_review_lines(
+    conn=None, version_id: int | None = None
+) -> tuple[str, dict[str, Any]]:
+    """Human-labeled drift samples; the report observes, never gates.
+
+    Offline verdicts reuse the frozen objectification rule: only a deprecation
+    bound to a tracked symbol counts as drift. The observed column is read from
+    the derived table, so both layers share one false-positive regression set.
+    """
     samples = json.loads(DRIFT_SAMPLES.read_text(encoding="utf-8")).get("samples", [])
-    auto = [row for row in samples if row.get("auto_verdict") == "drift"]
+    if conn is not None and version_id is not None:
+        _observed_offline_verdicts(conn, version_id, samples)
+    for row in samples:
+        row.setdefault("observed_auto_verdict", row.get("auto_verdict"))
+    auto = [row for row in samples if row.get("observed_auto_verdict") == "drift"]
     false_positive = [row for row in auto if row.get("human_verdict") != "drift"]
+    human_drift = [row for row in samples if row.get("human_verdict") == "drift"]
+    false_negative = [
+        row for row in human_drift if row.get("observed_auto_verdict") != "drift"
+    ]
     stats = {
         "samples": len(samples),
         "auto_drift": len(auto),
         "false_positive": len(false_positive),
         "false_positive_rate": (len(false_positive) / len(auto) if auto else 0.0),
+        "false_negative": len(false_negative),
+        "false_negative_rate": (
+            len(false_negative) / len(human_drift) if human_drift else 0.0
+        ),
         "measurable": bool(auto),
     }
     lines = [
         "# Human-reviewed drift samples",
         "",
         f"- samples: {stats['samples']}",
-        f"- auto drift: {stats['auto_drift']}",
+        f"- auto drift (observed): {stats['auto_drift']}",
         f"- false positive: {stats['false_positive']}",
         f"- false positive rate: {stats['false_positive_rate']:.3f}",
+        f"- false negative: {stats['false_negative']}",
+        f"- false negative rate: {stats['false_negative_rate']:.3f}",
         "",
     ]
     for row in samples:
         lines.append(
             f"- {row.get('corpus', '-')} {row.get('url', '-')} "
             f"auto={row.get('auto_verdict', '-')} "
+            f"observed={row.get('observed_auto_verdict', '-')} "
             f"human={row.get('human_verdict', '-')} "
             f"reason={row.get('reason', '-')}"
         )
@@ -440,13 +494,76 @@ def _grade(item: dict, question: dict) -> int:
     return int(grades.get("strong", 2))
 
 
-def _filter_stats(conn, found: list[dict], question: dict) -> dict[str, Any]:
-    """Observe how many hits survive each explicit document-derived filter."""
+def _target_doc_ids_offline(conn, question: dict, doc_ids: dict[str, int]) -> set[int]:
+    heading = str(question.get("expected_facets", {}).get("heading") or "")
+    out: set[int] = set()
+    for url in question.get("targets", []):
+        doc_id = doc_ids.get(str(url))
+        if doc_id is None:
+            continue
+        if not heading:
+            out.add(doc_id)
+            continue
+        paths = [
+            str(row[0] or "")
+            for row in conn.execute(
+                "SELECT DISTINCT json_extract(metadata, '$.path') FROM documents"
+                " WHERE id=?",
+                (doc_id,),
+            ).fetchall()
+        ]
+        if any(heading.lower() in path.lower() for path in paths):
+            out.add(doc_id)
+    return out
+
+
+def _eligibility_offline(
+    conn, question: dict, doc_ids: dict[str, int], target_ids: set[int]
+) -> dict[str, bool]:
+    facets = question.get("expected_facets", {})
+    strong = False
+    if target_ids:
+        marks = ",".join("?" for _ in target_ids)
+        strong = bool(
+            conn.execute(
+                "SELECT 1 FROM doc_api_links"
+                f" WHERE document_id IN ({marks})"
+                " AND match_kind IN ('symbol', 'signature') LIMIT 1",
+                list(target_ids),
+            ).fetchone()
+        )
+    return {
+        "examples_only": str(facets.get("block_type") or "") == "example",
+        "exclude_deprecated": not bool(facets.get("deprecated")),
+        "aligned_only": strong,
+    }
+
+
+def _filter_stats(
+    conn, found: list[dict], question: dict, doc_ids=None
+) -> dict[str, Any]:
+    """Observe how many hits survive each explicit document-derived filter.
+
+    Qualified-target questions count toward the eligible denominator; the raw
+    hit rate stays beside it so the question mix can no longer steer the reading.
+    """
     from libref.store.retriever import filter_by_doc_facets
 
     targets = {str(url) for url in question.get("targets", [])}
     ids = [int(item["id"]) for item in found]
     url_by_id = {int(item["id"]): str(item.get("url") or "") for item in found}
+    path_by_id = {int(item["id"]): str(item.get("path") or "") for item in found}
+    heading = str(question.get("expected_facets", {}).get("heading") or "")
+    eligible = (
+        _eligibility_offline(
+            conn,
+            question,
+            doc_ids or {},
+            _target_doc_ids_offline(conn, question, doc_ids or {}),
+        )
+        if doc_ids is not None
+        else {"examples_only": True, "exclude_deprecated": True, "aligned_only": True}
+    )
     filters = {
         "examples_only": {"block_type": "example"},
         "exclude_deprecated": {"exclude_deprecated": True},
@@ -455,16 +572,29 @@ def _filter_stats(conn, found: list[dict], question: dict) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for name, options in filters.items():
         kept = filter_by_doc_facets(conn, ids, **options)
+        hit = int(
+            any(
+                url_by_id[doc_id] in targets
+                and (not heading or heading.lower() in path_by_id[doc_id].lower())
+                for doc_id in kept
+            )
+        )
         out[name] = {
             "results": len(ids),
             "kept": len(kept),
-            "hits": int(any(url_by_id[doc_id] in targets for doc_id in kept)),
+            "hits": hit,
+            "eligible": bool(eligible[name]),
+            "eligible_hits": int(hit and eligible[name]),
         }
     return out
 
 
 def _rank_questions(
-    conn, settings, questions: list[dict], limit: int
+    conn,
+    settings,
+    questions: list[dict],
+    limit: int,
+    doc_ids: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     from libref.services.docs.search import SearchService
     from tests.e2e.bench.fakes import BagOfTermsEmbedder, SqliteVecStore
@@ -522,7 +652,7 @@ def _rank_questions(
                 if g > 0
             ]
             lines.append(f"  {label}: {_dump(top) if top else '(no target hit)'}")
-        stats = _filter_stats(conn, results["off"], question)
+        stats = _filter_stats(conn, results["off"], question, doc_ids)
         lines.append(f"  filters: {_dump(stats)}")
         rows_off.append(per_query["off"])
         rows_on.append(per_query["on"])
@@ -537,10 +667,66 @@ def _rank_questions(
             "hit_rate": (
                 sum(row[name]["hits"] for row in filter_rows) / total if total else 0.0
             ),
+            "eligible_questions": sum(
+                int(row[name]["eligible"]) for row in filter_rows
+            ),
+            "eligible_hits": sum(row[name]["eligible_hits"] for row in filter_rows),
+            "eligible_hit_rate": (
+                sum(row[name]["eligible_hits"] for row in filter_rows)
+                / max(
+                    1,
+                    sum(int(row[name]["eligible"]) for row in filter_rows),
+                )
+            ),
         }
         for name in ("examples_only", "exclude_deprecated", "aligned_only")
     }
     return {"lines": lines, "off": rows_off, "on": rows_on, "filters": filters}
+
+
+def _snippet_funnel_offline(
+    conn, version_id: int, snippets: int, coverage: int
+) -> dict[str, int]:
+    """Observed path from snippets through resolved calls to pattern coverage."""
+    calls = conn.execute(
+        "SELECT count(*), sum(CASE WHEN target_status='resolved_target' THEN 1 ELSE 0 END),"
+        " count(DISTINCT sample_id) FROM call_instances"
+        " WHERE version_id=? AND source_role='doc_snippet'",
+        (version_id,),
+    ).fetchone()
+    effective = conn.execute(
+        "SELECT count(*) FROM ("
+        " SELECT sample_id FROM call_instances"
+        " WHERE version_id=? AND source_role='doc_snippet'"
+        " AND target_status='resolved_target'"
+        " GROUP BY sample_id HAVING count(*) >= 2)",
+        (version_id,),
+    ).fetchone()
+    patterns = conn.execute(
+        "SELECT count(*) FROM seq_patterns WHERE version_id=?", (version_id,)
+    ).fetchone()
+    return {
+        "snippets": int(snippets),
+        "calls": int(calls[0] or 0),
+        "resolved_target": int(calls[1] or 0),
+        "samples": int(calls[2] or 0),
+        "effective_samples": int(effective[0] or 0),
+        "patterns": int(patterns[0] or 0) if patterns else 0,
+        "coverage": int(coverage),
+    }
+
+
+def _snippet_evidence_offline(conn, version_id: int) -> dict[str, dict[str, int]]:
+    """Snippet counts by language evidence source and parse status."""
+    rows = conn.execute(
+        "SELECT language_source, parse_status, count(*) FROM doc_snippet_records"
+        " WHERE version_id=? GROUP BY language_source, parse_status",
+        (version_id,),
+    ).fetchall()
+    out: dict[str, dict[str, int]] = {}
+    for source, status, count in rows:
+        out.setdefault(str(source or "none"), {})[str(status)] = int(count)
+    return out
 
 
 def _metrics(
@@ -581,7 +767,7 @@ def _metrics(
         node_paths.setdefault(int(row["document_id"]), set()).update(
             str(path) for path in row.get("feature_nodes") or []
         )
-    alignment = []
+    alignment: list[bool | None] = []
     block_match = []
     facet_match = []
     drift_mismatch = []
@@ -593,7 +779,7 @@ def _metrics(
             continue
         have = set().union(*(linked_entities.get(doc, set()) for doc in docs))
         want = {str(name) for name in question.get("expected_entities", [])}
-        alignment.append(want <= have)
+        alignment.append(want <= have if want else None)
         if "expected_feature_nodes" in question:
             have_nodes = set().union(*(node_paths.get(doc, set()) for doc in docs))
             want_nodes = {str(path) for path in question["expected_feature_nodes"]}
@@ -632,9 +818,12 @@ def _metrics(
         )
         for name in ("ndcg", "mrr")
     }
+    measured_alignment = [value for value in alignment if value is not None]
     values = {
         "questions": len(questions),
-        "entity_alignment_accuracy": sum(alignment) / max(1, len(alignment)),
+        "entity_alignment_labeled": len(measured_alignment),
+        "entity_alignment_accuracy": sum(measured_alignment)
+        / max(1, len(measured_alignment)),
         "feature_node_accuracy": sum(node_match) / max(1, len(node_match)),
         "facet_consistency": sum(facet_match) / max(1, len(facet_match)),
         "block_type_consistency": sum(block_match) / max(1, len(block_match)),
@@ -646,6 +835,7 @@ def _metrics(
         "mrr_on": after["mrr_at_k"],
         "ndcg_delta": deltas["ndcg"],
         "mrr_delta": deltas["mrr"],
+        "weighted_delta_interpretable": len(questions) >= 30,
         "filters": ranking["filters"],
     }
     lines = ["# Derived metrics (review observations, not unit assertions)", ""]
@@ -657,11 +847,25 @@ def _metrics(
         else:
             shown = f"{value:.3f}"
         lines.append(f"- {key}: {shown}")
-    lines += ["", "Filter effectiveness:"]
+    lines += [
+        "",
+        "Filter effectiveness (qualified-target denominator beside raw hits):",
+    ]
     for name, stats in ranking["filters"].items():
         lines.append(
             f"- {name}: kept={stats['kept']}/{stats['results']} "
-            f"hits={stats['hits']} hit_rate={stats['hit_rate']:.3f}"
+            f"hits={stats['hits']} hit_rate={stats['hit_rate']:.3f} "
+            f"eligible={stats['eligible_questions']} eligible_hits={stats['eligible_hits']} "
+            f"eligible_hit_rate={stats['eligible_hit_rate']:.3f}"
+        )
+    lines.append(
+        "Snippet-free pages contribute no alignment edge: their alignment rate is"
+        " recorded as unmeasurable and excluded from the entity denominator."
+    )
+    if not values["weighted_delta_interpretable"]:
+        lines.append(
+            "Sample size below the interpretation interval: feature-weighting deltas"
+            " are recorded only, never read as production defaults."
         )
     lines.append("")
     lines.append(f"Covered patterns: {_dump(sorted(covered))}")
@@ -749,7 +953,17 @@ def render(out_dir: Path) -> dict[str, Any]:
             )
             _question_text, unresolved = _question_lines(conn, questions, ["demo"])
             demo_questions = questions.get("demo", [])
-            ranking = _rank_questions(conn, settings, demo_questions, limit=5)
+            ranking = _rank_questions(
+                conn, settings, demo_questions, limit=5, doc_ids=doc_ids
+            )
+            snippet_count = conn.execute(
+                "SELECT count(*) FROM doc_snippet_records WHERE version_id=?",
+                (version_id,),
+            ).fetchone()[0]
+            funnel = _snippet_funnel_offline(
+                conn, version_id, int(snippet_count or 0), int(counts["coverage"])
+            )
+            evidence_layers = _snippet_evidence_offline(conn, version_id)
             _metric_text, values = _metrics(
                 cases,
                 demo_questions,
@@ -759,6 +973,17 @@ def render(out_dir: Path) -> dict[str, Any]:
                 features,
                 doc_ids,
                 ranking,
+            )
+            values["snippet_funnel"] = funnel
+            values["snippet_evidence"] = evidence_layers
+            _metric_text += (
+                "\nSnippet funnel (snippets to resolved calls to effective samples"
+                " to patterns to coverage):"
+                f"\n- {_dump(funnel)}"
+                "\nLanguage evidence (language_source to parse_status counts):"
+                f"\n- {_dump(evidence_layers)}"
+                "\nUnmeasurable pages stay out of the alignment denominator."
+                "\n"
             )
             next_pages = [
                 dict(page, file=cases["next_pages"].get(str(page["url"]), page["file"]))
@@ -811,7 +1036,7 @@ def render(out_dir: Path) -> dict[str, Any]:
                 for row in drift
             ] or ["(no changes)"]
             _write(out_dir, "09-drift.txt", "\n".join(drift_lines))
-            drift_review_text, drift_review = _drift_review_lines()
+            drift_review_text, drift_review = _drift_review_lines(conn, version_id)
             _write(out_dir, "10-drift-review.txt", drift_review_text)
             summaries = [
                 f"Generated: {_stamp()}",

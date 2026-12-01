@@ -100,15 +100,18 @@ def _clear_seed_cache():
     """Isolate process-local discovery caches between tests sharing mock hosts."""
     from libref.crawler.url_seeder import _SEED_CACHE
     from libref.services.code.probe import _PROBE_CACHE
+    from libref.services.code.usage_ingest import clear_target_declaration_cache
     from libref.services.docs.probe import _DOC_PROBE_CACHE
 
     _SEED_CACHE.clear()
     _PROBE_CACHE.clear()
     _DOC_PROBE_CACHE.clear()
+    clear_target_declaration_cache()
     yield
     _SEED_CACHE.clear()
     _PROBE_CACHE.clear()
     _DOC_PROBE_CACHE.clear()
+    clear_target_declaration_cache()
 
 
 def seed_library_version(

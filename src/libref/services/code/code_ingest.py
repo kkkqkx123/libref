@@ -85,6 +85,7 @@ async def index_repo_async(
     origin_kind: str = "repo_file",
     target_filter: dict | None = None,
     warm_ast: bool = False,
+    revision: str | None = None,
 ) -> dict[str, int]:
     """Lock one version across doc and code writers, then run the ingest."""
     from libref.services.infra.version_lock import version_lock
@@ -122,6 +123,7 @@ async def index_repo_async(
             origin_kind=origin_kind,
             target_filter=target_filter,
             warm_ast=warm_ast,
+            revision=revision,
         )
 
 
@@ -152,6 +154,7 @@ async def _index_repo_inner(
     origin_kind: str = "repo_file",
     target_filter: dict | None = None,
     warm_ast: bool = False,
+    revision: str | None = None,
 ) -> dict[str, int]:
     prepared = prepare_repo_index(
         conn,
@@ -179,6 +182,7 @@ async def _index_repo_inner(
         origin_kind=origin_kind,
         target_filter=target_filter,
         warm_ast=warm_ast,
+        revision=revision,
     )
     library_id = prepared["library_id"]
     version_id = prepared["version_id"]
@@ -359,6 +363,7 @@ def index_repo(
     origin_kind: str = "repo_file",
     target_filter: dict | None = None,
     warm_ast: bool = False,
+    revision: str | None = None,
 ) -> dict[str, int]:
     return asyncio.run(
         index_repo_async(
@@ -387,6 +392,7 @@ def index_repo(
             origin_kind=origin_kind,
             target_filter=target_filter,
             warm_ast=warm_ast,
+            revision=revision,
         )
     )
 
@@ -414,6 +420,7 @@ def index_repo_by_name(
     origin_kind: str = "repo_file",
     target_filter: dict | None = None,
     warm_ast: bool = False,
+    revision: str | None = None,
 ) -> dict[str, int]:
     return asyncio.run(
         index_repo_by_name_async(
@@ -438,6 +445,7 @@ def index_repo_by_name(
             origin_kind=origin_kind,
             target_filter=target_filter,
             warm_ast=warm_ast,
+            revision=revision,
         )
     )
 
@@ -465,6 +473,7 @@ async def index_repo_by_name_async(
     origin_kind: str = "repo_file",
     target_filter: dict | None = None,
     warm_ast: bool = False,
+    revision: str | None = None,
 ) -> dict[str, int]:
     from libref.services.registry.resolver import resolve_repo
 
@@ -511,6 +520,7 @@ async def index_repo_by_name_async(
             origin_kind=origin_kind,
             target_filter=target_filter,
             warm_ast=warm_ast,
+            revision=revision,
         )
     async with _client(settings) as client:
         resolution = await resolve_repo(

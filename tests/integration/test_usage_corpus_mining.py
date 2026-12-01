@@ -552,13 +552,20 @@ def test_target_declarations_push_down_prefixes_and_names(conn, tmp_path):
         if item.qualified_name.startswith("pkg.core.")
     }
     assert [item.qualified_name for item in by_name] == ["pkg.core.Service.create"]
+    from libref.services.code.usage_ingest import clear_target_declaration_cache
+
+    clear_target_declaration_cache()
+    target_declarations(conn, version_id, prefixes=("pkg.core.",))
     captured: list[str] = []
     conn.set_trace_callback(captured.append)
     try:
-        target_declarations(conn, version_id, prefixes=("pkg.core.",))
+        cached = target_declarations(conn, version_id, prefixes=("pkg.core.",))
     finally:
         conn.set_trace_callback(None)
-    assert any("LIKE" in sql and "ESCAPE" in sql for sql in captured)
+    assert [item.qualified_name for item in cached] == [
+        item.qualified_name for item in by_prefix
+    ]
+    assert not any("LIKE" in sql for sql in captured)
 
 
 def test_usage_repo_skips_code_search_index(conn, tmp_path):
@@ -579,3 +586,51 @@ def test_usage_repo_skips_code_search_index(conn, tmp_path):
     assert not conn.execute(
         "SELECT 1 FROM documents WHERE metadata LIKE '%reference_project%' LIMIT 1"
     ).fetchall()
+
+
+def test_implementation_profile_tightens_target_filter(conn, tmp_path):
+    """Implementation mining excludes internal calls outside declared target prefixes."""
+    from libref.services.code.mining_read import MiningReadService
+    from libref.services.code.mining_refresh import _load_kept_calls
+
+    repo = copy_mini_repo(tmp_path)
+    counts = index_repo(
+        conn,
+        "demo",
+        "0.1",
+        str(repo),
+        repos_dir=tmp_path / "repos",
+        source_role="implementation",
+        target_filter={"prefixes": ["numpy."]},
+    )
+    assert counts["calls"] > 0
+    from libref.services.registry.libraries import LibraryService
+
+    version_id = LibraryService(conn).ensure_library_version("demo", "0.1")[1]
+    kept = _load_kept_calls(conn, version_id, source_ids=None, profile="implementation")
+    assert kept
+    assert all(str(row[0]).startswith("numpy.") for row in kept)
+    impl = mine_patterns(conn, "demo", "0.1", minsup=2, profile="implementation")
+    assert impl
+    assert all(
+        all(name.startswith("numpy.") for name in row["pattern"]) for row in impl
+    )
+    health = MiningReadService(conn).mining_health(
+        "demo", "0.1", profile="implementation"
+    )
+    edges = health["caller_edges"]
+    assert edges["total"] > 0
+    assert 0.0 <= edges["same_file_density"] <= edges["edge_density"] <= 1.0
+
+
+def test_resolution_diff_skips_baseline_by_default(conn, tmp_path, monkeypatch):
+    """Routine replays reuse the main mining result without the header-slice audit."""
+    monkeypatch.delenv("LIBREF_USAGE_BASELINE_AUDIT", raising=False)
+    from libref.services.registry.libraries import LibraryService
+    from tests.e2e.usage_mining.facts import _resolution_diff
+
+    LibraryService(conn).ensure_library_version("dpdk-e2e", "v9.9")
+    out = _resolution_diff(conn, None, {"corpora": {}}, {"repos": {}}, tmp_path, "v9.9")
+    assert out["baseline_skipped"] is True
+    assert out["metric_delta"] == {}
+    assert "LIBREF_USAGE_BASELINE_AUDIT" in out["limitation"]

@@ -8,11 +8,61 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from libref.services.code.mining_refresh.params import MAX_REPORT_PATTERNS
 from tests.e2e.usage_mining.config import (
-    MAX_REPORT_PATTERNS,
     MINE_PARAMS,
     PROFILES,
 )
+
+_MACRO_FALLBACK_TRIES = 25
+
+
+def _macro_located(groups: list[dict[str, Any]]) -> bool:
+    """Mirror the macro-evidence gate: every macro call names its host and definition."""
+    calls = [
+        (group, call)
+        for group in groups
+        for call in group.get("calls", [])
+        if call.get("relation_kind") == "macro"
+    ]
+    return bool(calls) and all(
+        call.get("macro_body") is True
+        and call.get("macro_host")
+        and call.get("definition_url")
+        and "macro_body" in group.get("rendered", "")
+        for group, call in calls
+    )
+
+
+def _located_macro_evidence(
+    reader, library: str, version: str, macro_names, *, profile: str
+) -> list[dict[str, Any]] | None:
+    """Locate macro-body evidence through single-name pattern reads.
+
+    Macro-shape occurrences are usually singletons, so multi-call usage
+    patterns rarely share their scope. One-name reads through the same
+    production path locate them without inventing evidence.
+    """
+    ordered = sorted(
+        set(macro_names or ()),
+        key=lambda name: (not str(name).startswith(("rte_", "RTE_")), str(name)),
+    )
+    for macro_name in ordered[:_MACRO_FALLBACK_TRIES]:
+        groups = reader.pattern_evidence(
+            [str(macro_name)],
+            library=library,
+            version=version,
+            limit=5,
+            with_snippet=False,
+            include_ambiguous=True,
+            include_unconfirmed=True,
+            profile=profile,
+        )
+        if _macro_located(groups):
+            return groups
+    return None
+
+
 from tests.e2e.usage_mining.facts import (
     _call_facts,
     _corpus_census,
@@ -101,7 +151,15 @@ def render(
     conn.commit()
 
     resolution = _resolution_diff(
-        conn, settings, manifest, lock, repos_dir / "diff", version
+        conn,
+        settings,
+        manifest,
+        lock,
+        repos_dir / "diff",
+        version,
+        main_patterns={
+            name: pattern_rows[name] for name in PROFILES if name in pattern_rows
+        },
     )
     _library_id, version_id = LibraryService(conn).ensure_library_version(
         library, version
@@ -119,6 +177,18 @@ def render(
             if source["source_role"] == "reference_project"
         ],
     )
+    macro_body_by_role = {
+        role: _macro_body_call_names(
+            conn,
+            version_id,
+            [
+                source["source_id"]
+                for source in sources
+                if source["source_role"] == role
+            ],
+        )
+        for role in PROFILES.values()
+    }
     profiles = _profile_rows(conn, version_id)
     _write(
         out_dir,
@@ -202,7 +272,18 @@ def render(
             profile=name,
         )
         _write(out_dir, f"{idx:02d}-evidence-{name}.txt", _dump(evidence[name]))
-        macro_evidence_by_profile[name] = _macro_evidence(evidence[name])
+        macro_groups = _macro_evidence(evidence[name])
+        if not _macro_located(macro_groups):
+            fallback = _located_macro_evidence(
+                reader,
+                library,
+                version,
+                macro_body_by_role.get(role, set()),
+                profile=name,
+            )
+            if fallback is not None:
+                macro_groups = fallback
+        macro_evidence_by_profile[name] = macro_groups
         if name == "dpdk-on-mtl":
             _write(
                 out_dir,
@@ -237,6 +318,10 @@ def render(
             "target_status": item["target_status"],
             "confidence": item["confidence"],
             "resolve_kinds": item["resolve_kinds"],
+            "caller_link_rate": item["caller_link_rate"],
+            "caller_edges": item.get("caller_edges", {}),
+            "reusability": item.get("reusability"),
+            "diversity": item.get("diversity"),
         }
         for name, item in health.items()
     }
@@ -307,7 +392,13 @@ def render(
         "checks": gates["checks"],
         "needs_review": gates["needs_review"],
         "corpus": {
-            "scope": "complete source-file partition of pinned repositories by role",
+            "scope": (
+                "role-partitioned source files of the pinned repositories"
+                " (implementation=target lib subdir, official_example=target"
+                " example subdir, reference_project=full reference repo);"
+                " not full-repo coverage, uncovered top-level directories are"
+                " listed per gate with reasons"
+            ),
             "files": slice_summary,
             "repo_totals": corpus_census["repo_totals"],
             "not_covered": (
@@ -323,14 +414,18 @@ def render(
         },
         "version_compatibility": version_report,
         "resolution_coverage": {
+            "baseline_skipped": bool(resolution.get("baseline_skipped", False)),
             "metric_delta": resolution["metric_delta"],
             "target_calls_delta": resolution["target_calls_delta"],
             "macro_calls_delta": resolution["macro_calls_delta"],
             "improved": resolution["improved"],
             "note": (
-                "baseline is the old controlled slice; full-corpus resolution "
-                "deltas, remaining unresolved APIs and macro bodies are in "
-                "09-resolution-coverage-diff.txt"
+                resolution.get("limitation")
+                or (
+                    "baseline is the old controlled slice; full-corpus resolution "
+                    "deltas, remaining unresolved APIs and macro bodies are in "
+                    "09-resolution-coverage-diff.txt"
+                )
             ),
         },
     }

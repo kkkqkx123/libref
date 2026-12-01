@@ -315,7 +315,12 @@ def _index_code(conn, settings, entry: dict[str, Any], meta: dict[str, Any]) -> 
     version = str(entry["version"])
     ecosystem = str(entry["ecosystem"])
     started = time.perf_counter()
-    patterns = mine_patterns(conn, library, version, ecosystem=ecosystem)
+    # Code corpora hold only implementation sources, so the default usage
+    # profile is empty by design. Mine the implementation profile here to keep
+    # the code side-table populated and the build assertion meaningful.
+    patterns = mine_patterns(
+        conn, library, version, ecosystem=ecosystem, profile="implementation"
+    )
     stages["mine"] += time.perf_counter() - started
     _library_id, version_id = LibraryService(conn).ensure_library_version(
         library, version, ecosystem

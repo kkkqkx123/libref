@@ -296,3 +296,31 @@ def test_eligibility_uses_strong_links_only() -> None:
         "aligned_only": False,
     }
     assert evaluate_doc_features._eligibility(conn, question, 1, {2})["aligned_only"]
+
+
+def test_evidence_layers_keep_explicit_sources_out_of_no_evidence() -> None:
+    layers = evaluate_doc_features._evidence_layers(
+        {
+            "block_tag": {"ok": 3},
+            "ancestor_class": {"ok": 2},
+            "nearby_heading": {"partial": 1},
+            "nearby_text": {"ok": 1},
+            "manual_rule": {"ok": 1},
+            "candidate": {"ok": 4, "non_target": 1},
+            "none": {"unlabeled": 2},
+            "unsupported": {"x": 1},
+        }
+    )
+    assert layers == {
+        "explicit": 8,
+        "candidate_validated": 5,
+        "no_evidence": 3,
+    }
+
+
+def test_evidence_layers_empty_evidence_stays_unmeasured() -> None:
+    assert evaluate_doc_features._evidence_layers({}) == {
+        "explicit": 0,
+        "candidate_validated": 0,
+        "no_evidence": 0,
+    }

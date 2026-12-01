@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from libref.services.code.mining_refresh.params import PRODUCTION_MINE_PARAMS
+
 HERE = Path(__file__).resolve().parent.parent
 ROOT = HERE.parent.parent
 MANIFEST = HERE / "fixtures" / "usage_mining" / "repos.json"
@@ -12,8 +14,7 @@ PROFILES = {
     "dpdk-on-mtl": "reference_project",
 }
 ROLE_OF_PROFILE = {"implementation": "implementation", "usage": "*", **PROFILES}
-MINE_PARAMS = {"minsup": 3, "minlen": 2, "maxlen": 8, "topn": 50}
-MAX_REPORT_PATTERNS = 50
+MINE_PARAMS = dict(PRODUCTION_MINE_PARAMS)
 REVIEW_THRESHOLDS = {
     "unresolved_rate": 0.75,
     "prefix_candidate_rate": 0.60,

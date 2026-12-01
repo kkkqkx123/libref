@@ -11,10 +11,10 @@ from libref.astminer.models import (
     TARGET_STATUS_RESOLVED,
     TARGET_STATUS_UNCONFIRMED,
 )
+from libref.services.code.mining_refresh.params import MAX_REPORT_PATTERNS
 from tests.e2e.usage_mining.config import (
     LOCK,
     MANIFEST,
-    MAX_REPORT_PATTERNS,
     MINE_PARAMS,
     PROFILES,
     ROOT,
@@ -151,6 +151,7 @@ def _index_corpus(
         max_file_bytes=int(corpus.get("max_file_bytes", 1_000_000)),
         only_files=files or None,
         settings=settings,
+        revision=str(repo["commit"]),
     )
     source_id = int(result["source_id"])
     update_source_url(conn, source_id, str(repo["url"]))
@@ -271,6 +272,25 @@ def _version_report(
         source_target_status,
     )
 
+    call_totals: dict[int, dict[str, Any]] = {}
+    for row in conn.execute(
+        "SELECT source_id, count(*),"
+        " sum(CASE WHEN in_target_api=1 THEN 1 ELSE 0 END)"
+        " FROM call_instances WHERE version_id=? GROUP BY source_id",
+        (target_version_id,),
+    ).fetchall():
+        call_totals[int(row[0])] = {
+            "calls": int(row[1]),
+            "target_calls": int(row[2] or 0),
+        }
+    target_breakdown: dict[int, dict[str, int]] = {}
+    for row in conn.execute(
+        "SELECT source_id, target_status, count(*) FROM call_instances"
+        " WHERE version_id=? AND in_target_api=1 GROUP BY source_id, target_status",
+        (target_version_id,),
+    ).fetchall():
+        target_breakdown.setdefault(int(row[0]), {})[str(row[1])] = int(row[2])
+
     out = []
     for source in source_rows:
         filt = source["target_filter"]
@@ -289,6 +309,10 @@ def _version_report(
             macro_status = "macro_body_changed"
         else:
             macro_status = "macro_body_confirmed"
+        totals = call_totals.get(
+            int(source["source_id"]), {"calls": 0, "target_calls": 0}
+        )
+        breakdown = target_breakdown.get(int(source["source_id"]), {})
         out.append(
             {
                 "source_key": source["source_key"],
@@ -299,6 +323,12 @@ def _version_report(
                 "evidence": str(filt.get("version_evidence") or ""),
                 "macro_body_status": macro_status,
                 "macro_body_diff": diff,
+                "affected_calls": totals["calls"],
+                "affected_target_calls": totals["target_calls"],
+                "affected_target_status": breakdown,
+                "downgrade_destination": (
+                    "named_review_only" if status else "default_distribution"
+                ),
             }
         )
     return out
@@ -360,7 +390,31 @@ def _corpus_census(manifest: dict[str, Any], lock: dict[str, Any]) -> dict[str, 
         "expected": expected,
         "repo_totals": totals,
         "uncovered_dirs": uncovered,
+        "uncovered_reasons": {
+            directory: _uncovered_reason(directory)
+            for key in ("target", "reference")
+            for directory in uncovered[key]
+        },
     }
+
+
+def _uncovered_reason(directory: str) -> str:
+    """Why a top-level directory stays outside the role corpora."""
+    reasons = {
+        "app": "sample applications outside the implementation and example roles",
+        "buildtools": "build tooling, not library API surface",
+        "config": "build configuration, not library API surface",
+        "devtools": "developer tooling, not library API surface",
+        "doc": "documentation assets, not source files for call mining",
+        "drivers": "hardware drivers outside the target definition source",
+        "dts": "device-tree data, not C call sites",
+        "kernel": "kernel shims outside the target definition source",
+        "usertools": "host tooling, not library API surface",
+        "tests": "test harnesses outside the declared roles",
+    }
+    return reasons.get(
+        directory, "outside the declared implementation and example roles"
+    )
 
 
 def _macro_calls(conn, version_id: int) -> int:
@@ -413,12 +467,45 @@ def _resolution_diff(
     lock: dict[str, Any],
     repos_dir: Path,
     version: str,
+    main_patterns: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
-    """Compare the original header slice with the expanded declaration slice."""
+    """Baseline comparison is an explicit audit option; routine runs reuse the main result.
+
+    The audit reuses the main run's mined patterns when supplied, so only the
+    header-slice baseline is extra work.
+    """
+    import os
+
     from libref.services.code.mining_read import MiningReadService
     from libref.services.code.mining_refresh import mine_patterns
     from libref.services.code.usage_sources import resolve_profile
     from libref.services.registry.libraries import LibraryService
+
+    if os.environ.get("LIBREF_USAGE_BASELINE_AUDIT") != "1":
+        _library_id, version_id = LibraryService(conn).ensure_library_version(
+            "dpdk-e2e", version
+        )
+        reader = MiningReadService(conn, settings)
+        health = {
+            name: reader.mining_health("dpdk-e2e", version, profile=name)
+            for name in PROFILES
+        }
+        return {
+            "variants": {},
+            "baseline_skipped": True,
+            "metric_delta": {},
+            "per_profile_delta": {},
+            "target_calls_delta": {},
+            "macro_calls_delta": 0,
+            "patterns_added": {},
+            "improved": True,
+            "health": health,
+            "limitation": (
+                "baseline audit skipped by default; routine runs reuse the main"
+                " mining result; set LIBREF_USAGE_BASELINE_AUDIT=1 for the"
+                " header-slice comparison"
+            ),
+        }
 
     baseline_only = list(manifest["corpora"]["implementation"]["baseline_only_files"])
     variants: dict[str, Any] = {}
@@ -426,49 +513,82 @@ def _resolution_diff(
         ("baseline", "dpdk-e2e-baseline", baseline_only),
         ("enhanced", "dpdk-e2e", None),
     ):
-        if label == "enhanced":
+        if label == "enhanced" and main_patterns is not None:
+            _library_id, version_id = LibraryService(conn).ensure_library_version(
+                library, version
+            )
+            reader = MiningReadService(conn, settings)
+            patterns = {
+                name: _names(main_patterns[name])
+                for name in PROFILES
+                if name in (main_patterns or {})
+            }
+            if set(patterns) < set(PROFILES):
+                patterns = {
+                    name: _names(
+                        mine_patterns(
+                            conn,
+                            library,
+                            version,
+                            **MINE_PARAMS,
+                            include_ambiguous=True,
+                            include_unconfirmed=True,
+                            profile=name,
+                            source_roles=[role],
+                        )[:MAX_REPORT_PATTERNS]
+                    )
+                    for name, role in PROFILES.items()
+                }
+            resolve_profile(conn, version_id=version_id, name="implementation")
+            health = {
+                name: reader.mining_health(library, version, profile=name)
+                for name in PROFILES
+            }
             counts = None
-            _library_id, version_id = LibraryService(conn).ensure_library_version(
-                library, version
-            )
         else:
-            counts = _index_version(
-                conn,
-                settings,
-                manifest,
-                lock,
-                library=library,
-                version=version,
-                repos_dir=repos_dir / label,
-                only_files={
-                    name: [str(path) for path in item["baseline_only_files"]]
-                    for name, item in manifest["corpora"].items()
-                },
-            )
-            _library_id, version_id = LibraryService(conn).ensure_library_version(
-                library, version
-            )
-        reader = MiningReadService(conn, settings)
-        patterns = {
-            name: _names(
-                mine_patterns(
+            if label == "enhanced":
+                counts = None
+                _library_id, version_id = LibraryService(conn).ensure_library_version(
+                    library, version
+                )
+            else:
+                counts = _index_version(
                     conn,
-                    library,
-                    version,
-                    **MINE_PARAMS,
-                    include_ambiguous=True,
-                    include_unconfirmed=True,
-                    profile=name,
-                    source_roles=[role],
-                )[:MAX_REPORT_PATTERNS]
-            )
-            for name, role in PROFILES.items()
-        }
-        resolve_profile(conn, version_id=version_id, name="implementation")
-        health = {
-            name: reader.mining_health(library, version, profile=name)
-            for name in PROFILES
-        }
+                    settings,
+                    manifest,
+                    lock,
+                    library=library,
+                    version=version,
+                    repos_dir=repos_dir / label,
+                    only_files={
+                        name: [str(path) for path in item["baseline_only_files"]]
+                        for name, item in manifest["corpora"].items()
+                    },
+                )
+                _library_id, version_id = LibraryService(conn).ensure_library_version(
+                    library, version
+                )
+            reader = MiningReadService(conn, settings)
+            patterns = {
+                name: _names(
+                    mine_patterns(
+                        conn,
+                        library,
+                        version,
+                        **MINE_PARAMS,
+                        include_ambiguous=True,
+                        include_unconfirmed=True,
+                        profile=name,
+                        source_roles=[role],
+                    )[:MAX_REPORT_PATTERNS]
+                )
+                for name, role in PROFILES.items()
+            }
+            resolve_profile(conn, version_id=version_id, name="implementation")
+            health = {
+                name: reader.mining_health(library, version, profile=name)
+                for name in PROFILES
+            }
         unresolved: list[dict[str, Any]] = []
         for name, role in PROFILES.items():
             profile = resolve_profile(

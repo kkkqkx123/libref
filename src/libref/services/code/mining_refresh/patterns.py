@@ -92,6 +92,7 @@ def mine_patterns(
         relation_kinds=relation_kinds,
         macro_policy=policy,
         with_lines=gap > 0,
+        profile=profile,
     )
 
     def _refresh_derived() -> None:

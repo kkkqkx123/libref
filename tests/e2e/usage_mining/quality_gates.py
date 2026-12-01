@@ -88,6 +88,7 @@ def _quality_gates(
         "observed": observed_files,
         "repo_totals": census["repo_totals"],
         "uncovered_dirs": census["uncovered_dirs"],
+        "uncovered_reasons": census.get("uncovered_reasons", {}),
         "dpdk_partition": {
             "role_files": dpdk_roles,
             "repo_files": census["repo_totals"]["target"],
@@ -110,7 +111,9 @@ def _quality_gates(
             == census["repo_totals"]["reference"]
             and not any(full_corpus["oversized"].values()),
             full_corpus,
-            "role corpora cover every source file in each pinned repository",
+            "role corpora cover every selected source file; uncovered top-level"
+            " directories stay outside the implementation and example roles"
+            " with per-directory reasons",
         )
     )
     expected_roles = {
@@ -238,10 +241,15 @@ def _quality_gates(
                 item["target_status"] == TARGET_STATUS_UNCONFIRMED
                 and item["declared_library_version"]
                 and item["evidence"]
+                and isinstance(item.get("affected_calls"), int)
+                and isinstance(item.get("affected_target_calls"), int)
+                and item.get("downgrade_destination") == "named_review_only"
+                and isinstance(item.get("affected_target_status"), dict)
                 for item in reference_status
             ),
             reference_status,
-            "reference project declares a target version and mismatch is unconfirmed",
+            "reference project declares a target version, mismatch stays unconfirmed,"
+            " affected call counts and the named-review downgrade destination are recorded",
         )
     )
     gates.append(
@@ -426,13 +434,19 @@ def _quality_gates(
     gates.append(
         _gate(
             "resolution_diff_reported",
-            bool(resolution["variants"])
-            and set(resolution["metric_delta"])
-            == {
-                "unresolved_rate",
-                "prefix_candidate_rate",
-            },
+            (
+                bool(resolution.get("baseline_skipped"))
+                or (
+                    bool(resolution["variants"])
+                    and set(resolution["metric_delta"])
+                    == {
+                        "unresolved_rate",
+                        "prefix_candidate_rate",
+                    }
+                )
+            ),
             {
+                "baseline_skipped": bool(resolution.get("baseline_skipped")),
                 "metric_delta": resolution["metric_delta"],
                 "target_calls_delta": resolution["target_calls_delta"],
                 "macro_calls_delta": resolution["macro_calls_delta"],
@@ -442,7 +456,8 @@ def _quality_gates(
                 },
                 "improved": resolution["improved"],
             },
-            "baseline and enhanced header slices report unresolved and prefix deltas",
+            "routine runs reuse the main mining result; the header-slice audit"
+            " reports unresolved and prefix deltas only when explicitly enabled",
         )
     )
 

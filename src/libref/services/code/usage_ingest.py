@@ -29,6 +29,26 @@ _SAFE_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 _MAX_CANDIDATES = 4
 _EVIDENCE_CACHE: OrderedDict[tuple[str, str, int], ParseEvidence] = OrderedDict()
 _EVIDENCE_CACHE_CAP = 2048
+_TARGET_DECL_CACHE: OrderedDict[
+    tuple[int, str, str, bool], tuple[int, list[ApiDeclRecord]]
+] = OrderedDict()
+_TARGET_DECL_CACHE_CAP = 64
+
+
+def clear_target_declaration_cache() -> None:
+    """Drop cached target declarations; one index run reuses entries by version."""
+    _TARGET_DECL_CACHE.clear()
+
+
+def _target_entity_count(conn, version_id: int) -> int:
+    try:
+        return int(
+            conn.execute(
+                "SELECT count(*) FROM api_entities WHERE version_id=?", (version_id,)
+            ).fetchone()[0]
+        )
+    except Exception:  # noqa: BLE001 — an absent entity table means zero declarations
+        return 0
 
 
 def doc_source_key(version_id: int, url: str) -> str:
@@ -54,6 +74,18 @@ def target_declarations(
     params: list[Any] = [int(entity_version_id or version_id)]
     wanted = sorted({str(name) for name in (names or []) if str(name).strip()})
     heads = tuple(str(value) for value in (prefixes or ()) if str(value).strip())
+    cache_key = (
+        int(entity_version_id or version_id),
+        ",".join(wanted),
+        ",".join(heads),
+        bool(exclude_nonpublic),
+    )
+    cached = _TARGET_DECL_CACHE.get(cache_key)
+    if cached is not None and cached[0] == _target_entity_count(
+        conn, int(entity_version_id or version_id)
+    ):
+        _TARGET_DECL_CACHE.move_to_end(cache_key)
+        return list(cached[1])
     if wanted:
         marks = ",".join("?" for _ in wanted)
         sql += f" AND qualified_name IN ({marks})"
@@ -89,6 +121,12 @@ def target_declarations(
                 has_doc=bool(row[11]),
             )
         )
+    _TARGET_DECL_CACHE[cache_key] = (
+        _target_entity_count(conn, int(entity_version_id or version_id)),
+        list(out),
+    )
+    while len(_TARGET_DECL_CACHE) > _TARGET_DECL_CACHE_CAP:
+        _TARGET_DECL_CACHE.popitem(last=False)
     return out
 
 

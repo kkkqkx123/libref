@@ -524,4 +524,59 @@ class HealthReader:
             "unresolved_rate": (unresolved_n / total_n) if total_n else 0.0,
             "caller_link_rate": (linked_n / total_n) if total_n else 0.0,
             "signature_missing_rate": (missing_n / sym_n) if sym_n else 0.0,
+            "caller_edges": self._caller_edge_stats(vids, source_ids),
+        }
+
+    def _caller_edge_stats(
+        self, vids: list[int], sources: list[int] | tuple[int, ...] | set[int] | None
+    ) -> dict[str, Any]:
+        """Caller edge presence and same-file density as a read-only observation."""
+        if not vids:
+            return {
+                "linked": 0,
+                "same_file_linked": 0,
+                "total": 0,
+                "edge_density": 0.0,
+                "same_file_density": 0.0,
+            }
+        placeholders = ",".join("?" for _ in vids)
+        scope_sql, scope_params = _source_scope_sql(sources)
+        params = (*vids, *scope_params)
+        total = int(
+            self._conn.execute(
+                "SELECT count(*) FROM call_instances"
+                f" WHERE version_id IN ({placeholders}){scope_sql}",
+                params,
+            ).fetchone()[0]
+        )
+        linked = int(
+            self._conn.execute(
+                "SELECT count(*) FROM call_instances"
+                f" WHERE version_id IN ({placeholders}){scope_sql}"
+                " AND caller_entity_id IS NOT NULL",
+                params,
+            ).fetchone()[0]
+        )
+        same_file = 0
+        try:
+            same_file = int(
+                self._conn.execute(
+                    "SELECT count(*) FROM call_instances ci"
+                    " JOIN api_entities ae ON ae.id=ci.caller_entity_id"
+                    " AND ae.version_id=ci.version_id"
+                    f" WHERE ci.version_id IN ({placeholders}){scope_sql}"
+                    " AND ci.caller_entity_id IS NOT NULL"
+                    " AND ae.file IS NOT NULL AND ae.file != ''"
+                    " AND ci.caller_file=ae.file",
+                    params,
+                ).fetchone()[0]
+            )
+        except Exception:  # noqa: BLE001 — caller file join is advisory only
+            same_file = 0
+        return {
+            "linked": linked,
+            "same_file_linked": same_file,
+            "total": total,
+            "edge_density": round(linked / total, 4) if total else 0.0,
+            "same_file_density": round(same_file / total, 4) if total else 0.0,
         }

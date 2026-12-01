@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from libref.services.code.mining_refresh.induction import induce_labels
 from libref.services.code.mining_refresh.params import (
-    DEFAULT_MAXLEN,
-    DEFAULT_MINLEN,
-    DEFAULT_MINSUP,
     INDUCE_LABELS_JOB_KIND,
     MINE_PATTERNS_JOB_KIND,
+    resolve_mining_params,
 )
 from libref.services.code.mining_refresh.patterns import mine_patterns
 
@@ -20,15 +18,23 @@ def build_mine_runner(settings, conn):
         if job.kind != MINE_PATTERNS_JOB_KIND:
             raise ValueError(f"unsupported job kind: {job.kind}")
         p = job.params
+        bounded = resolve_mining_params(
+            {
+                "minsup": p.get("minsup"),
+                "minlen": p.get("minlen"),
+                "maxlen": p.get("maxlen"),
+                "topn": p.get("topn"),
+            }
+        )
         return mine_patterns(
             conn,
             p["library"],
             p["version"],
             ecosystem=p.get("ecosystem"),
-            minsup=int(p.get("minsup", DEFAULT_MINSUP)),
-            topn=p.get("topn"),
-            maxlen=int(p.get("maxlen", DEFAULT_MAXLEN)),
-            minlen=int(p.get("minlen", DEFAULT_MINLEN)),
+            minsup=int(bounded["minsup"]),
+            topn=bounded["topn"],
+            maxlen=int(bounded["maxlen"]),
+            minlen=int(bounded["minlen"]),
             max_gap=int(
                 p.get("max_gap")
                 if p.get("max_gap") is not None

@@ -230,3 +230,14 @@ def test_probe_reports_role_candidates_without_changing_roles(tmp_path):
     assert candidate.role == "test"
     assert {"path", "annotation", "name"} <= set(candidate.sources)
     assert "plain.py" not in by_file
+
+
+def test_gnu_attribute_prototype_recovery_stays_scoped():
+    source = (
+        b"int legacy_open(const char *path) __attribute__((deprecated));\n"
+        b'void use_it(void) { legacy_open("/x"); unknown_helper(1); }\n'
+    )
+    decls, _aliases, _raw = ast_engine.extract_file("m.c", ast_config.C_CONFIG, source)
+    by_name = {d.qualified_name: d for d in decls}
+    assert "legacy_open" in by_name
+    assert "unknown_helper" not in by_name
