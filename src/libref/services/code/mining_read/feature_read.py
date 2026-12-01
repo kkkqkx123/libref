@@ -1,4 +1,10 @@
-"""Label, tree, cluster, facet and drift reads."""
+"""Label, tree, cluster, facet and drift reads.
+
+High-cost views state their scan budgets explicitly. Drift compares two
+profiles with a bounded full scan and truncates the output to the requested
+limit. Feature summary widens the facet scan to a minimum floor so the
+per-dimension top rows stay stable.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +17,10 @@ from libref.services.code.mining_read.common import (
     _source_scope_sql,
 )
 from libref.services.registry.libraries import mining_version_ids
+
+DRIFT_SCAN_LIMIT = 100000
+FACET_SUMMARY_SCAN_FLOOR = 500
+FACET_METRICS_SCAN_LIMIT = 100000
 
 
 class FeatureReader:
@@ -93,6 +103,7 @@ class FeatureReader:
                     "category_path": cat_path,
                     "workflow": workflow,
                     "related_apis": rel,
+                    "support": 0,
                     "profile": str(profiles.get(int(pid), {}).get("name") or ""),
                     "profile_fingerprint": str(
                         profiles.get(int(pid), {}).get("fingerprint") or ""
@@ -110,6 +121,28 @@ class FeatureReader:
             )
             if len(out) >= limit:
                 break
+        if out and pids:
+            try:
+                placeholders = ",".join("?" for _ in pids)
+                support_rows = self._conn.execute(
+                    "SELECT pattern, support FROM seq_patterns"
+                    f" WHERE profile_id IN ({placeholders})",
+                    tuple(pids),
+                ).fetchall()
+            except Exception:  # noqa: BLE001 -- support is advisory for labels
+                support_rows = []
+            support_by_pattern: dict[tuple[str, ...], int] = {}
+            for raw_pattern, support in support_rows:
+                try:
+                    names = json.loads(raw_pattern) if raw_pattern else []
+                except ValueError:
+                    continue
+                key = tuple(str(n) for n in names)
+                if key and int(support) > support_by_pattern.get(key, 0):
+                    support_by_pattern[key] = int(support)
+            for row in out:
+                key = tuple(str(n) for n in (row.get("pattern") or []))
+                row["support"] = support_by_pattern.get(key, 0)
         return out
 
     def feature_tree(
@@ -264,7 +297,7 @@ class FeatureReader:
             version,
             ecosystem,
             tenant_id,
-            limit=max(limit, 500),
+            limit=max(limit, FACET_SUMMARY_SCAN_FLOOR),
             profile=profile,
             _ctx=ctx,
         )
@@ -318,7 +351,7 @@ class FeatureReader:
             ecosystem,
             tenant_id,
             facet=facet,
-            limit=100000,
+            limit=FACET_METRICS_SCAN_LIMIT,
             profile=profile,
             _ctx=ctx,
         )
@@ -444,7 +477,7 @@ class FeatureReader:
                 library,
                 version,
                 ecosystem,
-                limit=100000,
+                limit=DRIFT_SCAN_LIMIT,
                 tenant_id=tenant_id,
                 profile=profile,
             )
@@ -455,7 +488,7 @@ class FeatureReader:
                 library,
                 version,
                 ecosystem,
-                limit=100000,
+                limit=DRIFT_SCAN_LIMIT,
                 tenant_id=tenant_id,
                 profile=compare_profile,
             )
@@ -500,7 +533,7 @@ class FeatureReader:
                 version,
                 ecosystem,
                 tenant_id,
-                limit=100000,
+                limit=DRIFT_SCAN_LIMIT,
                 profile=profile,
             )
         }
@@ -511,7 +544,7 @@ class FeatureReader:
                 version,
                 ecosystem,
                 tenant_id,
-                limit=100000,
+                limit=DRIFT_SCAN_LIMIT,
                 profile=compare_profile,
             )
         }

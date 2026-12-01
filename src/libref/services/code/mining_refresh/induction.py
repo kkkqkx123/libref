@@ -107,6 +107,7 @@ async def induce_labels(
             library,
             version,
             ecosystem,
+            profile=profile,
         )
     except Exception:  # noqa: BLE001 -- signatures are advisory for prompts
         sig_table = {}
@@ -114,7 +115,7 @@ async def induce_labels(
     for api_name in sorted(sig_table):
         try:
             canonical = reader.canonical_signature(
-                api_name, library, version, ecosystem
+                api_name, library, version, ecosystem, profile=profile
             )
         except Exception:  # noqa: BLE001, S112 -- signatures are advisory for prompts
             continue
@@ -133,6 +134,7 @@ async def induce_labels(
             ecosystem,
             limit=4,
             include_ambiguous=include_ambiguous,
+            profile=profile,
         )
     except Exception:  # noqa: BLE001 -- siblings are advisory for prompts
         siblings_by_api = {a: [] for a in wanted_apis}
@@ -383,6 +385,7 @@ async def induce_cluster_labels(
             ecosystem,
             limit=4,
             include_ambiguous=include_ambiguous,
+            profile=profile,
         )
     except Exception:  # noqa: BLE001 -- siblings are advisory for prompts
         siblings_by_api = {}

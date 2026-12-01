@@ -114,6 +114,12 @@ class ApiInsightQuery(BaseModel):
     version: str | None = None
     ecosystem: str | None = None
     limit: int | None = Field(default=None, ge=1, le=500)
+    profile: str | None = None
+    include_ambiguous: bool = False
+    resolve_kinds: list[str] | None = None
+    relation_kinds: list[str] | None = None
+    min_args: int | None = Field(default=None, ge=0)
+    max_args: int | None = Field(default=None, ge=0)
 
 
 class PatternInsightQuery(BaseModel):
@@ -126,6 +132,7 @@ class PatternInsightQuery(BaseModel):
         "labels",
         "snippets",
         "facets",
+        "facet_metrics",
         "feature_summary",
         "cluster_labels",
         "drift",
@@ -133,6 +140,8 @@ class PatternInsightQuery(BaseModel):
     pattern: list[str] | None = None
     containing: list[str] | None = None
     prefix: str | None = None
+    api: str | None = None
+    value: str | None = None
     library: str | None = None
     version: str | None = None
     ecosystem: str | None = None
@@ -168,6 +177,7 @@ class SymbolInsightQuery(BaseModel):
     ecosystem: str | None = None
     limit: int | None = Field(default=None, ge=1, le=500)
     offset: int = Field(default=0, ge=0)
+    profile: str | None = None
 
 
 class CallInsightQuery(BaseModel):
@@ -183,6 +193,7 @@ class CallInsightQuery(BaseModel):
     relation_kinds: list[str] | None = None
     min_args: int | None = Field(default=None, ge=0)
     max_args: int | None = Field(default=None, ge=0)
+    profile: str | None = None
 
 
 class ImportInsightQuery(BaseModel):
@@ -193,6 +204,7 @@ class ImportInsightQuery(BaseModel):
     ecosystem: str | None = None
     limit: int | None = Field(default=None, ge=1, le=500)
     offset: int = Field(default=0, ge=0)
+    profile: str | None = None
 
 
 class ReviewQuery(BaseModel):
@@ -735,6 +747,16 @@ class FacetRow(ContractModel):
     scopes: int
 
 
+class FacetMetricsRow(ContractModel):
+    facet: str
+    value: str
+    calls: int
+    scopes: int
+    coverage: float | None = None
+    concentration: float | None = None
+    lift: float | None = None
+
+
 class FeatureSummaryRow(ContractModel):
     facets: dict[str, JsonValue]
     patterns: int
@@ -858,6 +880,10 @@ class PatternFacetInsightResponse(InsightEnvelope[FacetRow]):
     view: Literal["facets"]
 
 
+class PatternFacetMetricsInsightResponse(InsightEnvelope[FacetMetricsRow]):
+    view: Literal["facet_metrics"]
+
+
 class PatternFeatureSummaryInsightResponse(InsightEnvelope[FeatureSummaryRow]):
     view: Literal["feature_summary"]
 
@@ -900,6 +926,7 @@ PatternInsightResult = (
     | PatternLabelInsightResponse
     | PatternSnippetInsightResponse
     | PatternFacetInsightResponse
+    | PatternFacetMetricsInsightResponse
     | PatternFeatureSummaryInsightResponse
     | PatternClusterLabelInsightResponse
     | PatternDriftInsightResponse

@@ -17,6 +17,7 @@ PATTERN_VIEWS = (
     "labels",
     "snippets",
     "facets",
+    "facet_metrics",
     "feature_summary",
     "cluster_labels",
     "drift",
@@ -38,10 +39,19 @@ def validate_api_insight(view: str, api: str | None, apis: list[str] | None) -> 
         raise ValueError("common view requires api or apis")
 
 
-def validate_pattern_insight(view: str, pattern: list[str] | None) -> None:
+def validate_pattern_insight(
+    view: str,
+    pattern: list[str] | None,
+    facet: str | None = None,
+    value: str | None = None,
+) -> None:
     """Check pattern requirements for the sequence insight views."""
     if view == "evidence" and not pattern:
         raise ValueError("evidence view requires a non-empty pattern")
+    if view == "snippets" and not pattern:
+        raise ValueError("snippets view requires a non-empty pattern")
+    if view == "facet_metrics" and (not facet or not value):
+        raise ValueError("facet_metrics view requires facet and value")
 
 
 def validate_symbol_insight(view: str, api: str | None, apis: list[str] | None) -> None:

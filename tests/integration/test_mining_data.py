@@ -145,14 +145,22 @@ def test_retrieval_queries_over_mined_data(conn, tmp_path, monkeypatch):
     mine_patterns(conn, "demo", "0.1", minsup=2, profile="implementation")
     svc = MiningReadService(conn)
 
-    usage = {u["api"]: u for u in svc.api_usage_counts("demo", "0.1")}
+    usage = {
+        u["api"]: u
+        for u in svc.api_usage_counts("demo", "0.1", profile="implementation")
+    }
     assert usage["numpy.array"]["calls"] == 4
     assert usage["numpy.array"]["scopes"] == 4
 
-    related = {r["api"]: r for r in svc.related_apis("numpy.array", "demo", "0.1")}
+    related = {
+        r["api"]: r
+        for r in svc.related_apis(
+            "numpy.array", "demo", "0.1", profile="implementation"
+        )
+    }
     assert related["numpy.zeros"]["scopes"] == 4
 
-    shapes = svc.arg_shapes("numpy.zeros", "demo", "0.1")
+    shapes = svc.arg_shapes("numpy.zeros", "demo", "0.1", profile="implementation")
     assert shapes and shapes[0]["count"] >= 1
 
     patterns = svc.list_patterns(
@@ -312,12 +320,19 @@ def test_batch_siblings_match_single_reads(conn):
             ("neighbor", "b.py", "g", 2, 2, 20, "INFERRED", []),
         ],
     )
+    from libref.services.code.usage_sources import resolve_profile
+    from libref.services.registry.libraries import LibraryService as _LS
+
+    _vid = _LS(conn).ensure_library_version("demo", "t")[1]
+    resolve_profile(conn, version_id=_vid, name="implementation")
     svc = MiningReadService(conn)
-    single = svc.related_apis("first", "demo", "t", limit=4)
+    single = svc.related_apis("first", "demo", "t", limit=4, profile="implementation")
     captured: list[str] = []
     conn.set_trace_callback(captured.append)
     try:
-        batch = svc.related_apis_batch(["first"], "demo", "t", limit=4)
+        batch = svc.related_apis_batch(
+            ["first"], "demo", "t", limit=4, profile="implementation"
+        )
     finally:
         conn.set_trace_callback(None)
     assert batch["first"] == single
@@ -332,7 +347,12 @@ def test_read_scope_uses_persisted_column(conn):
     captured: list[str] = []
     conn.set_trace_callback(captured.append)
     try:
-        MiningReadService(conn).api_usage_counts("demo", "t")
+        from libref.services.code.usage_sources import resolve_profile as _rp
+        from libref.services.registry.libraries import LibraryService as _LS2
+
+        _vid2 = _LS2(conn).ensure_library_version("demo", "t")[1]
+        _rp(conn, version_id=_vid2, name="implementation")
+        MiningReadService(conn).api_usage_counts("demo", "t", profile="implementation")
     finally:
         conn.set_trace_callback(None)
     sql = " ".join(captured)

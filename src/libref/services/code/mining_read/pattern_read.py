@@ -363,10 +363,17 @@ class PatternReader:
         version: str | None = None,
         ecosystem: str | None = None,
         tenant_id: str | None = None,
+        profile: str | None = None,
     ) -> dict[str, dict[str, Any]]:
+        from libref.services.code.mining_read.common import _profile_context
+
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids or not apis:
             return {}
+        if profile is not None:
+            pids, _sources, _profiles = _profile_context(self._conn, vids, profile)
+            if not pids:
+                return {}
         placeholders = ",".join("?" for _ in vids)
         marks = ",".join("?" for _ in apis)
         rows = self._conn.execute(
@@ -392,12 +399,13 @@ class PatternReader:
         version: str | None = None,
         ecosystem: str | None = None,
         tenant_id: str | None = None,
+        profile: str | None = None,
     ) -> dict[str, Any]:
         """Single deterministic assembly shared by evidence and induction."""
         from libref.mining.idiom import format_short_signature
 
         table = self.signatures_for(
-            [api], library, version, ecosystem, tenant_id=tenant_id
+            [api], library, version, ecosystem, tenant_id=tenant_id, profile=profile
         )
         by_kind = table.get(str(api)) or {}
         if not by_kind:

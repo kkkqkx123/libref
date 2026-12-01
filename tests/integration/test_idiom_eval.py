@@ -59,10 +59,16 @@ def test_evidence_snippet_and_per_file_dedup(conn, tmp_path, monkeypatch):
 
 def test_intersection_prescreen_matches_precise(conn, tmp_path, monkeypatch):
     svc = _seed_demo(conn, tmp_path)
-    strict = svc.related_common(["numpy.array", "numpy.zeros"], "demo", "0.1")
+    strict = svc.related_common(
+        ["numpy.array", "numpy.zeros"], "demo", "0.1", profile="implementation"
+    )
     assert strict == []
     relaxed = svc.related_common(
-        ["numpy.array", "numpy.zeros"], "demo", "0.1", include_ambiguous=True
+        ["numpy.array", "numpy.zeros"],
+        "demo",
+        "0.1",
+        include_ambiguous=True,
+        profile="implementation",
     )
     assert any(r["api"] == "print" for r in relaxed)
     patterns = svc.list_patterns(
@@ -124,7 +130,11 @@ def test_eval_closure_tasks_resolve_and_execute(conn, tmp_path, monkeypatch):
     for task in tasks:
         if len(task["apis"]) > 1:
             related = svc.related_common(
-                task["apis"], "demo", "0.1", include_ambiguous=True
+                task["apis"],
+                "demo",
+                "0.1",
+                include_ambiguous=True,
+                profile="implementation",
             )
             assert related
             patterns = svc.list_patterns(

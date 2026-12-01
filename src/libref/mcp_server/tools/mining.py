@@ -34,6 +34,12 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         version: str | None = None,
         ecosystem: str | None = None,
         limit: int | None = None,
+        profile: str | None = None,
+        include_ambiguous: bool = False,
+        resolve_kinds: list[str] | None = None,
+        relation_kinds: list[str] | None = None,
+        min_args: int | None = None,
+        max_args: int | None = None,
     ) -> dict[str, Any]:
         """API-centric usage: frequency ranking, co-occurring APIs, argument shapes."""
         validate_api_insight(view, api, apis)
@@ -50,6 +56,12 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                         version=version,
                         ecosystem=ecosystem,
                         limit=limit,
+                        profile=profile,
+                        include_ambiguous=include_ambiguous,
+                        resolve_kinds=resolve_kinds,
+                        relation_kinds=relation_kinds,
+                        min_args=min_args,
+                        max_args=max_args,
                         tenant_id=_tenant(_principal()),
                     )
                 )
@@ -68,6 +80,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
             "labels",
             "snippets",
             "facets",
+            "facet_metrics",
             "feature_summary",
             "cluster_labels",
             "drift",
@@ -75,6 +88,8 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         pattern: list[str] | None = None,
         containing: list[str] | None = None,
         prefix: str | None = None,
+        api: str | None = None,
+        value: str | None = None,
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
@@ -86,7 +101,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         compare_profile: str | None = None,
     ) -> dict[str, Any]:
         """Sequence and structure insight: patterns, evidence, tree, clusters, facets."""
-        validate_pattern_insight(view, pattern)
+        validate_pattern_insight(view, pattern, facet=facet, value=value)
         require_limit(limit, low=1, high=INSIGHT_ROWS)
         require_limit(per_file_limit, low=1, high=20)
         _rcp, _bundlep, _scp = _make_bundle()
@@ -98,6 +113,8 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                         pattern=pattern,
                         containing=containing,
                         prefix=prefix,
+                        api=api,
+                        value=value,
                         library=library,
                         version=version,
                         ecosystem=ecosystem,
@@ -165,6 +182,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         ecosystem: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        profile: str | None = None,
     ) -> dict[str, Any]:
         """Symbol detail views over version-scoped entities."""
         validate_symbol_insight(view, api, apis)
@@ -182,6 +200,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                         ecosystem=ecosystem,
                         limit=limit,
                         offset=offset,
+                        profile=profile,
                         tenant_id=_tenant(_principal()),
                     )
                 )
@@ -203,6 +222,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         relation_kinds: list[str] | None = None,
         min_args: int | None = None,
         max_args: int | None = None,
+        profile: str | None = None,
     ) -> dict[str, Any]:
         """Bidirectional call views with shared mining filters."""
         require_api(view, api)
@@ -224,6 +244,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                         relation_kinds=relation_kinds,
                         min_args=min_args,
                         max_args=max_args,
+                        profile=profile,
                         tenant_id=_tenant(_principal()),
                     )
                 )
@@ -240,6 +261,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         ecosystem: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        profile: str | None = None,
     ) -> dict[str, Any]:
         """Import edge views for fan-in and fan-out."""
         require_api(view, api)
@@ -256,6 +278,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                         ecosystem=ecosystem,
                         limit=limit,
                         offset=offset,
+                        profile=profile,
                         tenant_id=_tenant(_principal()),
                     )
                 )
@@ -268,6 +291,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
+        profile: str | None = None,
     ) -> dict[str, Any]:
         """Reuse and diversity health signals computed from derived tables."""
         _rch, _bundleh, _sch = _make_bundle()
@@ -277,6 +301,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                     library=library,
                     version=version,
                     ecosystem=ecosystem,
+                    profile=profile,
                     tenant_id=_tenant(_principal()),
                 )
             finally:

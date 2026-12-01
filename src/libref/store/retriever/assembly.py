@@ -18,7 +18,7 @@ from libref.store.retriever.features import (
     _pattern_supports,
     doc_feature_annotations,
 )
-from libref.text.snippet import DERIVED_TAG, truncate_material
+from libref.text.snippet import truncate_material
 
 
 class Assembly:
@@ -88,10 +88,14 @@ class Assembly:
                 else:
                     content = info["content"] or ""
                     full, toks = content_idents(content)
-                    for callee, _weight in fweights:
-                        if name_hit(callee, full, toks):
-                            facet_bonus = 1.0
-                            break
+                    facet_bonus = max(
+                        (
+                            float(weight)
+                            for callee, weight in fweights
+                            if name_hit(callee, full, toks)
+                        ),
+                        default=0.0,
+                    )
             final = base * (1.0 + alpha * bonus + facet_gate * facet_bonus)
             scored.append((final, doc))
         scored.sort(key=lambda kv: kv[0], reverse=True)
@@ -182,9 +186,6 @@ class Assembly:
             if not lines:
                 continue
             item["annotations"] = lines
-            item["raw_snippet"] = str(item["snippet"])
-            suffix = DERIVED_TAG + " " + "; ".join(lines)
-            item["snippet"] = f"{item['raw_snippet']}\n\n{suffix}"
         return results
 
     def _expand_windows(

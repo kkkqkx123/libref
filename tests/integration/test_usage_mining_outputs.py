@@ -21,6 +21,9 @@ _REPORTS = (
     "10-evidence-usage.txt",
     "11-evidence-usage-rendered.txt",
     "12-health-usage.txt",
+    "12b-facets-usage.txt",
+    "12c-facets-by-api-usage.txt",
+    "12d-facet-metrics-usage.txt",
     "13-labels-usage.txt",
     "14-differential.txt",
 )
@@ -82,6 +85,19 @@ def test_usage_mining_outputs_are_reviewable(tmp_path, monkeypatch) -> None:
     assert "relations" in health
     assert health["target_status"]
     assert "prefix_candidate_rate" in health
+
+    facets = json.loads((out_dir / "12b-facets-usage.txt").read_text(encoding="utf-8"))
+    assert facets
+    assert all({"facet", "value", "calls", "scopes"} <= set(item) for item in facets)
+    facets_by_api = json.loads(
+        (out_dir / "12c-facets-by-api-usage.txt").read_text(encoding="utf-8")
+    )
+    assert isinstance(facets_by_api, list)
+    facet_metrics = json.loads(
+        (out_dir / "12d-facet-metrics-usage.txt").read_text(encoding="utf-8")
+    )
+    assert facet_metrics
+    assert {"facet", "value", "calls", "scopes"} <= set(facet_metrics)
 
     labels = json.loads((out_dir / "13-labels-usage.txt").read_text(encoding="utf-8"))
     assert labels["labels"]

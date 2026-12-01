@@ -269,6 +269,30 @@ def render(conn: sqlite3.Connection, settings: Any, out_dir: Path) -> dict[str, 
 
         health = reader.mining_health(library, version, profile=usage_name)
         _write(out_dir, "12-health-usage.txt", _dump(health))
+        facets = reader.list_facets(library, version, limit=50, profile=usage_name)
+        _write(out_dir, "12b-facets-usage.txt", _dump(facets))
+        facet_api = next(
+            (str(item.get("pattern", [""])[0]) for item in patterns[usage_name]),
+            "",
+        )
+        facets_by_api = (
+            reader.list_facets(
+                library, version, api=facet_api, limit=50, profile=usage_name
+            )
+            if facet_api
+            else []
+        )
+        _write(out_dir, "12c-facets-by-api-usage.txt", _dump(facets_by_api))
+        facet_metrics = None
+        if facets:
+            facet_metrics = reader.facet_metrics(
+                str(facets[0]["facet"]),
+                str(facets[0]["value"]),
+                library,
+                version,
+                profile=usage_name,
+            )
+        _write(out_dir, "12d-facet-metrics-usage.txt", _dump(facet_metrics))
 
         label_result = asyncio.run(
             induce_labels(

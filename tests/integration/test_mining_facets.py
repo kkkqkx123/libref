@@ -125,7 +125,13 @@ def test_cluster_labels_roundtrip(conn, tmp_path, monkeypatch):
 
 def test_api_args_view_carries_facet_tags(conn, tmp_path):
     svc = _seed_demo(conn, tmp_path)
-    rows = svc.api_insight("args", api="numpy.array", library="demo", version="0.1")
+    rows = svc.api_insight(
+        "args",
+        api="numpy.array",
+        library="demo",
+        version="0.1",
+        profile="implementation",
+    )
     assert rows
     assert all(str(r["facet"]).startswith("numpy.array(") for r in rows)
     assert any(r.get("facet_calls", 0) > 0 for r in rows)

@@ -7,8 +7,22 @@ from typing import TYPE_CHECKING, Any
 from libref.services.code.mining_evidence import (
     kind_rank,
 )
-from libref.services.code.mining_read.common import _call_filter_sql, _parse_json_list
+from libref.services.code.mining_read.common import (
+    _call_filter_sql,
+    _parse_json_list,
+    _profile_context,
+    _source_scope_sql,
+)
 from libref.services.registry.libraries import mining_version_ids
+
+
+def _require_profile(conn, vids, profile):
+    if profile is None:
+        return True, set()
+    pids, sources, _profiles = _profile_context(conn, vids, profile)
+    if not pids:
+        return False, set()
+    return True, sources
 
 
 class SymbolReader:
@@ -25,9 +39,13 @@ class SymbolReader:
         tenant_id: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids or not target:
+            return []
+        ok, _sources = _require_profile(self._conn, vids, profile)
+        if not ok:
             return []
         placeholders = ",".join("?" for _ in vids)
         rows = self._conn.execute(
@@ -50,9 +68,13 @@ class SymbolReader:
         tenant_id: str | None = None,
         limit: int = 100,
         offset: int = 0,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids or not importer_file:
+            return []
+        ok, _sources = _require_profile(self._conn, vids, profile)
+        if not ok:
             return []
         placeholders = ",".join("?" for _ in vids)
         rows = self._conn.execute(
@@ -91,11 +113,15 @@ class SymbolReader:
         ecosystem: str | None = None,
         tenant_id: str | None = None,
         limit: int = 100,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         """Batch symbol lookup with deterministic kind ordering."""
         wanted = sorted({str(a) for a in (apis or []) if str(a).strip()})
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids or not wanted:
+            return []
+        ok, _sources = _require_profile(self._conn, vids, profile)
+        if not ok:
             return []
         placeholders = ",".join("?" for _ in vids)
         marks = ",".join("?" for _ in wanted)
@@ -127,9 +153,13 @@ class SymbolReader:
         tenant_id: str | None = None,
         limit: int = 200,
         offset: int = 0,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids or not importer_file:
+            return []
+        ok, _sources = _require_profile(self._conn, vids, profile)
+        if not ok:
             return []
         placeholders = ",".join("?" for _ in vids)
         rows = self._conn.execute(
@@ -151,9 +181,13 @@ class SymbolReader:
         tenant_id: str | None = None,
         limit: int = 200,
         offset: int = 0,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids or not parent:
+            return []
+        ok, _sources = _require_profile(self._conn, vids, profile)
+        if not ok:
             return []
         placeholders = ",".join("?" for _ in vids)
         rows = self._conn.execute(
@@ -202,11 +236,23 @@ class SymbolReader:
         min_args: int | None = None,
         max_args: int | None = None,
         relation_kinds: list[str] | None = None,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         """Who calls me: deterministic caller listing for one callee."""
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids or not callee:
             return []
+        _pids, _sources, _profiles = _profile_context(self._conn, vids, profile)
+        if profile is not None and not _pids:
+            return []
+        _policy = (
+            next(iter(_profiles.values()), {}).get("macro_policy", "exclude")
+            if _profiles
+            else "exclude"
+        )
+        _source_filt, _source_params = _source_scope_sql(
+            _sources if profile is not None else None
+        )
         placeholders = ",".join("?" for _ in vids)
         extra, params = _call_filter_sql(
             "call_instances",
@@ -215,7 +261,10 @@ class SymbolReader:
             min_args,
             max_args,
             relation_kinds,
+            macro_policy=str(_policy),
         )
+        extra = _source_filt + extra
+        params = [*_source_params, *params]
         rows = self._conn.execute(
             "SELECT callee_name, caller, caller_file, line_start, line_end,"
             " start_byte, end_byte, confidence, resolve_kind, receiver, func, args,"
@@ -246,11 +295,23 @@ class SymbolReader:
         min_args: int | None = None,
         max_args: int | None = None,
         relation_kinds: list[str] | None = None,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         """Who I call: deterministic callee listing for one caller."""
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids or not caller:
             return []
+        _pids, _sources, _profiles = _profile_context(self._conn, vids, profile)
+        if profile is not None and not _pids:
+            return []
+        _policy = (
+            next(iter(_profiles.values()), {}).get("macro_policy", "exclude")
+            if _profiles
+            else "exclude"
+        )
+        _source_filt, _source_params = _source_scope_sql(
+            _sources if profile is not None else None
+        )
         placeholders = ",".join("?" for _ in vids)
         extra, params = _call_filter_sql(
             "call_instances",
@@ -259,7 +320,10 @@ class SymbolReader:
             min_args,
             max_args,
             relation_kinds,
+            macro_policy=str(_policy),
         )
+        extra = _source_filt + extra
+        params = [*_source_params, *params]
         rows = self._conn.execute(
             "SELECT callee_name, caller, caller_file, line_start, line_end,"
             " start_byte, end_byte, confidence, resolve_kind, receiver, func, args,"
@@ -290,10 +354,22 @@ class SymbolReader:
         min_args: int | None = None,
         max_args: int | None = None,
         relation_kinds: list[str] | None = None,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids or not importer_file:
             return []
+        _pids, _sources, _profiles = _profile_context(self._conn, vids, profile)
+        if profile is not None and not _pids:
+            return []
+        _policy = (
+            next(iter(_profiles.values()), {}).get("macro_policy", "exclude")
+            if _profiles
+            else "exclude"
+        )
+        _source_filt, _source_params = _source_scope_sql(
+            _sources if profile is not None else None
+        )
         placeholders = ",".join("?" for _ in vids)
         extra, params = _call_filter_sql(
             "call_instances",
@@ -302,7 +378,10 @@ class SymbolReader:
             min_args,
             max_args,
             relation_kinds,
+            macro_policy=str(_policy),
         )
+        extra = _source_filt + extra
+        params = [*_source_params, *params]
         rows = self._conn.execute(
             "SELECT callee_name, caller, caller_file, line_start, line_end,"
             " start_byte, end_byte, confidence, resolve_kind, receiver, func, args,"

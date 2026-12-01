@@ -237,6 +237,7 @@ class GraphQueryService:
                 tenant_id=tenant_id,
                 limit=10,
                 include_ambiguous=include_ambiguous,
+                profile=profile,
             ),
             "patterns": self._mining.list_patterns(
                 library=library,
@@ -255,6 +256,7 @@ class GraphQueryService:
                 tenant_id=tenant_id,
                 limit=5,
                 include_ambiguous=include_ambiguous,
+                profile=profile,
             ),
         }
         result["documents"] = [

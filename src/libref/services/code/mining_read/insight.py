@@ -27,6 +27,12 @@ class InsightReader:
         ecosystem: str | None = None,
         tenant_id: str | None = None,
         limit: int | None = None,
+        profile: str | None = None,
+        include_ambiguous: bool = False,
+        resolve_kinds: list[str] | None = None,
+        min_args: int | None = None,
+        max_args: int | None = None,
+        relation_kinds: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Unified API view: frequency ranking, co-occurring APIs, argument shapes."""
         require_limit(limit, high=INSIGHT_ROWS)
@@ -41,14 +47,30 @@ class InsightReader:
                 ecosystem=ecosystem,
                 limit=limit if limit is not None else 10,
                 tenant_id=tenant_id,
+                include_ambiguous=include_ambiguous,
+                profile=profile,
+                resolve_kinds=resolve_kinds,
+                min_args=min_args,
+                max_args=max_args,
+                relation_kinds=relation_kinds,
             )
         if view == "usage":
+            usage_wanted: list[str] | None = (
+                apis if apis is not None else ([api] if api else None)
+            )
             return self.api_usage_counts(
                 library=library,
                 version=version,
                 ecosystem=ecosystem,
                 limit=limit if limit is not None else 20,
                 tenant_id=tenant_id,
+                apis=usage_wanted,
+                include_ambiguous=include_ambiguous,
+                profile=profile,
+                resolve_kinds=resolve_kinds,
+                min_args=min_args,
+                max_args=max_args,
+                relation_kinds=relation_kinds,
             )
         if view == "related":
             if not api:
@@ -60,6 +82,12 @@ class InsightReader:
                 ecosystem=ecosystem,
                 limit=limit if limit is not None else 10,
                 tenant_id=tenant_id,
+                include_ambiguous=include_ambiguous,
+                profile=profile,
+                resolve_kinds=resolve_kinds,
+                min_args=min_args,
+                max_args=max_args,
+                relation_kinds=relation_kinds,
             )
         if view == "args":
             if not api:
@@ -71,6 +99,12 @@ class InsightReader:
                 ecosystem=ecosystem,
                 limit=limit if limit is not None else 10,
                 tenant_id=tenant_id,
+                include_ambiguous=include_ambiguous,
+                profile=profile,
+                resolve_kinds=resolve_kinds,
+                min_args=min_args,
+                max_args=max_args,
+                relation_kinds=relation_kinds,
             )
         raise ValueError(f"unsupported api view: {view}")
 
@@ -80,6 +114,8 @@ class InsightReader:
         pattern: list[str] | None = None,
         containing: list[str] | None = None,
         prefix: str | None = None,
+        api: str | None = None,
+        value: str | None = None,
         *,
         library: str | None = None,
         version: str | None = None,
@@ -118,7 +154,7 @@ class InsightReader:
         if view == "snippets":
             if not pattern:
                 raise ValueError("snippets view requires a non-empty pattern")
-            groups = self.pattern_evidence(
+            groups = self._evidence_groups(
                 pattern,
                 library=library,
                 version=version,
@@ -126,19 +162,10 @@ class InsightReader:
                 limit=limit if limit is not None else 5,
                 per_file_limit=per_file_limit,
                 dedup=dedup,
-                with_snippet=True,
                 tenant_id=tenant_id,
                 profile=profile,
             )
-            return [
-                {
-                    "caller_file": g.get("caller_file"),
-                    "caller": g.get("caller"),
-                    "snippet": g.get("snippet"),
-                    "rendered": g.get("rendered"),
-                }
-                for g in groups
-            ]
+            return [self._as_snippet(g) for g in groups]
         if view == "patterns":
             return self.list_patterns(
                 library=library,
@@ -152,7 +179,7 @@ class InsightReader:
         if view == "evidence":
             if not pattern:
                 raise ValueError("evidence view requires a non-empty pattern")
-            return self.pattern_evidence(
+            return self._evidence_groups(
                 pattern,
                 library=library,
                 version=version,
@@ -160,7 +187,6 @@ class InsightReader:
                 limit=limit if limit is not None else 5,
                 per_file_limit=per_file_limit,
                 dedup=dedup,
-                with_snippet=True,
                 tenant_id=tenant_id,
                 profile=profile,
             )
@@ -192,9 +218,24 @@ class InsightReader:
                 tenant_id=tenant_id,
                 facet=facet,
                 containing=containing,
+                api=api,
                 limit=limit if limit is not None else 50,
                 profile=profile,
             )
+        if view == "facet_metrics":
+            if not facet or not value:
+                raise ValueError("facet_metrics view requires facet and value")
+            return [
+                self.facet_metrics(
+                    facet,
+                    value,
+                    library=library,
+                    version=version,
+                    ecosystem=ecosystem,
+                    tenant_id=tenant_id,
+                    profile=profile,
+                )
+            ]
         if view == "feature_summary":
             return self.facet_summary(
                 library=library,
@@ -226,6 +267,43 @@ class InsightReader:
             )
         raise ValueError(f"unsupported pattern view: {view}")
 
+    def _evidence_groups(
+        self,
+        pattern,
+        *,
+        library=None,
+        version=None,
+        ecosystem=None,
+        tenant_id=None,
+        limit=5,
+        per_file_limit=None,
+        dedup=None,
+        profile=None,
+    ):
+        """Single evidence query shared by evidence and snippets views."""
+        return self.pattern_evidence(
+            pattern,
+            library=library,
+            version=version,
+            ecosystem=ecosystem,
+            limit=limit,
+            per_file_limit=per_file_limit,
+            dedup=dedup,
+            with_snippet=True,
+            tenant_id=tenant_id,
+            profile=profile,
+        )
+
+    @staticmethod
+    def _as_snippet(group):
+        """Project one evidence group to its snippet subset."""
+        return {
+            "caller_file": group.get("caller_file"),
+            "caller": group.get("caller"),
+            "snippet": group.get("snippet"),
+            "rendered": group.get("rendered"),
+        }
+
     def symbol_insight(
         self,
         view: str,
@@ -238,6 +316,7 @@ class InsightReader:
         tenant_id: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         """Thin symbol views over version-scoped entities."""
         require_limit(limit, high=INSIGHT_ROWS)
@@ -252,6 +331,7 @@ class InsightReader:
                 ecosystem,
                 limit=limit if limit is not None else 100,
                 tenant_id=tenant_id,
+                profile=profile,
             )
         if view == "file":
             if not api:
@@ -264,6 +344,7 @@ class InsightReader:
                 limit=limit if limit is not None else 200,
                 offset=offset,
                 tenant_id=tenant_id,
+                profile=profile,
             )
         if view == "children":
             if not api:
@@ -276,13 +357,19 @@ class InsightReader:
                 limit=limit if limit is not None else 200,
                 offset=offset,
                 tenant_id=tenant_id,
+                profile=profile,
             )
         if view == "signature":
             if not api:
                 raise ValueError("signature view requires api")
             return [
                 self.canonical_signature(
-                    api, library, version, ecosystem, tenant_id=tenant_id
+                    api,
+                    library,
+                    version,
+                    ecosystem,
+                    tenant_id=tenant_id,
+                    profile=profile,
                 )
             ]
         raise ValueError(f"unsupported symbol view: {view}")
@@ -303,6 +390,7 @@ class InsightReader:
         min_args: int | None = None,
         max_args: int | None = None,
         relation_kinds: list[str] | None = None,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         """Thin bidirectional call views with shared filters."""
         require_limit(limit, high=INSIGHT_ROWS)
@@ -323,6 +411,7 @@ class InsightReader:
                 max_args=max_args,
                 relation_kinds=relation_kinds,
                 tenant_id=tenant_id,
+                profile=profile,
             )
         if view == "caller":
             if not api:
@@ -340,6 +429,7 @@ class InsightReader:
                 max_args=max_args,
                 relation_kinds=relation_kinds,
                 tenant_id=tenant_id,
+                profile=profile,
             )
         if view == "file":
             if not api:
@@ -357,6 +447,7 @@ class InsightReader:
                 max_args=max_args,
                 relation_kinds=relation_kinds,
                 tenant_id=tenant_id,
+                profile=profile,
             )
         raise ValueError(f"unsupported call view: {view}")
 
@@ -371,6 +462,7 @@ class InsightReader:
         tenant_id: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        profile: str | None = None,
     ) -> list[dict[str, Any]]:
         """Thin import edge views for fan-in and fan-out."""
         require_limit(limit, high=INSIGHT_ROWS)
@@ -385,6 +477,7 @@ class InsightReader:
                 limit=limit if limit is not None else 50,
                 offset=offset,
                 tenant_id=tenant_id,
+                profile=profile,
             )
         if view == "imports":
             if not api:
@@ -397,5 +490,6 @@ class InsightReader:
                 limit=limit if limit is not None else 100,
                 offset=offset,
                 tenant_id=tenant_id,
+                profile=profile,
             )
         raise ValueError(f"unsupported import view: {view}")

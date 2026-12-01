@@ -270,6 +270,12 @@ COMMANDS: tuple[Command, ...] = (
             query("apis", "--apis", action="append"),
             *_SCOPE,
             query("limit", "--limit", kind="int"),
+            query("profile", "--profile"),
+            query("include_ambiguous", "--include-ambiguous", action="store_true"),
+            query("resolve_kinds", "--resolve-kind", action="append"),
+            query("relation_kinds", "--relation-kind", action="append"),
+            query("min_args", "--min-args", kind="int"),
+            query("max_args", "--max-args", kind="int"),
         ),
     ),
     Command(
@@ -290,6 +296,7 @@ COMMANDS: tuple[Command, ...] = (
                     "labels",
                     "snippets",
                     "facets",
+                    "facet_metrics",
                     "feature_summary",
                     "cluster_labels",
                     "drift",
@@ -299,6 +306,8 @@ COMMANDS: tuple[Command, ...] = (
             query("pattern", "--pattern", action="append"),
             query("containing", "--containing", action="append"),
             query("prefix", "--prefix"),
+            query("api", "--api"),
+            query("value", "--value"),
             *_SCOPE,
             query("limit", "--limit", kind="int"),
             query("per_file_limit", "--per-file-limit", kind="int"),
@@ -351,6 +360,7 @@ COMMANDS: tuple[Command, ...] = (
             *_SCOPE,
             query("limit", "--limit", kind="int"),
             query("offset", "--offset", kind="int"),
+            query("profile", "--profile"),
         ),
     ),
     Command(
@@ -369,6 +379,7 @@ COMMANDS: tuple[Command, ...] = (
             query("relation_kinds", "--relation-kind", action="append"),
             query("min_args", "--min-args", kind="int"),
             query("max_args", "--max-args", kind="int"),
+            query("profile", "--profile"),
         ),
     ),
     Command(
@@ -382,6 +393,7 @@ COMMANDS: tuple[Command, ...] = (
             *_SCOPE,
             query("limit", "--limit", kind="int"),
             query("offset", "--offset", kind="int"),
+            query("profile", "--profile"),
         ),
     ),
     Command(
@@ -418,6 +430,7 @@ COMMANDS: tuple[Command, ...] = (
             query("library", "--library"),
             query("version", "--version"),
             query("ecosystem", "--ecosystem"),
+            query("profile", "--profile"),
         ),
     ),
     Command(

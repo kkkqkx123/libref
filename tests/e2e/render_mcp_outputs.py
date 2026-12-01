@@ -304,7 +304,7 @@ def seed_review_db(
     conn.commit()
 
     mining = MiningReadService(conn, settings)
-    patterns = mining.list_patterns("demo", "0.1", limit=10)
+    patterns = mining.list_patterns("demo", "0.1", limit=10, profile="implementation")
     pattern = (
         list(patterns[0]["pattern"])
         if patterns
@@ -313,10 +313,15 @@ def seed_review_db(
             "pkg.core.Service.run",
         ]
     )
+    facets = mining.list_facets("demo", "0.1", limit=10, profile="implementation")
+    facet = str(facets[0]["facet"]) if facets else "arg_shape"
+    facet_value = str(facets[0]["value"]) if facets else ""
     return {
         "pattern": pattern,
         "api": pattern[0],
         "apis": pattern[:2],
+        "facet": facet,
+        "facet_value": facet_value,
         "entity_id": call_ids[0] if call_ids else 0,
         "job_id": job_id,
         "page_url": PAGE_URL,
@@ -426,31 +431,71 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
         Case(
             "api_insight",
             "usage",
-            {"view": "usage", "library": "demo", "version": "0.1"},
+            {
+                "view": "usage",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
+            "reader",
+        ),
+        Case(
+            "api_insight",
+            "usage-filtered",
+            {
+                "view": "usage",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+                "include_ambiguous": True,
+            },
             "reader",
         ),
         Case(
             "api_insight",
             "related",
-            {"view": "related", "api": api, "library": "demo", "version": "0.1"},
+            {
+                "view": "related",
+                "api": api,
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
             "api_insight",
             "args",
-            {"view": "args", "api": api, "library": "demo", "version": "0.1"},
+            {
+                "view": "args",
+                "api": api,
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
             "api_insight",
             "common",
-            {"view": "common", "apis": apis, "library": "demo", "version": "0.1"},
+            {
+                "view": "common",
+                "apis": apis,
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
             "pattern_insight",
             "patterns",
-            {"view": "patterns", "library": "demo", "version": "0.1"},
+            {
+                "view": "patterns",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
@@ -461,31 +506,53 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
                 "pattern": pattern,
                 "library": "demo",
                 "version": "0.1",
+                "profile": "implementation",
             },
             "reader",
         ),
         Case(
             "pattern_insight",
             "tree",
-            {"view": "tree", "prefix": "pkg", "library": "demo", "version": "0.1"},
+            {
+                "view": "tree",
+                "prefix": "pkg",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
             "pattern_insight",
             "clusters",
-            {"view": "clusters", "library": "demo", "version": "0.1"},
+            {
+                "view": "clusters",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
             "pattern_insight",
             "health",
-            {"view": "health", "library": "demo", "version": "0.1"},
+            {
+                "view": "health",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
             "pattern_insight",
             "labels",
-            {"view": "labels", "library": "demo", "version": "0.1"},
+            {
+                "view": "labels",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
@@ -496,6 +563,66 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
                 "pattern": pattern,
                 "library": "demo",
                 "version": "0.1",
+                "profile": "implementation",
+            },
+            "reader",
+        ),
+        Case(
+            "pattern_insight",
+            "facets",
+            {
+                "view": "facets",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
+            "reader",
+        ),
+        Case(
+            "pattern_insight",
+            "facets-filtered",
+            {
+                "view": "facets",
+                "api": api,
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
+            "reader",
+        ),
+        Case(
+            "pattern_insight",
+            "facet-metrics",
+            lambda c: {
+                "view": "facet_metrics",
+                "facet": c["facet"],
+                "value": c["facet_value"],
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
+            "reader",
+        ),
+        Case(
+            "pattern_insight",
+            "feature-summary",
+            {
+                "view": "feature_summary",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
+            "reader",
+        ),
+        Case(
+            "pattern_insight",
+            "drift-self",
+            {
+                "view": "drift",
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+                "compare_profile": "implementation",
             },
             "reader",
         ),
@@ -526,13 +653,25 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
         Case(
             "symbol_insight",
             "detail",
-            {"view": "detail", "apis": apis, "library": "demo", "version": "0.1"},
+            {
+                "view": "detail",
+                "apis": apis,
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
             "symbol_insight",
             "file",
-            {"view": "file", "api": api, "library": "demo", "version": "0.1"},
+            {
+                "view": "file",
+                "api": api,
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
@@ -543,19 +682,32 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
                 "api": "pkg.core.Service",
                 "library": "demo",
                 "version": "0.1",
+                "profile": "implementation",
             },
             "reader",
         ),
         Case(
             "symbol_insight",
             "signature",
-            {"view": "signature", "api": api, "library": "demo", "version": "0.1"},
+            {
+                "view": "signature",
+                "api": api,
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
             "call_insight",
             "callee",
-            {"view": "callee", "api": api, "library": "demo", "version": "0.1"},
+            {
+                "view": "callee",
+                "api": api,
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
@@ -566,13 +718,20 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
                 "api": "pkg.app.main",
                 "library": "demo",
                 "version": "0.1",
+                "profile": "implementation",
             },
             "reader",
         ),
         Case(
             "call_insight",
             "file",
-            {"view": "file", "api": api, "library": "demo", "version": "0.1"},
+            {
+                "view": "file",
+                "api": api,
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
             "reader",
         ),
         Case(
@@ -583,6 +742,7 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
                 "api": "pkg.core",
                 "library": "demo",
                 "version": "0.1",
+                "profile": "implementation",
             },
             "reader",
         ),
@@ -594,11 +754,19 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
                 "api": "pkg/app.py",
                 "library": "demo",
                 "version": "0.1",
+                "profile": "implementation",
             },
             "reader",
         ),
         Case(
-            "mining_health", "scoped", {"library": "demo", "version": "0.1"}, "reader"
+            "mining_health",
+            "scoped",
+            {
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
+            "reader",
         ),
         Case("review", "list", {"action": "list"}, "reviewer"),
         Case(

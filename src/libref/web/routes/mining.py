@@ -50,6 +50,12 @@ def register(app, ctx) -> None:
         version: str | None = None,
         ecosystem: str | None = None,
         limit: int | None = None,
+        profile: str | None = None,
+        include_ambiguous: bool = False,
+        resolve_kinds: Annotated[list[str] | None, Query()] = None,
+        relation_kinds: Annotated[list[str] | None, Query()] = None,
+        min_args: int | None = None,
+        max_args: int | None = None,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         params = ApiInsightQuery(
@@ -60,6 +66,12 @@ def register(app, ctx) -> None:
             version=version,
             ecosystem=ecosystem,
             limit=limit,
+            profile=profile,
+            include_ambiguous=include_ambiguous,
+            resolve_kinds=resolve_kinds,
+            relation_kinds=relation_kinds,
+            min_args=min_args,
+            max_args=max_args,
         )
         _need(principal, "read")
         rc, should_close, est, bundle = _req_bundle(request, principal)
@@ -76,6 +88,12 @@ def register(app, ctx) -> None:
                         version=params.version,
                         ecosystem=params.ecosystem,
                         limit=params.limit,
+                        profile=params.profile,
+                        include_ambiguous=params.include_ambiguous,
+                        resolve_kinds=params.resolve_kinds,
+                        relation_kinds=params.relation_kinds,
+                        min_args=params.min_args,
+                        max_args=params.max_args,
                         tenant_id=_tenant_of(principal),
                     ),
                 )
@@ -96,6 +114,7 @@ def register(app, ctx) -> None:
             "labels",
             "snippets",
             "facets",
+            "facet_metrics",
             "feature_summary",
             "cluster_labels",
             "drift",
@@ -103,6 +122,8 @@ def register(app, ctx) -> None:
         pattern: Annotated[list[str] | None, Query()] = None,
         containing: Annotated[list[str] | None, Query()] = None,
         prefix: str | None = None,
+        api: str | None = None,
+        value: str | None = None,
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
@@ -119,6 +140,8 @@ def register(app, ctx) -> None:
             pattern=pattern,
             containing=containing,
             prefix=prefix,
+            api=api,
+            value=value,
             library=library,
             version=version,
             ecosystem=ecosystem,
@@ -133,7 +156,9 @@ def register(app, ctx) -> None:
         rc, should_close, est, bundle = _req_bundle(request, principal)
         try:
             try:
-                validate_pattern_insight(params.view, params.pattern)
+                validate_pattern_insight(
+                    params.view, params.pattern, facet=params.facet, value=params.value
+                )
                 return insight_envelope(
                     view,
                     bundle["mining"].pattern_insight(
@@ -141,6 +166,8 @@ def register(app, ctx) -> None:
                         pattern=params.pattern,
                         containing=params.containing,
                         prefix=params.prefix,
+                        api=params.api,
+                        value=params.value,
                         library=params.library,
                         version=params.version,
                         ecosystem=params.ecosystem,
@@ -227,6 +254,7 @@ def register(app, ctx) -> None:
         ecosystem: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        profile: str | None = None,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         params = SymbolInsightQuery(
@@ -238,6 +266,7 @@ def register(app, ctx) -> None:
             ecosystem=ecosystem,
             limit=limit,
             offset=offset,
+            profile=profile,
         )
         _need(principal, "read")
         rc, should_close, est, bundle = _req_bundle(request, principal)
@@ -255,6 +284,7 @@ def register(app, ctx) -> None:
                         ecosystem=params.ecosystem,
                         limit=params.limit,
                         offset=params.offset,
+                        profile=params.profile,
                         tenant_id=_tenant_of(principal),
                     ),
                 )
@@ -278,6 +308,7 @@ def register(app, ctx) -> None:
         relation_kinds: Annotated[list[str] | None, Query()] = None,
         min_args: int | None = None,
         max_args: int | None = None,
+        profile: str | None = None,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         params = CallInsightQuery(
@@ -293,6 +324,7 @@ def register(app, ctx) -> None:
             relation_kinds=relation_kinds,
             min_args=min_args,
             max_args=max_args,
+            profile=profile,
         )
         _need(principal, "read")
         rc, should_close, est, bundle = _req_bundle(request, principal)
@@ -314,6 +346,7 @@ def register(app, ctx) -> None:
                         relation_kinds=params.relation_kinds,
                         min_args=params.min_args,
                         max_args=params.max_args,
+                        profile=params.profile,
                         tenant_id=_tenant_of(principal),
                     ),
                 )
@@ -332,6 +365,7 @@ def register(app, ctx) -> None:
         ecosystem: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        profile: str | None = None,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         params = ImportInsightQuery(
@@ -342,6 +376,7 @@ def register(app, ctx) -> None:
             ecosystem=ecosystem,
             limit=limit,
             offset=offset,
+            profile=profile,
         )
         _need(principal, "read")
         rc, should_close, est, bundle = _req_bundle(request, principal)
@@ -358,6 +393,7 @@ def register(app, ctx) -> None:
                         ecosystem=params.ecosystem,
                         limit=params.limit,
                         offset=params.offset,
+                        profile=params.profile,
                         tenant_id=_tenant_of(principal),
                     ),
                 )
@@ -372,6 +408,7 @@ def register(app, ctx) -> None:
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
+        profile: str | None = None,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         _need(principal, "read")
@@ -382,6 +419,7 @@ def register(app, ctx) -> None:
                     library=library,
                     version=version,
                     ecosystem=ecosystem,
+                    profile=profile,
                     tenant_id=_tenant_of(principal),
                 )
             except ValueError as exc:
