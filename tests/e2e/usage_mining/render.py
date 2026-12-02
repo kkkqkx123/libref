@@ -63,6 +63,14 @@ def _located_macro_evidence(
     return None
 
 
+def _preview_call(thunk) -> dict[str, Any]:
+    # Keep review rendering alive when one preview query fails.
+    try:
+        return {"ok": True, "value": thunk()}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
 from tests.e2e.usage_mining.facts import (
     _call_facts,
     _corpus_census,
@@ -310,6 +318,171 @@ def render(
         }
         _write(out_dir, f"{idx + 20:02d}-labels-{name}.txt", _dump(labels_report[name]))
 
+    top_api: dict[str, str] = {}
+    top_pair: dict[str, list[str]] = {}
+    for profile_name in PROFILES:
+        rows = pattern_rows.get(profile_name, [])
+        first = list(rows[0].get("pattern", [])) if rows else []
+        pick = next(
+            (str(part) for part in first if str(part).startswith("rte_")),
+            str(first[0]) if first else "rte_eth_rx_burst",
+        )
+        top_api[profile_name] = pick
+        top_pair[profile_name] = [str(part) for part in first[:2]] or [pick]
+    api_preview = {}
+    for profile_name in PROFILES:
+        api = top_api[profile_name]
+        pair = top_pair[profile_name]
+        api_preview[profile_name] = {
+            "usage": _preview_call(
+                lambda p=profile_name: reader.api_insight(
+                    "usage",
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=p,
+                    include_ambiguous=True,
+                )
+            ),
+            "related": _preview_call(
+                lambda p=profile_name, a=api: reader.api_insight(
+                    "related",
+                    a,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=p,
+                    include_ambiguous=True,
+                )
+            ),
+            "args": _preview_call(
+                lambda p=profile_name, a=api: reader.api_insight(
+                    "args",
+                    a,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=p,
+                    include_ambiguous=True,
+                )
+            ),
+            "common": _preview_call(
+                lambda p=profile_name, q=pair: reader.api_insight(
+                    "common",
+                    apis=q,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=p,
+                    include_ambiguous=True,
+                )
+            ),
+        }
+    _write(out_dir, "32-api-preview.txt", _dump(api_preview))
+    pattern_preview: dict[str, Any] = {}
+    for profile_name in PROFILES:
+        rows = pattern_rows.get(profile_name, [])
+        first = list(rows[0].get("pattern", [])) if rows else []
+        snippet_pattern = [str(part) for part in first[:3]] or None
+        pattern_preview[profile_name] = {
+            "tree": _preview_call(
+                lambda p=profile_name: reader.pattern_insight(
+                    "tree",
+                    prefix="rte_",
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=p,
+                )
+            ),
+            "clusters": _preview_call(
+                lambda p=profile_name: reader.pattern_insight(
+                    "clusters",
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=p,
+                )
+            ),
+            "snippets": _preview_call(
+                lambda p=profile_name, s=snippet_pattern: reader.pattern_insight(
+                    "snippets",
+                    pattern=s,
+                    library=library,
+                    version=version,
+                    limit=3,
+                    profile=p,
+                )
+            ),
+            "feature_summary": _preview_call(
+                lambda p=profile_name: reader.pattern_insight(
+                    "feature_summary",
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=p,
+                )
+            ),
+            "cluster_labels": _preview_call(
+                lambda p=profile_name: reader.pattern_insight(
+                    "cluster_labels",
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=p,
+                )
+            ),
+        }
+    pattern_preview["drift_official_vs_mtl"] = _preview_call(
+        lambda: reader.pattern_insight(
+            "drift",
+            library=library,
+            version=version,
+            profile="dpdk-official-examples",
+            compare_profile="dpdk-on-mtl",
+            limit=20,
+        )
+    )
+    _write(out_dir, "33-pattern-preview.txt", _dump(pattern_preview))
+    symbol_call_preview = {}
+    for profile_name in PROFILES:
+        api = top_api[profile_name]
+        groups = evidence.get(profile_name, [])
+        caller = str((groups[0].get("caller") or "") if groups else "")
+        symbol_call_preview[profile_name] = {
+            "symbol_detail": _preview_call(
+                lambda p=profile_name, a=api: reader.symbol_insight(
+                    "detail",
+                    apis=[a],
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=p,
+                )
+            ),
+            "call_callee": _preview_call(
+                lambda p=profile_name, a=api: reader.call_insight(
+                    "callee",
+                    a,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=p,
+                )
+            ),
+            "call_caller": _preview_call(
+                lambda p=profile_name, c=caller or api: reader.call_insight(
+                    "caller",
+                    c,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=p,
+                )
+            ),
+        }
+    _write(out_dir, "34-symbol-call-preview.txt", _dump(symbol_call_preview))
+
     comparison = {
         name: {
             "unresolved_rate": item["unresolved_rate"],
@@ -389,6 +562,11 @@ def render(
         "sources": len(sources),
         "profiles": len(profiles),
         "patterns": {key: len(value) for key, value in patterns.items()},
+        "preview_files": [
+            "32-api-preview.txt",
+            "33-pattern-preview.txt",
+            "34-symbol-call-preview.txt",
+        ],
         "checks": gates["checks"],
         "needs_review": gates["needs_review"],
         "corpus": {

@@ -6,9 +6,9 @@ import argparse
 import tempfile
 from pathlib import Path
 
-from tests.e2e.usage_mining import render as _render
 from tests.e2e.usage_mining.config import DEFAULT_OUT
 from tests.e2e.usage_mining.facts import _dump, _inputs
+from tests.e2e.usage_mining.render import render as _render_fn
 
 
 def _parse_args() -> argparse.Namespace:
@@ -35,8 +35,12 @@ def main() -> int:
             simvec_dir=str(Path(tmp) / "simvec"),
         )
         try:
-            summary = _render.render(conn, settings, Path(args.out_dir))
+            summary = _render_fn(conn, settings, Path(args.out_dir))
         finally:
             conn.close()
     print(_dump(summary))
     return 0 if all(summary["checks"].values()) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

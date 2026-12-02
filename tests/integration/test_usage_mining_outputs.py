@@ -26,6 +26,11 @@ _REPORTS = (
     "12d-facet-metrics-usage.txt",
     "13-labels-usage.txt",
     "14-differential.txt",
+    "15-api-insight-usage.txt",
+    "16-tree-clusters-usage.txt",
+    "17-snippets-feature-usage.txt",
+    "18-drift-usage-official-vs-reference.txt",
+    "19-symbol-call-import-usage.txt",
 )
 
 

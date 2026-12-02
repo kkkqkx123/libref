@@ -28,6 +28,7 @@ pytestmark = pytest.mark.skipif(
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 LOCK = HERE / "fixtures" / "usage_mining" / "repos.lock.json"
+MANIFEST = HERE / "fixtures" / "usage_mining" / "repos.json"
 PROFILE_NAMES = ("dpdk-official-examples", "dpdk-on-mtl")
 
 _REPORTS = (
@@ -48,6 +49,9 @@ _REPORTS = (
     "21-health-dpdk-on-mtl.txt",
     "30-labels-dpdk-official-examples.txt",
     "31-labels-dpdk-on-mtl.txt",
+    "32-api-preview.txt",
+    "33-pattern-preview.txt",
+    "34-symbol-call-preview.txt",
     "40-health-comparison.txt",
     "41-macro-metrics.txt",
     "50-quality-gates.txt",
@@ -66,6 +70,11 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
     if not LOCK.is_file():
         pytest.skip("run tests/e2e/sync_usage_repos.py first")
     lock = json.loads(LOCK.read_text(encoding="utf-8"))
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    lock_reference = lock["repos"]["reference"]
+    manifest_reference = manifest["reference"]
+    expected_tag = str(lock_reference["tag"])
+    expected_commit = str(lock_reference["commit"])
     for repo in lock["repos"].values():
         if not (ROOT / repo["path"]).is_dir():
             pytest.skip(f"pinned repo unavailable: {repo['path']}")
@@ -98,7 +107,7 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
     }
     commits = {item["commit_sha"] for item in sources}
     expected = {item["commit"] for item in lock["repos"].values()}
-    assert commits >= expected
+    assert commits == expected
     assert all(item["source_url"].startswith("https://") for item in sources)
 
     profiles = _read(out_dir, "02-profiles.txt")
@@ -132,9 +141,11 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
     reference = next(
         item for item in version_report if item["source_role"] == "reference_project"
     )
-    assert reference["declared_library_version"] == "23.07"
+    assert reference["declared_library_version"] == str(
+        manifest_reference["declared_target_version"]
+    )
     assert reference["target_status"] == "version_unconfirmed"
-    assert "CHANGELOG.md" in reference["evidence"]
+    assert reference["evidence"] == str(manifest_reference["version_evidence"])
     assert reference["affected_calls"] > 0
     assert reference["affected_target_calls"] > 0
     assert reference["downgrade_destination"] == "named_review_only"
@@ -150,10 +161,9 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
         "dpdk-official-examples",
         "dpdk-on-mtl",
     }
-    assert (
-        resolution["variants"]["baseline"]["index"]["implementation"]["counts"]["files"]
-        == 2
-    )
+    assert resolution["variants"]["baseline"]["index"]["implementation"]["counts"][
+        "files"
+    ] == len(manifest["corpora"]["implementation"]["baseline_only_files"])
 
     expected_status = {
         "dpdk-official-examples": {TARGET_STATUS_RESOLVED, TARGET_STATUS_PREFIX},
@@ -243,8 +253,8 @@ def test_real_repo_usage_mining_outputs(tmp_path, conn, monkeypatch) -> None:
     assert all(item["profile"] == "dpdk-on-mtl" for item in labels["labels"])
     assert "unofficial" in labels["source_hint"]
     assert "mtl" in labels["source_hint"]
-    assert "v23.12" in labels["source_hint"]
-    assert "f20b60a982e2c38e61108c4123ee7cb5a385da16" in labels["source_hint"]
+    assert expected_tag in labels["source_hint"]
+    assert expected_commit in labels["source_hint"]
     assert 'source_hint="' in labels["answer_block"]
     assert 'macro_policy="review_only"' in labels["answer_block"]
     assert "macro-body visible call" in labels["answer_block"]

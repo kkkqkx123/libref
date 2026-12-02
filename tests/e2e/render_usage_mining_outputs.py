@@ -45,6 +45,14 @@ def _write(out_dir: Path, name: str, body: str) -> None:
     (out_dir / name).write_text(body.rstrip() + "\n", encoding="utf-8")
 
 
+def _preview(label: str, thunk) -> dict[str, Any]:
+    # Keep renderer alive when a single preview query fails.
+    try:
+        return {"ok": True, "value": thunk()}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
 async def _label_chat(messages: list[dict[str, Any]]) -> str:
     _ = messages
     return json.dumps(
@@ -319,6 +327,211 @@ def render(conn: sqlite3.Connection, settings: Any, out_dir: Path) -> dict[str, 
             ),
         )
 
+        usage_rows = patterns.get(usage_name, [])
+        first_usage_pattern = (
+            list(usage_rows[0].get("pattern", [])) if usage_rows else []
+        )
+        primary_api = (
+            str(first_usage_pattern[0])
+            if first_usage_pattern
+            else (str(facet_api) if facet_api else "pkg.core.Service.create")
+        )
+        secondary_api = (
+            str(first_usage_pattern[1]) if len(first_usage_pattern) > 1 else primary_api
+        )
+        common_apis = (
+            [primary_api, secondary_api]
+            if secondary_api != primary_api
+            else [primary_api]
+        )
+        evidence_caller = str((evidence[0].get("caller") or "") if evidence else "")
+        api_preview = {
+            "usage": _preview(
+                "usage",
+                lambda: reader.api_insight(
+                    "usage",
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=usage_name,
+                ),
+            ),
+            "related": _preview(
+                "related",
+                lambda: reader.api_insight(
+                    "related",
+                    primary_api,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=usage_name,
+                ),
+            ),
+            "args": _preview(
+                "args",
+                lambda: reader.api_insight(
+                    "args",
+                    primary_api,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=usage_name,
+                ),
+            ),
+            "common": _preview(
+                "common",
+                lambda: reader.api_insight(
+                    "common",
+                    apis=common_apis,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=usage_name,
+                ),
+            ),
+        }
+        _write(out_dir, "15-api-insight-usage.txt", _dump(api_preview))
+        tree_preview = {
+            "tree_all": _preview(
+                "tree_all",
+                lambda: reader.pattern_insight(
+                    "tree",
+                    library=library,
+                    version=version,
+                    limit=20,
+                    profile=usage_name,
+                ),
+            ),
+            "tree_pkg": _preview(
+                "tree_pkg",
+                lambda: reader.pattern_insight(
+                    "tree",
+                    prefix="pkg",
+                    library=library,
+                    version=version,
+                    limit=20,
+                    profile=usage_name,
+                ),
+            ),
+            "clusters_all": _preview(
+                "clusters_all",
+                lambda: reader.pattern_insight(
+                    "clusters",
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=usage_name,
+                ),
+            ),
+            "clusters_containing": _preview(
+                "clusters_containing",
+                lambda: reader.pattern_insight(
+                    "clusters",
+                    containing=[primary_api],
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=usage_name,
+                ),
+            ),
+        }
+        _write(out_dir, "16-tree-clusters-usage.txt", _dump(tree_preview))
+        feature_preview = {
+            "snippets": _preview(
+                "snippets",
+                lambda: reader.pattern_insight(
+                    "snippets",
+                    pattern=evidence_pattern or None,
+                    library=library,
+                    version=version,
+                    limit=3,
+                    profile=usage_name,
+                ),
+            ),
+            "feature_summary": _preview(
+                "feature_summary",
+                lambda: reader.pattern_insight(
+                    "feature_summary",
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=usage_name,
+                ),
+            ),
+            "cluster_labels": _preview(
+                "cluster_labels",
+                lambda: reader.pattern_insight(
+                    "cluster_labels",
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=usage_name,
+                ),
+            ),
+        }
+        _write(out_dir, "17-snippets-feature-usage.txt", _dump(feature_preview))
+        drift_preview = _preview(
+            "drift",
+            lambda: reader.pattern_insight(
+                "drift",
+                library=library,
+                version=version,
+                profile="usage-official",
+                compare_profile="usage-reference",
+                limit=20,
+            ),
+        )
+        _write(
+            out_dir, "18-drift-usage-official-vs-reference.txt", _dump(drift_preview)
+        )
+        symbol_call_preview = {
+            "symbol_detail": _preview(
+                "symbol_detail",
+                lambda: reader.symbol_insight(
+                    "detail",
+                    apis=common_apis,
+                    library=library,
+                    version=version,
+                    limit=10,
+                    profile=usage_name,
+                ),
+            ),
+            "call_callee": _preview(
+                "call_callee",
+                lambda: reader.call_insight(
+                    "callee",
+                    primary_api,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=usage_name,
+                ),
+            ),
+            "call_caller": _preview(
+                "call_caller",
+                lambda: reader.call_insight(
+                    "caller",
+                    evidence_caller or primary_api,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=usage_name,
+                ),
+            ),
+            "importers": _preview(
+                "importers",
+                lambda: reader.import_insight(
+                    "importers",
+                    primary_api,
+                    library=library,
+                    version=version,
+                    limit=5,
+                    profile=usage_name,
+                ),
+            ),
+        }
+        _write(out_dir, "19-symbol-call-import-usage.txt", _dump(symbol_call_preview))
+
         expect = cases.get("expect", {})
         impl_names = _names(impl_patterns)
         usage_names = _names(patterns[usage_name])
@@ -349,6 +562,28 @@ def render(conn: sqlite3.Connection, settings: Any, out_dir: Path) -> dict[str, 
             ),
             "labels_carry_profile": bool(labels)
             and all(item.get("profile_fingerprint") for item in labels),
+            "api_preview_runnable": all(
+                item.get("ok") for item in api_preview.values()
+            ),
+            "tree_clusters_runnable": all(
+                item.get("ok") for item in tree_preview.values()
+            ),
+            "snippets_feature_runnable": all(
+                item.get("ok") for item in feature_preview.values()
+            ),
+            "drift_runnable": bool(drift_preview.get("ok")),
+            "symbol_call_runnable": all(
+                item.get("ok") for item in symbol_call_preview.values()
+            ),
+            "snippets_subset_of_evidence": (
+                not feature_preview.get("snippets", {}).get("ok")
+                or not evidence
+                or {
+                    (g.get("caller_file"), g.get("caller"))
+                    for g in feature_preview["snippets"]["value"]
+                }
+                <= {(g.get("caller_file"), g.get("caller")) for g in evidence}
+            ),
         }
         _write(
             out_dir,
@@ -372,6 +607,13 @@ def render(conn: sqlite3.Connection, settings: Any, out_dir: Path) -> dict[str, 
             "pattern_sets": sorted(patterns),
             "evidence_groups": len(evidence),
             "labels": len(labels),
+            "preview_files": [
+                "15-api-insight-usage.txt",
+                "16-tree-clusters-usage.txt",
+                "17-snippets-feature-usage.txt",
+                "18-drift-usage-official-vs-reference.txt",
+                "19-symbol-call-import-usage.txt",
+            ],
             "checks": checks,
         }
         _write(out_dir, "SUMMARY.txt", _dump(summary))

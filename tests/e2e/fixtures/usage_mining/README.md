@@ -21,7 +21,7 @@
 
 - `repos.json`：DPDK 与 MTL 的固定 tag、仓库地址、参考项目声明的 DPDK 版本及依据；每个角色的完整语料选择规则与基线切片。
 - `repos.lock.json`：同步后记录实际 commit 与本地路径；不在常规提交中执行同步。
-- 同步：`uv run python tests/e2e/sync_usage_repos.py`
+- 同步：`uv run python tests/e2e/sync_usage_repos.py` 默认只校验检出与锁一致，不一致时报错退出而不改锁；`--update` 才显式重钉 tag 并重写锁；`--only` 只处理指定仓库且保留锁中其余条目。
 - 回放与导出：`uv run python tests/e2e/run_usage_mining_real.py`
 - 用例：`LIBREF_RUN_E2E=1 uv run pytest tests/e2e/test_usage_mining_real.py -q`
 - 输出：`tests/e2e/outputs/usage_mining_real/`，对照 `SUMMARY.txt` 与质量门槛逐项核查。
