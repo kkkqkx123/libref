@@ -100,7 +100,7 @@ def _facet_defaults(
 
 
 def _clear_derived(conn, version_id: int, profile_id: int) -> None:
-    """Clear derived outputs for one mining profile."""
+    """Clear derived outputs for one mining profile in dependency order."""
     conn.execute(
         "DELETE FROM seq_patterns WHERE version_id=? AND profile_id=?",
         (version_id, profile_id),
@@ -113,14 +113,14 @@ def _clear_derived(conn, version_id: int, profile_id: int) -> None:
         "DELETE FROM api_clusters WHERE version_id=? AND profile_id=?",
         (version_id, profile_id),
     )
-    if _label_table_ready(conn):
-        conn.execute(
-            "DELETE FROM pattern_labels WHERE version_id=? AND profile_id=?",
-            (version_id, profile_id),
-        )
     if _table_ready(conn, "feature_facets"):
         conn.execute(
             "DELETE FROM feature_facets WHERE version_id=? AND profile_id=?",
+            (version_id, profile_id),
+        )
+    if _label_table_ready(conn):
+        conn.execute(
+            "DELETE FROM pattern_labels WHERE version_id=? AND profile_id=?",
             (version_id, profile_id),
         )
     if _table_ready(conn, "cluster_labels"):
@@ -229,8 +229,8 @@ def refresh_facets(
     guard_enabled: bool | None = None,
     facet_lift_smoothing: float | None = None,
     guard_max_line_distance: int | None = None,
-) -> int:
-    """Rebuild usage facet rows in bulk; returns the facet row count."""
+) -> dict:
+    """Rebuild usage facet rows in bulk; returns written and dropped counts."""
     import json as _json
 
     from libref.mining import facets as _facets
@@ -252,13 +252,13 @@ def refresh_facets(
         guard_max_line_distance,
     )
     if not _table_ready(conn, "feature_facets"):
-        return 0
+        return {"written": 0, "dropped": 0}
     if not rows:
         conn.execute(
             "DELETE FROM feature_facets WHERE version_id=? AND profile_id=?",
             (version_id, profile_id),
         )
-        return 0
+        return {"written": 0, "dropped": 0}
     facet_rows: list[dict] = []
     for r in rows:
         if not r[0]:
@@ -287,13 +287,14 @@ def refresh_facets(
         guard_max_line_distance=guard_distance,
         lift_smoothing=smoothing,
     )
+    dropped = int(getattr(selected, "dropped", 0))
     wanted = [f"{row['facet']}\0{row['value']}" for row in selected]
     if not wanted:
         conn.execute(
             "DELETE FROM feature_facets WHERE version_id=? AND profile_id=?",
             (version_id, profile_id),
         )
-        return 0
+        return {"written": 0, "dropped": dropped}
     conn.executemany(
         "INSERT INTO feature_facets(library_id, version_id, profile_id, facet,"
         " facet_key, value, calls, scopes) VALUES(?, ?, ?, ?, ?, ?, ?, ?)"
@@ -314,7 +315,7 @@ def refresh_facets(
         ],
     )
     _delete_not_in(conn, "feature_facets", version_id, profile_id, "facet_key", wanted)
-    return len(selected)
+    return {"written": len(selected), "dropped": dropped}
 
 
 def refresh_clusters(

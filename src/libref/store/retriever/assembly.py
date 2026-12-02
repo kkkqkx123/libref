@@ -8,10 +8,40 @@ from libref.mining.idiom import reuse_diversity
 from libref.mining.scoring import (
     capped_alpha,
     content_idents,
+    facet_bonus_for_entities,
     name_hit,
     support_for_content,
     support_for_entities,
 )
+
+
+def _gated_alphas(raw_alpha, facet_alpha, reusability):
+    return (
+        capped_alpha(float(raw_alpha), float(reusability)),
+        capped_alpha(float(facet_alpha), float(reusability)),
+    )
+
+
+def _pattern_bonus(have_entities, content, plist, alpha):
+    if alpha <= 0 or not plist:
+        return 0.0
+    if have_entities:
+        return support_for_entities(have_entities, plist)
+    return support_for_content(content or "", plist)
+
+
+def _facet_bonus(have_entities, content, weights, gate):
+    if gate <= 0 or not weights:
+        return 0.0
+    if have_entities:
+        return facet_bonus_for_entities(have_entities, weights)
+    full, toks = content_idents(content or "")
+    return max(
+        (float(weight) for callee, weight in weights if name_hit(callee, full, toks)),
+        default=0.0,
+    )
+
+
 from libref.store.retriever.candidates import _fetch_details
 from libref.store.retriever.features import (
     _facet_weights,
@@ -36,7 +66,6 @@ class Assembly:
         rerank_scores: dict[int, float] | None = None,
     ) -> list[dict[str, Any]]:
         from libref.config import setting_or_default
-        from libref.mining.scoring import facet_bonus_for_entities
 
         radius = int(setting_or_default(self._settings, "snippet_radius"))
         cap = int(setting_or_default(self._settings, "snippet_cap"))
@@ -61,8 +90,9 @@ class Assembly:
         facet_weights = _facet_weights(self._conn, vids) if facet_alpha > 0 else {}
         health_rows = [{"support": s} for plist in patterns.values() for _, s in plist]
         health = reuse_diversity(health_rows, [])
-        alpha = capped_alpha(raw_alpha, float(health.get("reusability", 0.0)))
-        facet_gate = capped_alpha(facet_alpha, float(health.get("reusability", 0.0)))
+        alpha, facet_gate = _gated_alphas(
+            raw_alpha, facet_alpha, float(health.get("reusability", 0.0))
+        )
         scored: list[tuple[float, int]] = []
         for doc in fused:
             info = details.get(doc)
@@ -74,28 +104,11 @@ class Assembly:
                 base = rrf.get(doc, 0.0)
             plist = patterns.get(info["version_id"], [])
             have_entities = list(info.get("entities", []) or [])
-            if have_entities and alpha > 0:
-                bonus = support_for_entities(have_entities, plist)
-            else:
-                bonus = (
-                    support_for_content(info["content"], plist) if alpha > 0 else 0.0
-                )
-            facet_bonus = 0.0
+            bonus = _pattern_bonus(have_entities, info["content"], plist, alpha)
             fweights = facet_weights.get(info["version_id"], [])
-            if fweights and facet_gate > 0:
-                if have_entities:
-                    facet_bonus = facet_bonus_for_entities(have_entities, fweights)
-                else:
-                    content = info["content"] or ""
-                    full, toks = content_idents(content)
-                    facet_bonus = max(
-                        (
-                            float(weight)
-                            for callee, weight in fweights
-                            if name_hit(callee, full, toks)
-                        ),
-                        default=0.0,
-                    )
+            facet_bonus = _facet_bonus(
+                have_entities, info["content"], fweights, facet_gate
+            )
             final = base * (1.0 + alpha * bonus + facet_gate * facet_bonus)
             scored.append((final, doc))
         scored.sort(key=lambda kv: kv[0], reverse=True)

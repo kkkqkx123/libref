@@ -359,7 +359,12 @@ def aggregate_doc_facets(
     snippet_symbols: dict[int, list[str]] | None = None,
     entity_signatures: dict[str, dict[str, Any]] | None = None,
 ) -> DocFacetResult:
-    """Build document facets in a fixed order, dropping whole facets over budget."""
+    """Build document facets in a fixed order, dropping whole facets over budget.
+
+    Selection mirrors the usage facet pipeline: the budget caps the retained
+    facet count per block, terms_per_facet caps retained entries per layer,
+    and empty-value filtering cuts long-tail noise. Ordering is deterministic
+    by blueprint priority; rejected facets are counted in dropped."""
     enabled = [name for name in (enabled_facets or DOC_FACETS) if name in DOC_FACETS]
     result = DocFacetResult()
     symbols = snippet_symbols or {}

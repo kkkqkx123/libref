@@ -220,6 +220,9 @@ def _facet_weights(
         top = ceiling.get(int(vid), 0)
         weight = (int(calls) / top) if top > 0 else 0.0
         out.setdefault(int(vid), []).append((facet_callee(str(value)), weight))
+    for vid in list(out):
+        out[vid].sort(key=lambda item: (-float(item[1]), str(item[0])))
+        del out[vid][500:]
     return out
 
 

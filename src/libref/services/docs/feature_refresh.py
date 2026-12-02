@@ -58,6 +58,13 @@ SCOPES = (
 )
 _ORDINAL_RE = re.compile(r"#(\d+)")
 _BATCH = 500
+_DELETE_ORDER = (
+    "doc_consistency",
+    "doc_pattern_coverage",
+    "doc_feature_node_links",
+    "doc_api_links",
+    "doc_features",
+)
 
 
 def _setting(settings, name: str, default):
@@ -539,10 +546,6 @@ def _write_consistency(
 
     batch_size = int(getattr(settings, "doc_consistency_batch", 8) or 8)
     prompt_version = str(getattr(settings, "induction_prompt_version", "v1") or "v1")
-    conn.execute(
-        "DELETE FROM doc_consistency WHERE version_id=? AND profile_id=?",
-        (version_id, profile_id),
-    )
     notes: dict[int, str] = {}
     failed = 0
     if bool(getattr(settings, "doc_consistency_llm_enabled", False)) and callable(chat):
@@ -659,17 +662,17 @@ def refresh_doc_features(
         version_id, tenant_id=tenant_id
     )
     try:
-        for table in (
-            "doc_consistency",
-            "doc_pattern_coverage",
-            "doc_feature_node_links",
-        ):
-            if table in needed_tables:
-                conn.execute(f"DELETE FROM {table} WHERE version_id=?", (version_id,))
-        if "links" in wanted:
-            conn.execute("DELETE FROM doc_api_links WHERE version_id=?", (version_id,))
-        if "structure" in wanted:
-            conn.execute("DELETE FROM doc_features WHERE version_id=?", (version_id,))
+        for table in _DELETE_ORDER:
+            if table not in needed_tables and table not in (
+                "doc_api_links",
+                "doc_features",
+            ):
+                continue
+            if table == "doc_api_links" and "links" not in wanted:
+                continue
+            if table == "doc_features" and "structure" not in wanted:
+                continue
+            conn.execute(f"DELETE FROM {table} WHERE version_id=?", (version_id,))
 
         blocks = _load_blocks(conn, version_id, tenant_id)
         if not blocks:
@@ -742,7 +745,7 @@ def refresh_doc_features(
             counts["features"] = _write_features(
                 conn, library_id, version_id, result.rows, tenant_id
             )
-            counts["dropped"] = result.dropped
+            counts["dropped"] = int(result.dropped) + int(bindings.get("dropped", 0))
 
         deprecated_ids = {
             int(row[0])

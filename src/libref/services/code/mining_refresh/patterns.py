@@ -95,11 +95,12 @@ def mine_patterns(
         profile=profile,
     )
 
-    def _refresh_derived() -> None:
-        refresh_feature_tree(
+    def _refresh_derived() -> dict:
+        # One shared call set drives every derived rebuild; no repeated reads.
+        nodes = refresh_feature_tree(
             conn, library_id, version_id, rows=rows, profile_id=profile_id
         )
-        refresh_clusters(
+        groups = refresh_clusters(
             conn,
             library_id,
             version_id,
@@ -108,7 +109,22 @@ def mine_patterns(
             min_size=cluster_min_size,
             profile_id=profile_id,
         )
-        refresh_facets(conn, library_id, version_id, rows=rows, profile_id=profile_id)
+        facets = refresh_facets(
+            conn, library_id, version_id, rows=rows, profile_id=profile_id
+        )
+        if isinstance(facets, dict):
+            return {
+                "nodes": int(nodes) if isinstance(nodes, int) else 0,
+                "groups": int(groups) if isinstance(groups, int) else 0,
+                "facets_written": int(facets.get("written", 0)),
+                "facets_dropped": int(facets.get("dropped", 0)),
+            }
+        return {
+            "nodes": int(nodes) if isinstance(nodes, int) else 0,
+            "groups": int(groups) if isinstance(groups, int) else 0,
+            "facets_written": int(facets) if isinstance(facets, int) else 0,
+            "facets_dropped": 0,
+        }
 
     if not rows:
         _clear_derived(conn, version_id, profile_id)

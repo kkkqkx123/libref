@@ -18,6 +18,7 @@ __all__ = [
     "FACET_CALL_SHAPE",
     "FACET_COMBO",
     "FACET_GUARD",
+    "FacetList",
     "aggregate_facets",
     "expand_candidates",
     "facet_callee",
@@ -27,6 +28,19 @@ __all__ = [
     "select_facets",
     "split_shape_value",
 ]
+
+
+class FacetList(list):
+    """Facet rows with a separate drop count for health reads.
+
+    Behaves as a plain list of rows; the extra count records candidates
+    rejected by budget, truncation, or gain filtering.
+    """
+
+    def __init__(self, rows=None, *, dropped: int = 0) -> None:
+        super().__init__(rows or [])
+        self.dropped = int(dropped)
+
 
 FACET_ARG_SHAPE = "arg_shape"
 FACET_CALL_SHAPE = "call_shape"
@@ -189,11 +203,14 @@ def aggregate_facets(
     min_gain: float = 0.0,
     guard_max_line_distance: int = 0,
     lift_smoothing: float = 0.0,
-) -> list[dict[str, Any]]:
+) -> FacetList:
     """Aggregate kept calls into facet rows with scopes deduplicated.
 
-    Selection (candidate expansion plus contribution filtering plus per-layer
-    truncation) runs inside this pipeline; the stored rows are the survivors.
+    Selection runs candidate expansion, then contribution filtering, then
+    per-layer truncation. The budget caps the candidate scale, topn caps the
+    retained rows per layer, and min_gain cuts long-tail noise. Ordering is
+    deterministic by call count then value; rejected candidates are counted
+    separately in the returned drop count.
     """
     counts: dict[tuple[str, str], list[Any]] = {}
 
@@ -237,20 +254,25 @@ def aggregate_facets(
         for (facet, value), (calls, scopes) in counts.items()
     ]
     combos = expand_candidates(rows, budget=candidate_budget)
-    return select_facets(
-        base + combos,
+    combo_dropped = int(getattr(combos, "dropped", 0))
+    selected = select_facets(
+        base + list(combos),
         topn=topn,
         min_gain=min_gain,
         smoothing=lift_smoothing,
     )
+    select_dropped = int(getattr(selected, "dropped", 0))
+    return FacetList(list(selected), dropped=combo_dropped + select_dropped)
 
 
-def expand_candidates(
-    rows: list[dict[str, Any]], *, budget: int = 500
-) -> list[dict[str, Any]]:
+def expand_candidates(rows: list[dict[str, Any]], *, budget: int = 500) -> FacetList:
     """Cross masked shapes with call relations per callee, capped by budget."""
     if budget <= 0:
-        return []
+        grouped_total = 0
+        for row in rows:
+            if str(row.get("callee") or ""):
+                grouped_total += 1
+        return FacetList([], dropped=grouped_total)
     grouped: dict[tuple[str, str, str], list[Any]] = {}
     for row in rows:
         callee = str(row.get("callee") or "")
@@ -280,7 +302,7 @@ def expand_candidates(
                 "scopes": len(scopes),
             }
         )
-    return out
+    return FacetList(out, dropped=max(0, len(grouped) - len(out)))
 
 
 def select_facets(
@@ -289,7 +311,7 @@ def select_facets(
     topn: int = 50,
     min_gain: float = 0.0,
     smoothing: float = 0.0,
-) -> list[dict[str, Any]]:
+) -> FacetList:
     """Keep rows with enough contribution share, then truncate per facet."""
     totals: dict[str, int] = {}
     for row in facet_rows:
@@ -314,7 +336,7 @@ def select_facets(
             key=lambda r: (-int(r.get("calls") or 0), str(r.get("value") or "")),
         )
         out.extend(entries[: max(topn, 0)])
-    return out
+    return FacetList(out, dropped=max(0, len(facet_rows) - len(out)))
 
 
 def score_facet_row(

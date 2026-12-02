@@ -191,6 +191,9 @@ def decode_records(
     return decls, aliases, calls
 
 
+_SWEEP_BATCH = 500
+
+
 def sweep_repo(
     conn: sqlite3.Connection,
     repo: str,
@@ -204,8 +207,8 @@ def sweep_repo(
         for path, fp, cfg_version in rows
         if live.get(path) != (fp, int(cfg_version))
     ]
-    for start in range(0, len(dead), 200):
-        chunk = dead[start : start + 200]
+    for start in range(0, len(dead), _SWEEP_BATCH):
+        chunk = dead[start : start + _SWEEP_BATCH]
         conn.executemany(
             "DELETE FROM ast_cache WHERE repo=? AND path=? AND fp=? AND cfg_version=?",
             [(repo, path, fp, cfg_version) for path, fp, cfg_version in chunk],
