@@ -1047,3 +1047,130 @@ ALTER TABLE doc_api_links_rebuilt RENAME TO doc_api_links;
 CREATE INDEX IF NOT EXISTS idx_doc_api_links_entity
   ON doc_api_links(version_id, api_entity_id);
 """
+
+# ── Stage one: query index governance, additive only, no data change ──
+INDEX_GOVERNANCE_SQL = """
+CREATE INDEX IF NOT EXISTS idx_api_entities_version_name
+  ON api_entities(version_id, qualified_name, kind);
+CREATE INDEX IF NOT EXISTS idx_documents_version_page_sort
+  ON documents(version_id, page_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_seq_patterns_profile_support
+  ON seq_patterns(profile_id, support DESC);
+CREATE INDEX IF NOT EXISTS idx_seq_patterns_profile_weighted
+  ON seq_patterns(profile_id, weighted_support DESC);
+CREATE INDEX IF NOT EXISTS idx_feature_nodes_profile_parent
+  ON feature_nodes(profile_id, parent);
+CREATE INDEX IF NOT EXISTS idx_feature_nodes_profile_calls
+  ON feature_nodes(profile_id, calls DESC);
+CREATE INDEX IF NOT EXISTS idx_api_clusters_profile
+  ON api_clusters(profile_id, cluster_id);
+CREATE INDEX IF NOT EXISTS idx_pattern_labels_profile_support
+  ON pattern_labels(profile_id, support DESC);
+CREATE INDEX IF NOT EXISTS idx_feature_facets_profile
+  ON feature_facets(profile_id, facet, calls DESC);
+CREATE INDEX IF NOT EXISTS idx_doc_pattern_coverage_profile
+  ON doc_pattern_coverage(profile_id, covered_kind);
+CREATE INDEX IF NOT EXISTS idx_doc_consistency_profile
+  ON doc_consistency(profile_id, verdict);
+"""
+
+# ── Stage two: stable document block identity alongside the old sort key ──
+DOCUMENT_IDENTITY_SQL = """
+ALTER TABLE documents ADD COLUMN chunk_id TEXT
+  GENERATED ALWAYS AS (json_extract(metadata, '$.chunk_id')) STORED;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_page_chunk
+  ON documents(page_id, chunk_id)
+  WHERE chunk_id IS NOT NULL AND chunk_id <> '';
+"""
+
+# ── Stage three: tenant-scoped identity for small tables plus reference guards ──
+INTEGRITY_TENANT_SQL = """
+CREATE TABLE libraries_rebuilt(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ecosystem TEXT NOT NULL DEFAULT 'custom',
+  name TEXT NOT NULL,
+  description TEXT,
+  homepage TEXT,
+  docs_url TEXT,
+  repo_url TEXT,
+  resolved_from TEXT,
+  resolved_at TEXT,
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  UNIQUE(tenant_id, ecosystem, name)
+);
+INSERT INTO libraries_rebuilt(
+  id, ecosystem, name, description, homepage, docs_url,
+  repo_url, resolved_from, resolved_at, tenant_id
+) SELECT id, ecosystem, name, description, homepage, docs_url,
+  repo_url, resolved_from, resolved_at, tenant_id FROM libraries;
+DROP TABLE libraries;
+ALTER TABLE libraries_rebuilt RENAME TO libraries;
+CREATE INDEX IF NOT EXISTS idx_libraries_tenant ON libraries(tenant_id, ecosystem, name);
+
+CREATE TABLE versions_rebuilt(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
+  version TEXT NOT NULL,
+  registry_confirmed INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  site_version TEXT,
+  site_version_signal TEXT,
+  site_version_sample TEXT,
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  UNIQUE(tenant_id, library_id, version)
+);
+INSERT INTO versions_rebuilt(
+  id, library_id, version, registry_confirmed, created_at,
+  site_version, site_version_signal, site_version_sample, tenant_id
+) SELECT id, library_id, version, registry_confirmed, created_at,
+  site_version, site_version_signal, site_version_sample, tenant_id FROM versions;
+DROP TABLE versions;
+ALTER TABLE versions_rebuilt RENAME TO versions;
+CREATE INDEX IF NOT EXISTS idx_versions_library ON versions(library_id);
+CREATE INDEX IF NOT EXISTS idx_versions_tenant ON versions(tenant_id, library_id);
+
+CREATE TABLE repos_rebuilt(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  url TEXT,
+  commit_sha TEXT,
+  local_path TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  UNIQUE(tenant_id, name)
+);
+INSERT INTO repos_rebuilt(id, name, url, commit_sha, local_path, tenant_id)
+  SELECT id, name, url, commit_sha, local_path, tenant_id FROM repos;
+DROP TABLE repos;
+ALTER TABLE repos_rebuilt RENAME TO repos;
+
+CREATE TRIGGER IF NOT EXISTS trg_call_instances_source_guard
+BEFORE INSERT ON call_instances
+WHEN NEW.source_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM code_sources WHERE id = NEW.source_id)
+BEGIN
+  SELECT RAISE(ABORT, 'call_instances.source_id has no code_sources row');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_seq_patterns_profile_guard
+BEFORE INSERT ON seq_patterns
+WHEN NOT EXISTS (SELECT 1 FROM mining_profiles WHERE id = NEW.profile_id)
+BEGIN
+  SELECT RAISE(ABORT, 'seq_patterns.profile_id has no mining_profiles row');
+END;
+"""
+
+# ── Stage four: vector manifest so sync is reconcilable ──
+OPS_VECTOR_SQL = """
+CREATE TABLE IF NOT EXISTS embedding_manifest(
+  doc_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  point_id TEXT NOT NULL,
+  model TEXT NOT NULL,
+  dim INTEGER NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  PRIMARY KEY(doc_id, model),
+  UNIQUE(point_id)
+);
+CREATE INDEX IF NOT EXISTS idx_embedding_manifest_model
+  ON embedding_manifest(model, dim);
+"""

@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS libraries(
   resolved_from TEXT,
   resolved_at TEXT,
   tenant_id TEXT NOT NULL DEFAULT 'default',
-  UNIQUE(ecosystem, name)
+  UNIQUE(tenant_id, ecosystem, name)
 );
 
 CREATE TABLE IF NOT EXISTS versions(
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS versions(
   site_version_signal TEXT,
   site_version_sample TEXT,
   tenant_id TEXT NOT NULL DEFAULT 'default',
-  UNIQUE(library_id, version)
+  UNIQUE(tenant_id, library_id, version)
 );
 
 CREATE TABLE IF NOT EXISTS entity_source_bindings(
@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS documents(
   sort_order INTEGER NOT NULL,
   title TEXT GENERATED ALWAYS AS (metadata->>'title') STORED,
   path TEXT GENERATED ALWAYS AS (metadata->>'path') STORED,
+  chunk_id TEXT GENERATED ALWAYS AS (metadata->>'chunk_id') STORED,
   content_tsv TSVECTOR GENERATED ALWAYS AS (
     setweight(to_tsvector('english', coalesce(metadata->>'title', '')), 'A')
     || setweight(to_tsvector('english', coalesce(content, '')), 'B')
@@ -98,6 +99,10 @@ CREATE TABLE IF NOT EXISTS documents(
 
 CREATE INDEX IF NOT EXISTS idx_documents_version ON documents(version_id);
 CREATE INDEX IF NOT EXISTS idx_documents_page ON documents(page_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_page_chunk
+  ON documents(page_id, chunk_id) WHERE chunk_id IS NOT NULL AND chunk_id <> '';
+CREATE INDEX IF NOT EXISTS idx_documents_version_page_sort
+  ON documents(version_id, page_id, sort_order);
 CREATE INDEX IF NOT EXISTS idx_documents_tsv ON documents USING GIN(content_tsv);
 CREATE INDEX IF NOT EXISTS idx_documents_title_trgm ON documents(title text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_pages_version ON pages(version_id);
@@ -229,6 +234,8 @@ CREATE TABLE IF NOT EXISTS seq_patterns(
 );
 
 CREATE INDEX IF NOT EXISTS idx_seq_patterns_support ON seq_patterns(version_id, profile_id, support DESC);
+CREATE INDEX IF NOT EXISTS idx_seq_patterns_profile_support ON seq_patterns(profile_id, support DESC);
+CREATE INDEX IF NOT EXISTS idx_seq_patterns_profile_weighted ON seq_patterns(profile_id, weighted_support DESC);
 ALTER TABLE seq_patterns ADD COLUMN IF NOT EXISTS weighted_support DOUBLE PRECISION NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_seq_patterns_weighted ON seq_patterns(version_id, profile_id, weighted_support DESC);
 CREATE TABLE IF NOT EXISTS mining_run_stats(
@@ -284,11 +291,12 @@ CREATE TABLE IF NOT EXISTS vec_version_meta(
 
 CREATE TABLE IF NOT EXISTS repos(
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
   url TEXT,
   commit_sha TEXT,
   local_path TEXT NOT NULL,
-  tenant_id TEXT NOT NULL DEFAULT 'default'
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  UNIQUE(tenant_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS ast_cache(
@@ -318,6 +326,8 @@ CREATE TABLE IF NOT EXISTS feature_nodes(
 );
 
 CREATE INDEX IF NOT EXISTS idx_feature_nodes_parent ON feature_nodes(version_id, profile_id, parent);
+CREATE INDEX IF NOT EXISTS idx_feature_nodes_profile_parent ON feature_nodes(profile_id, parent);
+CREATE INDEX IF NOT EXISTS idx_feature_nodes_profile_calls ON feature_nodes(profile_id, calls DESC);
 CREATE INDEX IF NOT EXISTS idx_feature_nodes_calls ON feature_nodes(version_id, profile_id, calls DESC);
 
 CREATE TABLE IF NOT EXISTS api_clusters(
@@ -334,6 +344,7 @@ CREATE TABLE IF NOT EXISTS api_clusters(
 );
 
 CREATE INDEX IF NOT EXISTS idx_api_clusters_version ON api_clusters(version_id, profile_id, cluster_id);
+CREATE INDEX IF NOT EXISTS idx_api_clusters_profile ON api_clusters(profile_id, cluster_id);
 
 CREATE TABLE IF NOT EXISTS pattern_labels(
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -356,6 +367,7 @@ CREATE TABLE IF NOT EXISTS pattern_labels(
 );
 
 CREATE INDEX IF NOT EXISTS idx_pattern_labels_version ON pattern_labels(version_id, profile_id);
+CREATE INDEX IF NOT EXISTS idx_pattern_labels_profile_support ON pattern_labels(profile_id, support DESC);
 
 CREATE TABLE IF NOT EXISTS feature_facets(
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -372,6 +384,7 @@ CREATE TABLE IF NOT EXISTS feature_facets(
 );
 
 CREATE INDEX IF NOT EXISTS idx_feature_facets_lookup ON feature_facets(version_id, profile_id, facet, calls DESC);
+CREATE INDEX IF NOT EXISTS idx_feature_facets_profile ON feature_facets(profile_id, facet, calls DESC);
 
 CREATE TABLE IF NOT EXISTS cluster_labels(
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -490,6 +503,8 @@ CREATE TABLE IF NOT EXISTS doc_pattern_coverage(
 
 CREATE INDEX IF NOT EXISTS idx_doc_pattern_coverage_lookup
   ON doc_pattern_coverage(profile_id, version_id, covered_kind);
+CREATE INDEX IF NOT EXISTS idx_doc_pattern_coverage_profile
+  ON doc_pattern_coverage(profile_id, covered_kind);
 
 CREATE TABLE IF NOT EXISTS doc_consistency(
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -797,4 +812,22 @@ CREATE INDEX IF NOT EXISTS idx_graph_pattern_hash
   ON doc_pattern_coverage(version_id, profile_id, pattern_hash);
 CREATE INDEX IF NOT EXISTS idx_graph_consistency_document
   ON doc_consistency(version_id, profile_id, document_id);
+
+CREATE INDEX IF NOT EXISTS idx_doc_consistency_profile
+  ON doc_consistency(profile_id, verdict);
+CREATE INDEX IF NOT EXISTS idx_api_entities_version_name
+  ON api_entities(version_id, qualified_name, kind);
+
+CREATE TABLE IF NOT EXISTS embedding_manifest(
+  doc_id BIGINT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  point_id TEXT NOT NULL,
+  model TEXT NOT NULL,
+  dim INTEGER NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS'),
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  PRIMARY KEY(doc_id, model),
+  UNIQUE(point_id)
+);
+CREATE INDEX IF NOT EXISTS idx_embedding_manifest_model
+  ON embedding_manifest(model, dim);
 """
