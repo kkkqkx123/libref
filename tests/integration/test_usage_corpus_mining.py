@@ -28,7 +28,7 @@ def test_usage_profile_isolated_from_implementation(conn, tmp_path):
         CodeSnippet(
             sample_id="example-2.py",
             language="python",
-            code=("import numpy as np\na = np.array([3, 4])\nb = np.zeros(2)\n"),
+            code=("import numpy as np\na = np.array([3, 4])\nb = np.zeros(2, int)\n"),
         ),
     ]
     out = ingest_snippets(
@@ -112,21 +112,26 @@ def test_stdlib_calls_excluded_from_mining_by_default(conn):
             " qualified_name, kind) VALUES(?, ?, ?, ?, 'function')",
             (f"uid:{name}", library_id, version_id, name),
         )
+    code = (
+        "void use(void) {\n"
+        '  printf("x");\n'
+        "  malloc(8);\n"
+        "  rte_eth_rx_burst(0, 0, 0, 32);\n"
+        "  rte_eth_tx_burst(0, 0, 0, 32);\n"
+        "}\n"
+    )
     snippets = [
+        CodeSnippet(sample_id="c-0", language="c", code=code),
         CodeSnippet(
-            sample_id=f"c-{index}",
+            sample_id="c-1",
             language="c",
-            code=(
-                f"void use_{index}(void) {{\n"
-                '  printf("x");\n'
-                "  malloc(8);\n"
-                "  rte_eth_rx_burst(0, 0, 0, 32);\n"
-                "  rte_eth_tx_burst(0, 0, 0, 32);\n"
-                "}\n"
+            code=code.replace(
+                "rte_eth_tx_burst(0, 0, 0, 32);", "rte_eth_tx_burst(0, 0, 0, 32, 0);"
             ),
-        )
-        for index in range(2)
+        ),
     ]
+    # NOTE: snippets intentionally inlined above instead of a comprehension so
+    # the two scopes carry distinct call shapes and survive exemplar folding.
     ingest_snippets(
         conn,
         "demo",
@@ -395,7 +400,7 @@ def test_prefix_candidates_stay_out_of_default_usage(conn):
         for index, code in enumerate(
             (
                 "void use_a(void) { rte_alpha(); rte_beta(); }\n",
-                "void use_b(void) { rte_alpha(); rte_beta(); }\n",
+                "void use_b(void) { rte_alpha(0); rte_beta(0, 0); }\n",
             )
         )
     ]
@@ -427,7 +432,7 @@ def test_unconfirmed_reference_version_excluded_unless_reviewed(conn):
         for index, code in enumerate(
             (
                 "void use_a(void) { rte_alpha(); rte_beta(); }\n",
-                "void use_b(void) { rte_alpha(); rte_beta(); }\n",
+                "void use_b(void) { rte_alpha(0); rte_beta(0, 0); }\n",
             )
         )
     ]

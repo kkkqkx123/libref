@@ -268,7 +268,40 @@ class HealthReader:
             else {}
         )
         health["facet_counts"] = self._facet_counts(pids)
+        health["mining_input"] = self._mining_input_reports(pids)
         return health
+
+    def _mining_input_reports(self, pids: list[int]) -> dict[str, Any]:
+        """Per-profile input reports: cap truncation plus dedup folding."""
+        if not pids or not self._table_present("mining_run_stats"):
+            return {}
+        import json as _json
+
+        placeholders = ",".join("?" for _ in pids)
+        try:
+            rows = self._conn.execute(
+                "SELECT profile_id, fingerprint, truncated, dedup"
+                f" FROM mining_run_stats WHERE profile_id IN ({placeholders})",
+                tuple(pids),
+            ).fetchall()
+        except Exception:  # noqa: BLE001 -- diagnostics stay available
+            return {}
+        out: dict[str, Any] = {}
+        for pid, fingerprint, truncated, dedup in rows:
+            try:
+                trunc = _json.loads(truncated) if truncated else {}
+            except ValueError:
+                trunc = {}
+            try:
+                dd = _json.loads(dedup) if dedup else {}
+            except ValueError:
+                dd = {}
+            out[str(pid)] = {
+                "fingerprint": str(fingerprint or ""),
+                "truncated": trunc if isinstance(trunc, dict) else {},
+                "dedup": dd if isinstance(dd, dict) else {},
+            }
+        return out
 
     def _macro_coverage_groups(
         self, vids: list[int], sources: list[int]

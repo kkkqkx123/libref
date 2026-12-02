@@ -19,6 +19,8 @@ from libref.cli.local_commands import (
     cmd_induce_labels,
     cmd_mine,
     cmd_mining_insight,
+    cmd_probe_register_doc,
+    cmd_probe_register_repo,
     cmd_probe_repo,
 )
 from libref.cli.ops_commands import (
@@ -274,6 +276,46 @@ def _add_local_commands(sub: argparse._SubParsersAction) -> None:
     p_probe_repo.add_argument("--tree-depth", type=int, default=None)
     p_probe_repo.add_argument("--samples-per-dir", type=int, default=None)
     p_probe_repo.set_defaults(func=cmd_probe_repo)
+
+    p_register_repo = sub.add_parser(
+        "probe-register-repo",
+        help="Persist a probed repository selection as a corpus source",
+        parents=[_config_parent],
+    )
+    p_register_repo.add_argument("library")
+    p_register_repo.add_argument("version")
+    p_register_repo.add_argument("source", help="Host path or explicit HTTP(S) address")
+    p_register_repo.add_argument("--commit-sha", default="")
+    p_register_repo.add_argument("--ecosystem", default=None)
+    p_register_repo.add_argument("--subdir", default=None)
+    p_register_repo.add_argument("--only-file", action="append", default=None)
+    p_register_repo.add_argument("--exclude-pattern", action="append", default=None)
+    p_register_repo.add_argument(
+        "--source-role", choices=source_roles, default="reference_project"
+    )
+    p_register_repo.add_argument("--target-prefix", action="append", default=None)
+    p_register_repo.add_argument("--target-name", action="append", default=None)
+    p_register_repo.add_argument("--weight", type=float, default=None)
+    p_register_repo.set_defaults(func=cmd_probe_register_repo)
+
+    p_register_doc = sub.add_parser(
+        "probe-register-doc",
+        help="Persist probed documentation pages as a snippet source",
+        parents=[_config_parent],
+    )
+    p_register_doc.add_argument("library")
+    p_register_doc.add_argument("version")
+    p_register_doc.add_argument("start-url", help="Explicit HTTP(S) address")
+    p_register_doc.add_argument("--ecosystem", default=None)
+    p_register_doc.add_argument("--page", action="append", default=None)
+    p_register_doc.add_argument("--max-pages", type=int, default=None)
+    p_register_doc.add_argument(
+        "--source-role", choices=source_roles, default="doc_snippet"
+    )
+    p_register_doc.add_argument("--target-prefix", action="append", default=None)
+    p_register_doc.add_argument("--target-name", action="append", default=None)
+    p_register_doc.add_argument("--weight", type=float, default=None)
+    p_register_doc.set_defaults(func=cmd_probe_register_doc)
 
     p_mine = sub.add_parser(
         "mine",

@@ -19,6 +19,9 @@ from libref.web.api import (
     LinkStatsQuery,
     OkIdResponse,
     PageLinkStats,
+    ProbeRegisterDocRequest,
+    ProbeRegisterRepoRequest,
+    ProbeRegisterResponse,
     RepoProbeRequest,
     RepoProbeResponse,
     ResolutionResponse,
@@ -186,6 +189,73 @@ def register(app, ctx) -> None:
             except ValueError as exc:
                 raise ApiRejection(400, "invalid_argument", str(exc)) from exc
             return probe.model_dump()
+        finally:
+            close_rc(rc, should_close)
+
+    @app.post("/repo-source-register", response_model=ProbeRegisterResponse)
+    def repo_source_register(
+        request: Request, body: ProbeRegisterRepoRequest, principal=Depends(_guard)
+    ) -> dict[str, Any]:
+        from libref.services.code.probe_register import (
+            register_repo_source_from_probe,
+        )
+
+        _need(principal, "ingest:write")
+        rc, should_close, est, bundle = _req_bundle(request, principal)
+        try:
+            try:
+                return register_repo_source_from_probe(
+                    rc,
+                    library=body.library,
+                    version=body.version,
+                    ecosystem=body.ecosystem or "custom",
+                    tenant_id=_write_tenant_of(principal),
+                    source=body.source,
+                    commit_sha=body.commit_sha,
+                    subdir=body.subdir,
+                    only_files=body.only_files,
+                    exclude_patterns=body.exclude_patterns,
+                    source_role=body.source_role,
+                    target_prefixes=body.target_prefixes,
+                    target_names=body.target_names,
+                    limits=dict(body.limits) if body.limits is not None else None,
+                    weight=body.weight,
+                    allow_local=False,
+                )
+            except ValueError as exc:
+                raise ApiRejection(400, "invalid_argument", str(exc)) from exc
+        finally:
+            close_rc(rc, should_close)
+
+    @app.post("/doc-source-register", response_model=ProbeRegisterResponse)
+    def doc_source_register(
+        request: Request, body: ProbeRegisterDocRequest, principal=Depends(_guard)
+    ) -> dict[str, Any]:
+        from libref.services.code.probe_register import (
+            register_doc_source_from_probe,
+        )
+
+        _need(principal, "ingest:write")
+        rc, should_close, est, bundle = _req_bundle(request, principal)
+        try:
+            try:
+                return register_doc_source_from_probe(
+                    rc,
+                    library=body.library,
+                    version=body.version,
+                    ecosystem=body.ecosystem or "custom",
+                    tenant_id=_write_tenant_of(principal),
+                    start_url=body.start_url,
+                    pages=body.pages,
+                    max_pages=body.max_pages,
+                    source_role=body.source_role,
+                    target_prefixes=body.target_prefixes,
+                    target_names=body.target_names,
+                    limits=dict(body.limits) if body.limits is not None else None,
+                    weight=body.weight,
+                )
+            except ValueError as exc:
+                raise ApiRejection(400, "invalid_argument", str(exc)) from exc
         finally:
             close_rc(rc, should_close)
 

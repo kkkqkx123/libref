@@ -26,7 +26,7 @@ def build_mine_runner(settings, conn):
                 "topn": p.get("topn"),
             }
         )
-        return mine_patterns(
+        patterns = mine_patterns(
             conn,
             p["library"],
             p["version"],
@@ -60,8 +60,49 @@ def build_mine_runner(settings, conn):
             relation_kinds=p.get("relation_kinds"),
             macro_policy=p.get("macro_policy"),
         )
+        return {"patterns": patterns, "report": _run_report(conn, p)}
 
-    return runner
+
+def _run_report(conn, params) -> dict:
+    """Latest per-profile input report for the mined version."""
+    import json as _json
+
+    try:
+        from libref.services.registry.libraries import mining_version_ids
+
+        vids = mining_version_ids(
+            conn,
+            params.get("library"),
+            params.get("version"),
+            params.get("ecosystem"),
+            None,
+        )
+        if not vids:
+            return {}
+        marks = ",".join("?" for _ in vids)
+        rows = conn.execute(
+            "SELECT profile_id, fingerprint, truncated, dedup FROM mining_run_stats"
+            f" WHERE version_id IN ({marks}) ORDER BY profile_id",
+            tuple(vids),
+        ).fetchall()
+    except Exception:  # noqa: BLE001 -- job result keeps patterns on lookup failure
+        return {}
+    report: dict[str, dict] = {}
+    for pid, fingerprint, truncated, dedup in rows:
+        try:
+            trunc = _json.loads(truncated) if truncated else {}
+        except ValueError:
+            trunc = {}
+        try:
+            dd = _json.loads(dedup) if dedup else {}
+        except ValueError:
+            dd = {}
+        report[str(pid)] = {
+            "fingerprint": str(fingerprint or ""),
+            "truncated": trunc if isinstance(trunc, dict) else {},
+            "dedup": dd if isinstance(dd, dict) else {},
+        }
+    return report
 
 
 def build_induce_runner(settings, conn):

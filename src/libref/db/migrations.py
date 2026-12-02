@@ -43,6 +43,7 @@ from libref.db.schema import (
     REPOS_ASTCACHE_SQL,
     SYMBOL_DETAIL_SQL,
     USAGE_CORPUS_SQL,
+    USAGE_WEIGHT_DEDUP_SQL,
     VEC_VERSION_META_SQL,
     VECTOR_META_SQL,
     VERSION_SITE_EVIDENCE_SQL,
@@ -96,6 +97,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(36, "context-doc-links", DOC_LINK_KIND_SQL),
     Migration(37, "graph-read-indexes", GRAPH_READ_INDEXES_SQL),
     Migration(38, "pattern-label-support", PATTERN_LABEL_SUPPORT_SQL),
+    Migration(39, "usage-weight-dedup", USAGE_WEIGHT_DEDUP_SQL),
 )
 
 _MIGRATIONS_TABLE_SQL = """

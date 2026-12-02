@@ -991,6 +991,38 @@ CREATE INDEX IF NOT EXISTS idx_pattern_labels_support
   ON pattern_labels(version_id, profile_id, support DESC);
 """
 
+# ── Usage weighting, caps and cross-source dedup: weighted ranking plus run reports ──
+USAGE_WEIGHT_DEDUP_SQL = """
+ALTER TABLE seq_patterns ADD COLUMN weighted_support REAL NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_seq_patterns_weighted
+  ON seq_patterns(version_id, profile_id, weighted_support DESC);
+CREATE TABLE IF NOT EXISTS mining_run_stats(
+  profile_id INTEGER PRIMARY KEY REFERENCES mining_profiles(id) ON DELETE CASCADE,
+  version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
+  fingerprint TEXT NOT NULL DEFAULT '',
+  truncated JSON NOT NULL DEFAULT '{}',
+  dedup JSON NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  tenant_id TEXT NOT NULL DEFAULT 'default'
+);
+CREATE INDEX IF NOT EXISTS idx_mining_run_stats_version
+  ON mining_run_stats(version_id, fingerprint);
+CREATE TABLE IF NOT EXISTS mining_dedup_map(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profile_id INTEGER NOT NULL REFERENCES mining_profiles(id) ON DELETE CASCADE,
+  version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
+  dedup_key TEXT NOT NULL,
+  sample_key TEXT NOT NULL DEFAULT '',
+  members JSON NOT NULL DEFAULT '[]',
+  weight REAL NOT NULL DEFAULT 1.0,
+  source_ids JSON NOT NULL DEFAULT '[]',
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  UNIQUE(profile_id, dedup_key)
+);
+CREATE INDEX IF NOT EXISTS idx_mining_dedup_map_profile
+  ON mining_dedup_map(profile_id, version_id);
+"""
+
 # ── Context-scoped document links ──
 DOC_LINK_KIND_SQL = """
 CREATE TABLE doc_api_links_rebuilt(

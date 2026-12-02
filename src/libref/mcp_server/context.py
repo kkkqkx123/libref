@@ -57,6 +57,8 @@ ALL_MCP_TOOLS: frozenset[str] = frozenset(
         "graph_query",
         "doc_probe",
         "repo_probe",
+        "register_repo_source",
+        "register_doc_source",
         "repo_dependencies",
         "link_stats",
         "api_insight",

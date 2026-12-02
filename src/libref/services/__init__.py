@@ -21,6 +21,11 @@ from libref.services.code.mining_refresh import (
     refresh_feature_tree,
 )
 from libref.services.code.probe import RepoProbe, probe_repo
+from libref.services.code.probe_register import (
+    apply_file_selection,
+    register_doc_source_from_probe,
+    register_repo_source_from_probe,
+)
 from libref.services.docs.answer import answer_query, answer_query_async
 from libref.services.docs.answer_materials import (
     SYSTEM_PROMPT,
@@ -113,6 +118,7 @@ __all__ = [
     "SearchService",
     "answer_query",
     "answer_query_async",
+    "apply_file_selection",
     "apply_total_budget",
     "build_citations",
     "build_ingest_service",
@@ -152,6 +158,8 @@ __all__ = [
     "reconcile_version",
     "refresh_clusters",
     "refresh_feature_tree",
+    "register_doc_source_from_probe",
+    "register_repo_source_from_probe",
     "resolve",
     "resolve_package",
     "resolve_repo",

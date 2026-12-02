@@ -229,6 +229,31 @@ CREATE TABLE IF NOT EXISTS seq_patterns(
 );
 
 CREATE INDEX IF NOT EXISTS idx_seq_patterns_support ON seq_patterns(version_id, profile_id, support DESC);
+ALTER TABLE seq_patterns ADD COLUMN IF NOT EXISTS weighted_support DOUBLE PRECISION NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_seq_patterns_weighted ON seq_patterns(version_id, profile_id, weighted_support DESC);
+CREATE TABLE IF NOT EXISTS mining_run_stats(
+  profile_id BIGINT PRIMARY KEY,
+  version_id BIGINT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
+  fingerprint TEXT NOT NULL DEFAULT '',
+  truncated JSONB NOT NULL DEFAULT '{}',
+  dedup JSONB NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS'),
+  tenant_id TEXT NOT NULL DEFAULT 'default'
+);
+CREATE INDEX IF NOT EXISTS idx_mining_run_stats_version ON mining_run_stats(version_id, fingerprint);
+CREATE TABLE IF NOT EXISTS mining_dedup_map(
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  profile_id BIGINT NOT NULL,
+  version_id BIGINT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
+  dedup_key TEXT NOT NULL,
+  sample_key TEXT NOT NULL DEFAULT '',
+  members JSONB NOT NULL DEFAULT '[]',
+  weight DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+  source_ids JSONB NOT NULL DEFAULT '[]',
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  UNIQUE(profile_id, dedup_key)
+);
+CREATE INDEX IF NOT EXISTS idx_mining_dedup_map_profile ON mining_dedup_map(profile_id, version_id);
 
 CREATE TABLE IF NOT EXISTS review_status(
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

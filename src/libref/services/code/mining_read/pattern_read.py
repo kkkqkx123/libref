@@ -65,18 +65,34 @@ class PatternReader:
         # Without filters the database returns the top rows directly;
         # with filters the cursor stops as soon as enough matches are collected.
         # Filtering happens before truncation in both paths.
+        # Weighted support drives ranking; raw support stays as the audit basis.
+        try:
+            cols = {
+                row[1]
+                for row in self._conn.execute(
+                    "PRAGMA table_info(seq_patterns)"
+                ).fetchall()
+            }
+        except Exception:  # noqa: BLE001 -- read models may run on partial schemas
+            cols = set()
+        if "weighted_support" in cols:
+            select = "SELECT pattern, support, weighted_support FROM seq_patterns"
+            order = " ORDER BY weighted_support DESC, support DESC, pattern"
+        else:
+            select = "SELECT pattern, support FROM seq_patterns"
+            order = " ORDER BY support DESC, pattern"
         tail = "" if has_filter else " LIMIT ?"
         params: list[Any] = list(pids)
         if not has_filter:
             params.append(max(1, int(limit)))
         cursor = self._conn.execute(
-            "SELECT pattern, support FROM seq_patterns"
-            f" WHERE profile_id IN ({placeholders})"
-            f" ORDER BY support DESC, pattern{tail}",
+            select + f" WHERE profile_id IN ({placeholders})" + f"{order}{tail}",
             params,
         )
         out = []
-        for raw, support in cursor:
+        for row in cursor:
+            raw, support = row[0], row[1]
+            weighted = float(row[2]) if len(row) > 2 else float(support)
             try:
                 names = json.loads(raw)
             except ValueError:
@@ -99,7 +115,9 @@ class PatternReader:
                 continue
             if containing and ordered and not is_subsequence(containing, names):
                 continue
-            out.append({"pattern": names, "support": support})
+            out.append(
+                {"pattern": names, "support": support, "weighted_support": weighted}
+            )
             if len(out) >= limit:
                 break
         return out
@@ -386,6 +404,22 @@ class PatternReader:
         out = deduplicate_evidence(
             out, per_file_limit=max(1, int(file_cap)), cross_file_dedup=bool(do_dedup)
         )
+        # Cross-source dedup keeps every evidence link; official sources sort first.
+        try:
+            from libref.services.code.mining_refresh.dedup import role_priority
+        except Exception:  # noqa: BLE001 -- ordering falls back to file order
+
+            def role_priority(role: str) -> int:
+                return 9
+
+        out = sorted(
+            out,
+            key=lambda g: (
+                role_priority(str(g.get("source_role") or "")),
+                str(g.get("caller_file") or ""),
+                str(g.get("sample_id") or ""),
+            ),
+        )
         out = out[: max(1, int(limit))]
         if with_snippet:
             for group in out:
@@ -409,19 +443,35 @@ class PatternReader:
         )
         if total <= cap:
             return self.list_patterns(limit=cap, _ctx=(pids, set(), {})), total
+        try:
+            cols = {
+                row[1]
+                for row in self._conn.execute(
+                    "PRAGMA table_info(seq_patterns)"
+                ).fetchall()
+            }
+        except Exception:  # noqa: BLE001 -- partial schemas read raw support
+            cols = set()
+        select = (
+            "SELECT pattern, support, weighted_support FROM seq_patterns"
+            if "weighted_support" in cols
+            else "SELECT pattern, support FROM seq_patterns"
+        )
         rows = self._conn.execute(
-            "SELECT pattern, support FROM seq_patterns"
-            + where
-            + " ORDER BY random() LIMIT ?",
+            select + where + " ORDER BY random() LIMIT ?",
             (*pids, cap),
         ).fetchall()
         out: list[dict[str, Any]] = []
-        for raw, support in rows:
+        for row in rows:
+            raw, support = row[0], row[1]
             try:
                 names = json.loads(raw)
             except TypeError, ValueError:
                 continue
-            out.append({"pattern": names, "support": support})
+            item: dict[str, Any] = {"pattern": names, "support": support}
+            if len(row) > 2:
+                item["weighted_support"] = float(row[2])
+            out.append(item)
         return out, total
 
     def signatures_for(

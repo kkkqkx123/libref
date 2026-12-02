@@ -39,6 +39,15 @@ class SampleFetch(BaseModel):
     head_truncated: bool = False
 
 
+class PageCodeStats(BaseModel):
+    url: str
+    blocks: int = 0
+    languages: dict[str, int] = {}
+    parsable: bool = False
+    usage_marked: bool = False
+    over_budget: bool = False
+
+
 class DocProbe(BaseModel):
     start_url: str
     source: str
@@ -56,6 +65,10 @@ class DocProbe(BaseModel):
     samples: list[str] = []
     sample_details: list[SampleFetch] = []
     errors: dict[str, str] = {}
+    code_stats: list[PageCodeStats] = []
+    language_distribution: dict[str, int] = {}
+    usage_marked_pages: list[str] = []
+    code_budget_hint: str = ""
 
 
 _DOC_PROBE_CACHE: dict[str, tuple[float, DocProbe]] = {}
@@ -156,9 +169,10 @@ def _head_links(head: bytes, url: str) -> tuple[int, int, list[str]]:
 
 async def _fetch_sample_heads(
     client: httpx.AsyncClient, urls: list[str], *, timeout_s: float
-) -> list[SampleFetch]:
+) -> tuple[list[SampleFetch], list[PageCodeStats]]:
     """Bounded head read per URL; per-URL failures are recorded, never raised."""
     slots: list[SampleFetch | None] = [None] * len(urls)
+    stats: list[PageCodeStats | None] = [None] * len(urls)
     semaphore = asyncio.Semaphore(4)
 
     async def _one(index: int, url: str) -> None:
@@ -193,16 +207,92 @@ async def _fetch_sample_heads(
                     external_domains=domains,
                     head_truncated=len(head) >= _HEAD_READ_LIMIT,
                 )
+                stats[index] = _code_stats_of(url, head, content_type, title)
             except Exception as exc:  # noqa: BLE001 — per-URL failures are recorded, never raised
                 slots[index] = SampleFetch(
                     url=url, error=f"{type(exc).__name__}: {exc}"
                 )
+                stats[index] = PageCodeStats(url=url)
 
     await asyncio.gather(*(_one(i, u) for i, u in enumerate(urls)))
-    return [
-        item if item is not None else SampleFetch(url=url)
-        for item, url in zip(slots, urls)
-    ]
+    return (
+        [
+            item if item is not None else SampleFetch(url=url)
+            for item, url in zip(slots, urls)
+        ],
+        [
+            item if item is not None else PageCodeStats(url=url)
+            for item, url in zip(stats, urls)
+        ],
+    )
+
+
+_USAGE_TITLE_KEYWORDS = (
+    "usage",
+    "quickstart",
+    "quick start",
+    "example",
+    "tutorial",
+    "guide",
+    "getting started",
+    "get started",
+    "how to",
+    "cookbook",
+    "\u7528\u6cd5",
+    "\u793a\u4f8b",
+    "\u5feb\u901f",
+    "\u6559\u7a0b",
+    "\u6307\u5357",
+)
+_FENCE_RE = re.compile(rb"```(\w[^\n`]*)?\n")
+
+
+def _usage_marked(title: str, url: str) -> bool:
+    """Headings or paths carrying usage-class keywords."""
+    haystack = f"{title} {url}".lower()
+    return any(keyword in haystack for keyword in _USAGE_TITLE_KEYWORDS)
+
+
+def _code_stats_of(
+    url: str, head: bytes, content_type: str, title: str
+) -> PageCodeStats:
+    """Per-page code-block counts plus language spread from bounded head bytes."""
+    blocks = 0
+    languages: dict[str, int] = {}
+    parsable = False
+    text = head.decode("utf-8", "ignore")
+    if "html" in content_type:
+        try:
+            tree = LexborHTMLParser(text)
+            pres = list(tree.css("pre"))
+            codes = list(tree.css("code[class*='language-']"))
+            blocks = len(pres)
+            for node in codes:
+                for cls in str((node.attributes or {}).get("class") or "").split():
+                    if cls.startswith("language-"):
+                        lang = cls.removeprefix("language-").strip().lower()
+                        if lang:
+                            languages[lang] = languages.get(lang, 0) + 1
+            parsable = True
+        except Exception:  # noqa: BLE001 — unparsable heads count zero blocks
+            parsable = False
+    else:
+        fences = _FENCE_RE.findall(head)
+        blocks = len(fences)
+        for raw in fences:
+            lang = raw.decode("utf-8", "ignore").strip().lower()
+            if lang:
+                languages[lang] = languages.get(lang, 0) + 1
+        parsable = blocks > 0
+    marked = _usage_marked(title, url)
+    return PageCodeStats(
+        url=url,
+        blocks=int(blocks),
+        languages=languages,
+        parsable=bool(parsable and blocks > 0),
+        usage_marked=marked,
+        over_budget=len(head) >= _HEAD_READ_LIMIT,
+    )
 
 
 def _prefix_groups(urls: list[str], limit: int = 20) -> list[PrefixGroup]:
@@ -293,14 +383,39 @@ async def probe_docs_async(
         )
         fetch_urls = list(accepted[: max(0, int(limit))])[: max(0, int(fetch_total))]
         if fetch_urls:
-            details = await _fetch_sample_heads(
+            details, code_stats = await _fetch_sample_heads(
                 client,
                 fetch_urls,
                 timeout_s=float(getattr(settings, "probe_fetch_timeout", 10.0) or 10.0),
             )
         else:
             details = []
+            code_stats = []
     budget_exceeded = max_pages is not None and len(accepted) > max_pages
+    language_distribution: dict[str, int] = {}
+    for stat in code_stats:
+        for lang, count in stat.languages.items():
+            language_distribution[lang] = language_distribution.get(lang, 0) + int(
+                count
+            )
+    usage_marked_pages = [stat.url for stat in code_stats if stat.usage_marked]
+    total_blocks = sum(stat.blocks for stat in code_stats)
+    if max_pages is not None and len(accepted) > max_pages:
+        code_budget_hint = (
+            f"over page budget: {len(accepted)} pages over budget {max_pages};"
+            f" sampled {len(code_stats)} pages hold {total_blocks} code blocks"
+        )
+    elif total_blocks == 0 and code_stats:
+        code_budget_hint = (
+            f"no code blocks in {len(code_stats)} sampled pages;"
+            " check scope or register a repository source instead"
+        )
+    else:
+        code_budget_hint = (
+            f"{total_blocks} code blocks across {len(code_stats)} sampled pages"
+            if code_stats
+            else ""
+        )
     probe = DocProbe(
         start_url=start_url,
         source=seed.source,
@@ -318,6 +433,10 @@ async def probe_docs_async(
         samples=list(accepted[: max(0, int(limit))]),
         sample_details=details,
         errors=dict(seed.errors),
+        code_stats=code_stats,
+        language_distribution=dict(sorted(language_distribution.items())),
+        usage_marked_pages=usage_marked_pages,
+        code_budget_hint=code_budget_hint,
     )
     _doc_cache_put(cache_key, probe)
     return probe

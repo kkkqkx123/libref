@@ -42,6 +42,8 @@ TOOL_ORDER: tuple[str, ...] = (
     "resolve",
     "doc_probe",
     "repo_probe",
+    "register_repo_source",
+    "register_doc_source",
     "repo_dependencies",
     "link_stats",
     "api_insight",
@@ -98,6 +100,12 @@ def _principal(name: str):
             name="requester",
             roles=["external"],
             scopes={"read", "index:request"},
+        ),
+        "operator": Principal(
+            id=5,
+            name="operator",
+            roles=["sys_admin"],
+            scopes={"read", "ingest:write"},
         ),
     }
     return principals[name]
@@ -400,6 +408,60 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
             {"source": "https://github.com/encode/httpx", "tree_depth": 2},
             "reader",
             network=True,
+        ),
+        Case(
+            "register_repo_source",
+            "usage",
+            {
+                "library": "demo",
+                "version": "0.1",
+                "source": "https://github.com/example/demo.git",
+                "commit_sha": "abc1234",
+            },
+            "operator",
+        ),
+        Case(
+            "register_repo_source",
+            "empty-name",
+            {
+                "library": "   ",
+                "version": "0.1",
+                "source": "https://github.com/example/demo.git",
+                "commit_sha": "abc1234",
+            },
+            "operator",
+        ),
+        Case(
+            "register_repo_source",
+            "local-rejected",
+            {
+                "library": "demo",
+                "version": "0.1",
+                "source": "/tmp/local-only",
+                "commit_sha": "",
+            },
+            "operator",
+        ),
+        Case(
+            "register_doc_source",
+            "usage",
+            {
+                "library": "docs",
+                "version": "1.0",
+                "start_url": "https://docs.example/guide",
+                "pages": ["https://docs.example/guide#quickstart"],
+            },
+            "operator",
+        ),
+        Case(
+            "register_doc_source",
+            "empty-name",
+            {
+                "library": "   ",
+                "version": "1.0",
+                "start_url": "https://docs.example/guide",
+            },
+            "operator",
         ),
         Case(
             "repo_dependencies", "all", {"library": "demo", "version": "0.1"}, "reader"

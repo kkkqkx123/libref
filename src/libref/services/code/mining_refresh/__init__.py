@@ -7,6 +7,8 @@ from libref.services.code.mining_refresh.callset import (
     _keep_call,
     _load_kept_calls,
     _review_map,
+    apply_source_caps,
+    filter_low_quality_rows,
 )
 from libref.services.code.mining_refresh.derived import *
 from libref.services.code.mining_refresh.derived import _refresh_doc_derived
@@ -36,8 +38,10 @@ __all__ = [
     "_refresh_doc_derived",
     "_review_map",
     "_table_ready",
+    "apply_source_caps",
     "build_induce_runner",
     "build_mine_runner",
+    "filter_low_quality_rows",
     "induce_cluster_labels",
     "induce_job_params",
     "induce_labels",

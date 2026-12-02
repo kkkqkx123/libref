@@ -23,6 +23,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
     conn = ctx.conn
     resolve_settings = ctx.settings
     _principal = ctx.principal
+    _require = ctx.require
     _tenant = ctx.tenant
     _make_bundle = ctx.make_bundle
     _close = ctx.close
@@ -213,9 +214,115 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
             raise _as_error(exc) from exc
         return resolution.model_dump()
 
+    def register_repo_source(
+        library: str,
+        version: str,
+        source: str,
+        commit_sha: str,
+        ecosystem: str | None = None,
+        subdir: str | None = None,
+        only_files: list[str] | None = None,
+        exclude_patterns: list[str] | None = None,
+        source_role: str = "reference_project",
+        target_prefixes: list[str] | None = None,
+        target_names: list[str] | None = None,
+        limits: dict[str, Any] | None = None,
+        weight: float | None = None,
+    ) -> dict[str, Any]:
+        """Persist a probed repository selection as an idempotent corpus source."""
+        from libref.services.code.probe_register import (
+            register_repo_source_from_probe,
+        )
+
+        principal = _principal()
+        _require(principal, "ingest:write")
+        if not library.strip():
+            raise _invalid("library is empty", field="library")
+        if not version.strip():
+            raise _invalid("version is empty", field="version")
+        if not source.strip():
+            raise _invalid("source is empty", field="source")
+        rc, _bundle, should_close = _make_bundle()
+        try:
+            try:
+                return register_repo_source_from_probe(
+                    rc,
+                    library=library,
+                    version=version,
+                    ecosystem=ecosystem or "custom",
+                    tenant_id=_tenant(principal),
+                    source=source,
+                    commit_sha=commit_sha,
+                    subdir=subdir,
+                    only_files=only_files,
+                    exclude_patterns=exclude_patterns,
+                    source_role=source_role,
+                    target_prefixes=target_prefixes,
+                    target_names=target_names,
+                    limits=limits,
+                    weight=weight,
+                    allow_local=False,
+                )
+            except Exception as exc:
+                raise _as_error(exc) from exc
+        finally:
+            _close(rc, should_close)
+
+    def register_doc_source(
+        library: str,
+        version: str,
+        start_url: str,
+        ecosystem: str | None = None,
+        pages: list[str] | None = None,
+        max_pages: int | None = None,
+        source_role: str = "doc_snippet",
+        target_prefixes: list[str] | None = None,
+        target_names: list[str] | None = None,
+        limits: dict[str, Any] | None = None,
+        weight: float | None = None,
+    ) -> dict[str, Any]:
+        """Persist probed documentation pages as an idempotent snippet source."""
+        from libref.services.code.probe_register import (
+            register_doc_source_from_probe,
+        )
+
+        principal = _principal()
+        _require(principal, "ingest:write")
+        if not library.strip():
+            raise _invalid("library is empty", field="library")
+        if not version.strip():
+            raise _invalid("version is empty", field="version")
+        if not start_url.strip():
+            raise _invalid("start_url is empty", field="start_url")
+        require_limit(max_pages, low=1, high=100000)
+        rc, _bundle, should_close = _make_bundle()
+        try:
+            try:
+                return register_doc_source_from_probe(
+                    rc,
+                    library=library,
+                    version=version,
+                    ecosystem=ecosystem or "custom",
+                    tenant_id=_tenant(principal),
+                    start_url=start_url,
+                    pages=pages,
+                    max_pages=max_pages,
+                    source_role=source_role,
+                    target_prefixes=target_prefixes,
+                    target_names=target_names,
+                    limits=limits,
+                    weight=weight,
+                )
+            except Exception as exc:
+                raise _as_error(exc) from exc
+        finally:
+            _close(rc, should_close)
+
     return {
         "doc_probe": doc_probe,
         "repo_probe": repo_probe,
+        "register_repo_source": register_repo_source,
+        "register_doc_source": register_doc_source,
         "repo_dependencies": repo_dependencies,
         "link_stats": link_stats,
         "resolve": resolve,

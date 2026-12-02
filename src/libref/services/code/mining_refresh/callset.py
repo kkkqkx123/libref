@@ -87,7 +87,7 @@ def _load_kept_calls(
         "SELECT callee_name, caller_file, caller, confidence, id,"
         " line_start, call_order, start_byte, resolve_kind, argument_count, sample_id,"
         " COALESCE(relation_kind,'direct'), COALESCE(target_status,'resolved_target'),"
-        " args"
+        " args, source_id, COALESCE(source_role,'')"
         + (", line_start AS gap_line" if with_lines else "")
         + " FROM call_instances WHERE version_id=? AND in_target_api=1"
     )
@@ -141,8 +141,150 @@ def _load_kept_calls(
             include_unconfirmed,
             macro_policy,
         ):
-            out.append(tuple(r) + (int(r[14]),) if with_lines else r)
+            out.append(tuple(r) + (int(r[16]),) if with_lines else r)
     return out
+
+
+_GENERATED_MARKERS = (
+    "/generated/",
+    ".generated.",
+    "_pb2.",
+    ".min.js",
+    "/dist/",
+    "/build/",
+)
+_BAD_SNIPPET_STATUS = frozenset(
+    {"unlabeled", "failed", "partial", "unsupported", "ambiguous"}
+)
+
+
+def _generated_path(path: str) -> bool:
+    """Generated or vendored paths never enter pattern input."""
+    normalized = "/" + str(path or "").replace("\\", "/")
+    return any(marker in normalized for marker in _GENERATED_MARKERS)
+
+
+def filter_low_quality_rows(conn, version_id: int, rows: list) -> tuple[list, int]:
+    """Drop placeholder, truncated and pseudo-code snippet rows plus generated files."""
+    if not rows:
+        return rows, 0
+    bad_samples: set[str] = set()
+    try:
+        records = conn.execute(
+            "SELECT snippet_id, parse_status FROM doc_snippet_records"
+            " WHERE version_id=?",
+            (int(version_id),),
+        ).fetchall()
+    except Exception:  # noqa: BLE001 -- absent snippet table means no filtering
+        records = []
+    for snippet_id, status in records:
+        if str(status or "") in _BAD_SNIPPET_STATUS:
+            bad_samples.add(str(snippet_id or ""))
+    if not bad_samples:
+        kept = [r for r in rows if not _generated_path(str(r[1] or ""))]
+        return kept, len(rows) - len(kept)
+    kept = []
+    for r in rows:
+        if _generated_path(str(r[1] or "")):
+            continue
+        base = str(r[10] or "").split("::", 1)[0]
+        if base and base in bad_samples:
+            continue
+        kept.append(r)
+    return kept, len(rows) - len(kept)
+
+
+def apply_source_caps(
+    rows: list,
+    source_ids: list[int] | tuple[int, ...] | None,
+    limits_map: dict[int, dict[str, int]] | None = None,
+) -> tuple[list, dict[str, int]]:
+    """Enforce per-file, per-source and per-project caps in file order."""
+    report = {
+        "per_file_truncated": 0,
+        "per_source_truncated": 0,
+        "per_project_truncated": 0,
+        "kept_rows": len(rows),
+        "dropped_rows": 0,
+    }
+    if not rows:
+        report["kept_rows"] = 0
+        return [], report
+    limits_map = dict(limits_map or {})
+
+    def _cap(source_id: int, key: str) -> int | None:
+        cap = (limits_map.get(int(source_id)) or {}).get(key)
+        return int(cap) if cap else None
+
+    ordered = sorted(
+        rows,
+        key=lambda r: (
+            str(r[1] or ""),
+            int(r[5] or 0),
+            int(r[7] or 0),
+            int(r[6] or 0),
+            int(r[4] or 0),
+        ),
+    )
+    per_file: dict[str, list] = {}
+    for r in ordered:
+        per_file.setdefault(str(r[1] or ""), []).append(r)
+    staged: list = []
+    for items in per_file.values():
+        caps: list[int] = [
+            cap
+            for cap in (_cap(int(r[14] or 0), "max_per_file") for r in items if r[14])
+            if cap is not None
+        ]
+        cap = min(caps) if caps else None
+        if cap is not None and len(items) > cap:
+            report["per_file_truncated"] += len(items) - cap
+            staged.extend(items[:cap])
+        else:
+            staged.extend(items)
+    by_source: dict[int, list] = {}
+    for r in staged:
+        by_source.setdefault(int(r[14] or 0), []).append(r)
+    staged2: list = []
+    for source_id, items in by_source.items():
+        cap = _cap(source_id, "max_per_source")
+        items = sorted(
+            items,
+            key=lambda r: (
+                str(r[1] or ""),
+                int(r[5] or 0),
+                int(r[7] or 0),
+                int(r[6] or 0),
+                int(r[4] or 0),
+            ),
+        )
+        if cap is not None and len(items) > cap:
+            report["per_source_truncated"] += len(items) - cap
+            staged2.extend(items[:cap])
+        else:
+            staged2.extend(items)
+    project_caps = [
+        int((limits_map.get(int(sid)) or {}).get("max_per_project") or 0)
+        for sid in (source_ids or [])
+    ]
+    project_caps = [c for c in project_caps if c > 0]
+    project_cap = max(project_caps) if project_caps else None
+    staged2 = sorted(
+        staged2,
+        key=lambda r: (
+            str(r[1] or ""),
+            int(r[5] or 0),
+            int(r[7] or 0),
+            int(r[6] or 0),
+            int(r[4] or 0),
+        ),
+    )
+    if project_cap is not None and len(staged2) > project_cap:
+        report["per_project_truncated"] += len(staged2) - project_cap
+        staged2 = staged2[:project_cap]
+    report["kept_rows"] = len(staged2)
+    report["dropped_rows"] = len(rows) - len(staged2)
+    return staged2, report
 
 
 def _implementation_target_prefixes(

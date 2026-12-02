@@ -86,6 +86,61 @@ def cmd_probe_repo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_probe_register_repo(args: argparse.Namespace) -> int:
+    """Persist a probed repository selection as a corpus source; local paths stay CLI-only."""
+    from libref.services.code.probe_register import register_repo_source_from_probe
+
+    settings = _load_settings(args)
+    conn = _connect(settings)
+    try:
+        out = register_repo_source_from_probe(
+            conn,
+            library=args.library,
+            version=args.version,
+            ecosystem=args.ecosystem or "custom",
+            source=args.source,
+            commit_sha=args.commit_sha or "",
+            subdir=args.subdir,
+            only_files=_repeat(args.only_file),
+            exclude_patterns=_repeat(args.exclude_pattern),
+            source_role=args.source_role,
+            target_prefixes=_repeat(args.target_prefix),
+            target_names=_repeat(args.target_name),
+            weight=args.weight,
+            allow_local=True,
+        )
+    finally:
+        conn.close()
+    _print_json(out)
+    return 0
+
+
+def cmd_probe_register_doc(args: argparse.Namespace) -> int:
+    """Persist probed documentation pages as a snippet source."""
+    from libref.services.code.probe_register import register_doc_source_from_probe
+
+    settings = _load_settings(args)
+    conn = _connect(settings)
+    try:
+        out = register_doc_source_from_probe(
+            conn,
+            library=args.library,
+            version=args.version,
+            ecosystem=args.ecosystem or "custom",
+            start_url=args.start_url,
+            pages=_repeat(args.page),
+            max_pages=args.max_pages,
+            source_role=args.source_role,
+            target_prefixes=_repeat(args.target_prefix),
+            target_names=_repeat(args.target_name),
+            weight=args.weight,
+        )
+    finally:
+        conn.close()
+    _print_json(out)
+    return 0
+
+
 def cmd_mine(args: argparse.Namespace) -> int:
     """Run sequence mining directly against local source evidence."""
     from libref.services.code.mining_refresh import (

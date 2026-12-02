@@ -51,6 +51,23 @@ class CandidateLanguage(BaseModel):
     files: int
 
 
+class CandidateFile(BaseModel):
+    path: str
+    language: str
+    role: str = ""
+
+
+class ExampleDirCandidate(BaseModel):
+    directory: str
+    files: int
+    rule: str = ""
+
+
+class DocReference(BaseModel):
+    doc: str
+    refs: list[str] = []
+
+
 _GENERATED_MARKERS = (
     "/generated/",
     ".generated.",
@@ -67,6 +84,132 @@ def _generated_markers(files: list[str]) -> list[str]:
     for path in files:
         normalized = "/" + path.replace("\\", "/")
         if any(marker in normalized for marker in _GENERATED_MARKERS):
+            out.append(path)
+            if len(out) >= 20:
+                break
+    return out
+
+
+_FIXTURE_MARKERS = ("fixture", "factories", "factory", "seed", "mock", "stub")
+_EXAMPLE_DIR_MARKERS = (
+    "example",
+    "examples",
+    "sample",
+    "samples",
+    "demo",
+    "tutorial",
+    "tutorials",
+    "docs",
+    "doc",
+)
+
+
+def _language_for_path(path: str) -> str:
+    """File suffix mapped to a mining language, unknown when absent."""
+    from libref.astminer.config import config_for_suffix
+
+    suffix = (
+        "." + str(path or "").rpartition(".")[2]
+        if "." in str(path or "").rpartition("/")[2]
+        else ""
+    )
+    if not suffix:
+        return "unknown"
+    cfg = config_for_suffix(suffix.lower())
+    return cfg.name if cfg else "unknown"
+
+
+def _path_role(path: str) -> str:
+    """Path-only role hint without reading file content."""
+    normalized = str(path or "").replace("\\", "/")
+    for part in normalized.split("/")[:-1]:
+        role = _PATH_MARKERS.get(part.lower())
+        if role:
+            return role
+    return ""
+
+
+def _example_candidate_dirs(dir_files: dict[str, int]) -> list[ExampleDirCandidate]:
+    """Directories whose names suggest runnable usage samples."""
+    out: list[ExampleDirCandidate] = []
+    for path, count in sorted(dir_files.items(), key=lambda kv: (-kv[1], kv[0])):
+        leaf = path.rpartition("/")[2].lower() if "/" in path else path.lower()
+        if leaf in _EXAMPLE_DIR_MARKERS:
+            out.append(
+                ExampleDirCandidate(
+                    directory=path, files=int(count), rule="name:" + leaf
+                )
+            )
+        if len(out) >= 20:
+            break
+    return out
+
+
+def _candidate_files(files: list[str], limit: int) -> list[CandidateFile]:
+    """Bounded registrable file list with per-file language and path role."""
+    out: list[CandidateFile] = []
+    for path in files[: max(0, min(limit, 200))]:
+        out.append(
+            CandidateFile(
+                path=path, language=_language_for_path(path), role=_path_role(path)
+            )
+        )
+    return out
+
+
+def _doc_references(root, files: list[str], limit: int) -> list[DocReference]:
+    """README and docs pages mentioning candidate basenames, bounded and best-effort."""
+    docs = [
+        p
+        for p in files
+        if p.lower().endswith((".md", ".mdx", ".rst", "readme", "readme.txt"))
+    ][:20]
+    if root is None or not docs:
+        return []
+    basenames = {p.rpartition("/")[2]: p for p in files[: max(0, min(limit, 200))]}
+    out: list[DocReference] = []
+    for doc in docs:
+        try:
+            head = (root / doc).read_bytes()[:16384].decode("utf-8", "replace")
+        except OSError:
+            continue
+        refs = sorted(
+            {full for base, full in basenames.items() if base and base in head}
+        )
+        if refs:
+            out.append(DocReference(doc=doc, refs=refs[:20]))
+        if len(out) >= 20:
+            break
+    return out
+
+
+def _target_file_hits(
+    root, files: list[str], targets: list[str], limit: int
+) -> dict[str, int]:
+    """Coarse per-target file counts from bounded file heads."""
+    if root is None or not targets:
+        return {}
+    hits = {name: 0 for name in targets}
+    for rel in files[: max(0, min(limit, 300))]:
+        try:
+            head = (root / rel).read_bytes()[:8192].decode("utf-8", "replace")
+        except OSError:
+            continue
+        for name in targets:
+            if name in head:
+                hits[name] += 1
+    return hits
+
+
+def _fixture_markers(files: list[str]) -> list[str]:
+    """Bounded list of paths that look like test fixtures rather than usage."""
+    out: list[str] = []
+    for path in files:
+        normalized = "/" + path.replace("\\", "/").lower()
+        if any(
+            f"/{marker}" in normalized or marker in normalized.rpartition("/")[2]
+            for marker in _FIXTURE_MARKERS
+        ):
             out.append(path)
             if len(out) >= 20:
                 break
@@ -116,6 +259,11 @@ class RepoProbe(BaseModel):
     role_candidates: list[RoleCandidate] = []
     candidate_dirs: list[DirEntry] = []
     candidate_languages: list[CandidateLanguage] = []
+    candidate_files: list[CandidateFile] = []
+    example_candidate_dirs: list[ExampleDirCandidate] = []
+    doc_references: list[DocReference] = []
+    target_file_hits: dict[str, int] = {}
+    test_fixture_markers: list[str] = []
     target_call_hits: dict[str, int] = {}
     generated_file_markers: list[str] = []
 
@@ -426,11 +574,15 @@ def _assemble(
     target_symbols: list[str] | None = None,
 ) -> RepoProbe:
     files: list[str] = list(census["files"])
-    unmatched: list[str] = []
-    if only_files is not None:
-        wanted = set(only_files)
-        unmatched = [item for item in only_files if item not in set(files)]
-        files = [item for item in files if item in wanted]
+    from libref.services.code.probe_register import apply_file_selection
+
+    files, unmatched = apply_file_selection(
+        files,
+        only_files=only_files,
+        exclude_patterns=None,
+    )
+    if exclude_patterns is not None:
+        files, _ = apply_file_selection(files, exclude_patterns=exclude_patterns)
     if max_files is not None and len(files) > max_files:
         from libref.crawler.scope import BudgetExceeded
 
@@ -533,6 +685,15 @@ def _assemble(
             CandidateLanguage(language=name, files=count)
             for name, count in sorted(by_language.items())
         ],
+        candidate_files=_candidate_files(files, limit),
+        example_candidate_dirs=_example_candidate_dirs(
+            dict(census.get("dir_files", {}))
+        ),
+        doc_references=_doc_references(root, files, limit),
+        target_file_hits=_target_file_hits(
+            root, files, list(target_symbols or []), limit
+        ),
+        test_fixture_markers=_fixture_markers(files),
         target_call_hits=_target_hits(root, files, list(target_symbols or []), limit),
         generated_file_markers=_generated_markers(files),
         role_candidates=_role_candidates(

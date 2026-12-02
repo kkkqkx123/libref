@@ -16,11 +16,15 @@ pytestmark = pytest.mark.integration
 def _far_snippets() -> list[CodeSnippet]:
     return [
         CodeSnippet(
-            sample_id=f"far-{index}",
+            sample_id="far-1",
             language="python",
-            code=(f"# variant {index}\ndemo.alpha()\n" + ("\n" * 80) + "demo.beta()\n"),
-        )
-        for index in (1, 2)
+            code=("# variant 1\ndemo.alpha()\n" + ("\n" * 80) + "demo.beta()\n"),
+        ),
+        CodeSnippet(
+            sample_id="far-2",
+            language="python",
+            code=("# variant 2\ndemo.alpha(1)\n" + ("\n" * 80) + "demo.beta(2, 3)\n"),
+        ),
     ]
 
 
@@ -56,9 +60,7 @@ def test_health_fields_are_empty_without_corpus(conn, tmp_path) -> None:
     health = svc.mining_health("demo", "0.1", probe_candidates=["repo://x"])
     assert health["reusability"] == 0.0
     assert health["sampling"]["patterns"]["population"] == 0
-    diagnostics = svc.mining_diagnostics(
-        "demo", "0.1", probe_candidates=["repo://x"]
-    )
+    diagnostics = svc.mining_diagnostics("demo", "0.1", probe_candidates=["repo://x"])
     assert diagnostics["parse_rates"] == {}
     assert diagnostics["macro_coverage"]["by_language"] == {}
     assert diagnostics["macro_coverage"]["branch_interval"] == {

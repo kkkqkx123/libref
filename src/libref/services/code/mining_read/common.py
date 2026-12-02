@@ -54,6 +54,7 @@ def _profile_context(
             "fingerprint": str(row[3] or ""),
             "source_ids": members,
             "source_roles": context["roles"],
+            "source_weights": context.get("weights", {}),
             "source_hint": hint,
             "macro_policy": policy,
         }

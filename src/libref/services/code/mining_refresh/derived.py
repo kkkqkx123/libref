@@ -128,6 +128,20 @@ def _clear_derived(conn, version_id: int, profile_id: int) -> None:
             "DELETE FROM cluster_labels WHERE version_id=? AND profile_id=?",
             (version_id, profile_id),
         )
+    try:
+        conn.execute(
+            "DELETE FROM mining_dedup_map WHERE version_id=? AND profile_id=?",
+            (version_id, profile_id),
+        )
+    except Exception:  # noqa: BLE001, S110 -- optional dedup table on partial schemas
+        pass
+    try:
+        conn.execute(
+            "DELETE FROM mining_run_stats WHERE version_id=? AND profile_id=?",
+            (version_id, profile_id),
+        )
+    except Exception:  # noqa: BLE001, S110 -- optional run table on partial schemas
+        pass
 
 
 def _delete_not_in(

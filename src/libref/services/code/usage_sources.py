@@ -28,6 +28,127 @@ ORIGIN_KINDS = frozenset(
         "manual_snippet",
     }
 )
+ROLE_DEFAULT_WEIGHT = {
+    "official_example": 1.0,
+    "doc_snippet": 1.0,
+    "readme": 0.8,
+    "test": 0.6,
+    "reference_project": 0.4,
+    "implementation": 1.0,
+}
+ROLE_DEFAULT_LIMITS = {
+    "official_example": {
+        "max_per_file": 200,
+        "max_per_source": 5000,
+        "max_per_project": 20000,
+    },
+    "doc_snippet": {
+        "max_per_file": 200,
+        "max_per_source": 5000,
+        "max_per_project": 20000,
+    },
+    "readme": {
+        "max_per_file": 100,
+        "max_per_source": 2000,
+        "max_per_project": 10000,
+    },
+    "test": {
+        "max_per_file": 50,
+        "max_per_source": 500,
+        "max_per_project": 2000,
+    },
+    "reference_project": {
+        "max_per_file": 50,
+        "max_per_source": 500,
+        "max_per_project": 2000,
+    },
+    "implementation": {
+        "max_per_file": 500,
+        "max_per_source": 20000,
+        "max_per_project": 100000,
+    },
+}
+_LIMIT_KEYS = ("max_per_file", "max_per_source", "max_per_project")
+
+
+def normalize_weight(role: str, weight: Any = None) -> float:
+    """Clamp an explicit weight, falling back to the role default."""
+    import math
+
+    if weight is None:
+        return float(ROLE_DEFAULT_WEIGHT.get(str(role), 1.0))
+    try:
+        value = float(weight)
+    except TypeError, ValueError:
+        return float(ROLE_DEFAULT_WEIGHT.get(str(role), 1.0))
+    if not math.isfinite(value):
+        return float(ROLE_DEFAULT_WEIGHT.get(str(role), 1.0))
+    return max(0.0, min(10.0, value))
+
+
+def normalize_limits(role: str, limits: Any = None) -> dict[str, int]:
+    """Merge role defaults with explicit per-layer caps."""
+    merged = dict(ROLE_DEFAULT_LIMITS.get(str(role), {}))
+    if isinstance(limits, dict):
+        for key in _LIMIT_KEYS:
+            raw = limits.get(key)
+            if raw is None:
+                continue
+            try:
+                value = int(raw)
+            except TypeError, ValueError:
+                continue
+            if isinstance(raw, bool) or value < 1:
+                continue
+            merged[key] = value
+    return merged
+
+
+def source_weight_map(conn, source_ids: list[int]) -> dict[int, float]:
+    """Registered weight per source, defaulting unknown ids to one."""
+    ids = sorted({int(v) for v in source_ids})
+    if not ids:
+        return {}
+    marks = ",".join("?" for _ in ids)
+    try:
+        rows = conn.execute(
+            f"SELECT id, source_role, weight FROM code_sources WHERE id IN ({marks})",
+            ids,
+        ).fetchall()
+    except Exception:  # noqa: BLE001 -- partial schemas read as unweighted
+        return {int(v): 1.0 for v in ids}
+    out: dict[int, float] = {}
+    for sid, role, weight in rows:
+        try:
+            out[int(sid)] = normalize_weight(str(role), weight)
+        except Exception:  # noqa: BLE001 -- invalid stored weight falls back
+            out[int(sid)] = 1.0
+    for sid in ids:
+        out.setdefault(int(sid), 1.0)
+    return out
+
+
+def source_limits_map(conn, source_ids: list[int]) -> dict[int, dict[str, int]]:
+    """Effective per-source caps with role defaults applied."""
+    ids = sorted({int(v) for v in source_ids})
+    if not ids:
+        return {}
+    marks = ",".join("?" for _ in ids)
+    try:
+        rows = conn.execute(
+            f"SELECT id, source_role, limits FROM code_sources WHERE id IN ({marks})",
+            ids,
+        ).fetchall()
+    except Exception:  # noqa: BLE001 -- partial schemas read as unlimited
+        return {int(v): {} for v in ids}
+    out: dict[int, dict[str, int]] = {}
+    for sid, role, raw in rows:
+        out[int(sid)] = normalize_limits(str(role), _load(raw, {}))
+    for sid in ids:
+        out.setdefault(int(sid), {})
+    return out
+
+
 DEFAULT_PROFILE = "usage"
 MACRO_POLICY_EXCLUDE = "exclude"
 MACRO_POLICY_REVIEW_ONLY = "review_only"
@@ -107,7 +228,7 @@ def register_source(
     commit_sha: str = "",
     selection: Any = None,
     target_filter: Any = None,
-    weight: float = 1.0,
+    weight: Any = None,
     limits: Any = None,
     enabled: bool = True,
     tenant_id: str = "default",
@@ -119,6 +240,8 @@ def register_source(
         raise ValueError(f"unsupported origin kind: {origin_kind}")
     if not str(source_key).strip():
         raise ValueError("source_key must not be empty")
+    norm_weight = normalize_weight(source_role, weight)
+    norm_limits = normalize_limits(source_role, limits)
     row = conn.execute(
         "SELECT id FROM code_sources WHERE version_id=? AND source_key=?",
         (int(version_id), str(source_key)),
@@ -132,8 +255,8 @@ def register_source(
         str(commit_sha or ""),
         _dump(selection),
         _dump(target_filter),
-        float(weight),
-        _dump(limits),
+        float(norm_weight),
+        _dump(norm_limits),
         1 if enabled else 0,
         str(tenant_id),
     )
@@ -221,8 +344,9 @@ def profile_source_context(conn, source_ids: list[int] | set[int]) -> dict[str, 
     marks = ",".join("?" for _ in ids)
     try:
         rows = conn.execute(
-            "SELECT source_key, source_role, source_url, commit_sha, target_filter"
-            f" FROM code_sources WHERE id IN ({marks}) ORDER BY id",
+            "SELECT source_key, source_role, source_url, commit_sha, target_filter,"
+            " weight FROM code_sources WHERE id IN "
+            f"({marks}) ORDER BY id",
             ids,
         ).fetchall()
     except Exception:  # noqa: BLE001 -- read models may run on partial test schemas
@@ -251,6 +375,15 @@ def profile_source_context(conn, source_ids: list[int] | set[int]) -> dict[str, 
         parts.append(urls_text)
     if versions:
         parts.append("declared target " + ", ".join(versions))
+    weights: dict[str, float] = {}
+    for row in rows:
+        try:
+            weights[str(row[0])] = normalize_weight(str(row[1]), row[5])
+        except Exception:  # noqa: BLE001 -- invalid stored weight falls back
+            weights[str(row[0])] = 1.0
+    weight_text = ", ".join(f"{key}={weights[key]:g}" for key in keys if key in weights)
+    if weight_text:
+        parts.append("weights: " + weight_text)
     hint = "review sample; " + "; ".join(parts)
     if "reference_project" in roles:
         hint += "; unofficial source, not an official recommendation"
@@ -259,6 +392,7 @@ def profile_source_context(conn, source_ids: list[int] | set[int]) -> dict[str, 
         "keys": keys,
         "commits": commits,
         "urls": urls,
+        "weights": weights,
         "hint": hint,
     }
 

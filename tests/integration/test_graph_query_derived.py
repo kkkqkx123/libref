@@ -211,7 +211,13 @@ def _copy_rows(conn, table: str, where: str, params: tuple[Any, ...]) -> None:
         for row in conn.execute(f"PRAGMA main.table_xinfo({table})")
         if int(row[6]) == 0
     ]
-    names = ", ".join(columns)
+    try:
+        src_columns = {
+            str(row[1]) for row in conn.execute(f"PRAGMA src.table_xinfo({table})")
+        }
+    except Exception:  # noqa: BLE001 -- gold databases predate newer columns
+        src_columns = set()
+    names = ", ".join(c for c in columns if not src_columns or c in src_columns)
     conn.execute(
         f"INSERT INTO main.{table} ({names}) SELECT {names} FROM src.{table}"
         f" WHERE {where}",

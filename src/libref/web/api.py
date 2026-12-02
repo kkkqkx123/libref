@@ -691,6 +691,7 @@ class ApiArgRow(ContractModel):
 class PatternRow(ContractModel):
     pattern: list[str]
     support: int
+    weighted_support: float | None = None
 
 
 class EvidenceCall(ContractModel):
@@ -982,6 +983,15 @@ class SampleFetch(ContractModel):
     head_truncated: bool
 
 
+class PageCodeStats(ContractModel):
+    url: str
+    blocks: int = 0
+    languages: dict[str, int] = {}
+    parsable: bool = False
+    usage_marked: bool = False
+    over_budget: bool = False
+
+
 class DocProbeResponse(ContractModel):
     start_url: str
     source: str
@@ -999,6 +1009,10 @@ class DocProbeResponse(ContractModel):
     samples: list[str]
     sample_details: list[SampleFetch]
     errors: dict[str, str]
+    code_stats: list[PageCodeStats] = []
+    language_distribution: dict[str, int] = {}
+    usage_marked_pages: list[str] = []
+    code_budget_hint: str = ""
 
 
 class RepoProbeDir(ContractModel):
@@ -1009,6 +1023,35 @@ class RepoProbeDir(ContractModel):
 class RepoProbeSuffix(ContractModel):
     suffix: str
     count: int
+
+
+class RepoProbeCandidateFile(ContractModel):
+    path: str
+    language: str = "unknown"
+    role: str = ""
+
+
+class RepoProbeExampleDir(ContractModel):
+    directory: str
+    files: int = 0
+    rule: str = ""
+
+
+class RepoProbeDocRef(ContractModel):
+    doc: str
+    refs: list[str] = []
+
+
+class RepoProbeCandidateLanguage(ContractModel):
+    language: str
+    files: int = 0
+
+
+class RepoProbeRoleCandidate(ContractModel):
+    file: str
+    role: str
+    sources: list[str] = []
+    evidence: list[str] = []
 
 
 class RepoProbeSamples(ContractModel):
@@ -1045,6 +1088,54 @@ class RepoProbeResponse(ContractModel):
     top_dirs: list[RepoProbeDir]
     samples: list[str]
     manifest_deps: list[ManifestDependency]
+    candidate_dirs: list[RepoProbeDir] = []
+    candidate_languages: list[RepoProbeCandidateLanguage] = []
+    candidate_files: list[RepoProbeCandidateFile] = []
+    example_candidate_dirs: list[RepoProbeExampleDir] = []
+    doc_references: list[RepoProbeDocRef] = []
+    target_file_hits: dict[str, int] = {}
+    target_call_hits: dict[str, int] = {}
+    test_fixture_markers: list[str] = []
+    generated_file_markers: list[str] = []
+    role_candidates: list[RepoProbeRoleCandidate] = []
+
+
+class ProbeRegisterRepoRequest(ContractModel):
+    library: str = Field(min_length=1)
+    version: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    commit_sha: str = ""
+    ecosystem: str | None = None
+    subdir: str | None = None
+    only_files: list[str] | None = None
+    exclude_patterns: list[str] | None = None
+    source_role: str = "reference_project"
+    target_prefixes: list[str] | None = None
+    target_names: list[str] | None = None
+    limits: dict[str, JsonValue] | None = None
+    weight: float | None = None
+
+
+class ProbeRegisterDocRequest(ContractModel):
+    library: str = Field(min_length=1)
+    version: str = Field(min_length=1)
+    start_url: str = Field(min_length=1)
+    ecosystem: str | None = None
+    pages: list[str] | None = None
+    max_pages: int | None = Field(default=None, ge=1)
+    source_role: str = "doc_snippet"
+    target_prefixes: list[str] | None = None
+    target_names: list[str] | None = None
+    limits: dict[str, JsonValue] | None = None
+    weight: float | None = None
+
+
+class ProbeRegisterResponse(ContractModel):
+    source_id: int
+    source_key: str
+    version_id: int
+    source_url: str
+    commit_sha: str = ""
 
 
 class JobSummary(ContractModel):
