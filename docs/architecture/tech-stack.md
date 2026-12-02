@@ -139,7 +139,7 @@ grammar wheel 与 py-tree-sitter 存在 ABI 兼容窗口，`uv.lock` 钉死全�
   - `api_entities`（确定性 ID、限定名、库版本归属）
   - `call_instances`（callee、args JSON、file、line_range、confidence）
   - `seq_patterns`（PrefixSpan 产出：pattern、support、来源实例引用）
-  - `review_status`（审核工作流：pending/approved/conflict，挂每条知识条目）
+  - `call_reviews`（审核工作流：pending/approved/conflict，每条调用一行、随调用级联删除）
   - `schema_meta`（键值元数据：vec_model/vec_dim，供向量索引失效校验）
 - FTS5：`tokenize='porter unicode61'`，触发器同步（按列收窄的 update 触发器照搬）。
 - 向量：**单集合**（`libref_chunks` 按部署身份或库文件派生隔离），Point id=documents.id，payload 只存 `library_id`/`version_id` 过滤键，正文命中后回 SQLite 取；画像拆两段记于 `schema_meta`——**结构档**（后端、距离、向量/payload 落盘位置、分片与副本）漂移即删集合重建，**调优档**（图参数、优化器内存阈值）在 Qdrant 侧就地重写、已有点保留。默认本地 simvec 引擎（进程内，Qdrant 语义的本地实现，默认 HNSW 档：超过 `simvec_full_scan_threshold` 自动建图，`flat` 为永久精确扫描档，`libref vectors-optimize` 可立即发布图），Qdrant 服务保留为可选后端（`version_id` 整数索引 `is_principal=True` 租户优化，检索期 `hnsw_ef`/`exact` 可配，连接支持 gRPC/前缀/连接池）。

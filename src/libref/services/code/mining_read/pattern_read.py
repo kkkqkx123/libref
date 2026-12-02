@@ -195,8 +195,8 @@ class PatternReader:
         marks_w = ",".join("?" for _ in members)
         scope_rows = self._conn.execute(
             f"SELECT {scope_expr}"
-            " FROM call_instances ci LEFT JOIN review_status rs "
-            "ON rs.entity_type='call_instance' AND rs.entity_id=ci.id"
+            " FROM call_instances ci LEFT JOIN call_reviews rs "
+            "ON rs.call_instance_id = ci.id"
             f" WHERE ci.version_id IN ({placeholders})"
             f" AND ci.callee_name IN ({marks_w}) AND ci.in_target_api=1"
             f" AND ci.source_id IN ({source_marks}) {conf}"
@@ -219,8 +219,8 @@ class PatternReader:
             " ci.source_id, ci.sample_id, ci.source_role, ci.origin_kind,"
             " ci.target_status, ci.relation_kind, ci.macro_host,"
             " ci.macro_host_file, ci.macro_definition_line, ci.macro_conditions"
-            " FROM call_instances ci LEFT JOIN review_status rs "
-            "ON rs.entity_type='call_instance' AND rs.entity_id=ci.id"
+            " FROM call_instances ci LEFT JOIN call_reviews rs "
+            "ON rs.call_instance_id = ci.id"
             " JOIN versions v ON v.id = ci.version_id"
             " JOIN libraries l ON l.id = v.library_id"
             f" WHERE ci.version_id IN ({placeholders}) {conf}"

@@ -322,20 +322,13 @@ class DocumentStore:
                 else:
                     pending.append((chunk, ""))
             leftover = [r["id"] for r in existing if r["id"] not in used_old]
-            # Delete old rows with no reuse first; reused rows become updates of sort order
-            # and metadata, avoiding whole-page churn.
+            # Delete old rows with no reuse first; reused rows become updates of
+            # ordering and metadata, avoiding whole-page churn. Ordering is not a
+            # unique key, so a swap needs no staging step.
             if leftover:
                 marks = ",".join("?" for _ in leftover)
                 self._conn.execute(
                     f"DELETE FROM documents WHERE id IN ({marks})", leftover
-                )
-            # Stage reused rows on negative sort keys first so two rows swapping
-            # order never collide on the uniqueness of page plus sort order.
-            if reused:
-                marks = ",".join("?" for _ in reused)
-                self._conn.execute(
-                    f"UPDATE documents SET sort_order=-id WHERE id IN ({marks})",
-                    reused,
                 )
             for chunk, reuse_id in pending:
                 metadata = json.dumps(

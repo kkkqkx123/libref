@@ -15,7 +15,7 @@ EXT_TABLES = {
     "api_entities",
     "call_instances",
     "seq_patterns",
-    "review_status",
+    "call_reviews",
     "doc_link_edges",
 }
 
@@ -55,16 +55,36 @@ def test_reopen_replay_noop(tmp_path, monkeypatch) -> None:
 
 def test_failed_migration_rolls_back(tmp_path, monkeypatch) -> None:
     c = open_db(tmp_path / "fail.db")
-    # inject a bad migration: a failed run must not record a version number
+    # A step that fails after creating objects must leave nothing behind and
+    # must not record its version, so the replay starts from the previous step.
     from libref.db import migrations as m
 
     bad_version = max(x.version for x in m.MIGRATIONS) + 1
-    bad = m.Migration(bad_version, "bad", "CREATE TABLE broken(;")
+    bad = m.Migration(
+        bad_version, "bad", "CREATE TABLE broken(id INTEGER);\nCREATE TABLE broken(id);"
+    )
     monkeypatch.setattr(m, "MIGRATIONS", (*m.MIGRATIONS, bad))
     with pytest.raises(sqlite3.OperationalError):
         m.apply_migrations(c)
     assert applied_versions(c) == {x.version for x in m.MIGRATIONS} - {bad_version}
     assert "broken" not in _user_tables(c)
+    assert "libraries" in _user_tables(c)
+    c.close()
+
+
+def test_foreign_chain_is_reported(tmp_path) -> None:
+    c = open_db(tmp_path / "foreign.db")
+    c.execute(
+        "CREATE TABLE schema_migrations("
+        " version INTEGER PRIMARY KEY, name TEXT NOT NULL,"
+        " applied_at TEXT NOT NULL DEFAULT (datetime('now')))"
+    )
+    c.execute(
+        "INSERT INTO schema_migrations(version, name) VALUES(0, 'initial-schema')"
+    )
+    c.commit()
+    with pytest.raises(RuntimeError):
+        apply_migrations(c)
     c.close()
 
 

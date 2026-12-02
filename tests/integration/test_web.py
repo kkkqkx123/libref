@@ -187,8 +187,7 @@ def test_review_flow(tmp_path, monkeypatch) -> None:
         )
         call_id = int(cur.lastrowid)
         conn.execute(
-            "INSERT INTO review_status(entity_type, entity_id, status)"
-            " VALUES('call_instance', ?, 'pending')",
+            "INSERT INTO call_reviews(call_instance_id, status) VALUES(?, 'pending')",
             (call_id,),
         )
         conn.commit()

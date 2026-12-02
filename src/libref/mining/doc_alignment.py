@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from libref.mining.induction import pattern_hash
 from libref.text.ident import ident_snake_form
 
 MATCH_SYMBOL = "symbol"
@@ -375,12 +376,6 @@ def _is_subsequence(sequence: list[str], pattern: list[str]) -> bool:
         if pos < len(pattern) and name == pattern[pos]:
             pos += 1
     return pos == len(pattern)
-
-
-def pattern_hash(pattern: list[str]) -> str:
-    """Stable identity for a pattern independent of its transient row id."""
-    raw = json.dumps(list(pattern), ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def cover_patterns(

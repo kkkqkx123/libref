@@ -538,6 +538,7 @@ def ingest_snippets(
                     resolved,
                     commit_sha,
                     entity_version_id=entity_version_id,
+                    tenant_id=tenant_id,
                 )
                 calls += count
                 wanted.update(ids)

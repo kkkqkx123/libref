@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from libref.mining import pattern_hash
 from libref.services.graph_query import GraphQueryService
 from libref.store.graph_cache import (
     CacheKey,
@@ -193,12 +194,20 @@ def test_pattern_pairs_merge_by_support_and_scan_once(
     _seed(conn)
     conn.executemany(
         "INSERT INTO seq_patterns"
-        " (id, library_id, version_id, profile_id, pattern, support, tenant_id)"
-        " VALUES (?, 1, 1, 1, ?, ?, 'default')",
+        " (id, library_id, version_id, profile_id, pattern, pattern_hash, support,"
+        " tenant_id)"
+        " VALUES (?, 1, 1, 1, ?, ?, ?, 'default')",
         [
             (
                 3,
                 json.dumps(
+                    [
+                        "pkg.client.Client",
+                        "pkg.client.Client.send",
+                        "pkg.client.Client.close",
+                    ]
+                ),
+                pattern_hash(
                     [
                         "pkg.client.Client",
                         "pkg.client.Client.send",
@@ -210,6 +219,9 @@ def test_pattern_pairs_merge_by_support_and_scan_once(
             (
                 4,
                 json.dumps(
+                    ["pkg.client.Client", "pkg.client.Client.send", "pkg.helper.retry"]
+                ),
+                pattern_hash(
                     ["pkg.client.Client", "pkg.client.Client.send", "pkg.helper.retry"]
                 ),
                 9,
@@ -274,10 +286,10 @@ def test_new_fact_invalidates_snapshot(conn, monkeypatch, tmp_path) -> None:
     conn.execute(
         "INSERT INTO call_instances"
         " (id, call_uid, callee_entity_id, callee_name, repo, caller_file,"
-        " line_start, line_end, confidence, version_id, caller_entity_id,"
-        " in_target_api, tenant_id)"
+        " line_start, line_end, confidence, library_id, version_id,"
+        " caller_entity_id, in_target_api, tenant_id)"
         " VALUES (6, 'call-6', 3, 'pkg.helper.retry', 'repo', 'pkg/new.py',"
-        " 1, 2, 'EXTRACTED', 1, 1, 1, 'default')"
+        " 1, 2, 'EXTRACTED', 1, 1, 1, 1, 'default')"
     )
     conn.commit()
     after = _query(

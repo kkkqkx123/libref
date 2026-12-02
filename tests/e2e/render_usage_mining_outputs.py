@@ -70,7 +70,6 @@ async def _label_chat(messages: list[dict[str, Any]]) -> str:
 def _seed(conn: sqlite3.Connection, settings: Any, tmp_path: Path, cases: dict):
     from libref.astminer.models import CodeSnippet
     from libref.services.code.code_ingest import index_repo
-    from libref.services.code.repo_ids import entity_uid
     from libref.services.code.usage_ingest import ingest_snippets
     from libref.services.registry.libraries import LibraryService
 
@@ -110,15 +109,9 @@ def _seed(conn: sqlite3.Connection, settings: Any, tmp_path: Path, cases: dict):
     for target in cases.get("extra_targets", []):
         name = str(target["name"])
         conn.execute(
-            "INSERT OR IGNORE INTO api_entities(entity_uid, library_id, version_id,"
-            " qualified_name, kind) VALUES(?,?,?,?,?)",
-            (
-                entity_uid(version_id, name, "function"),
-                _library_id,
-                version_id,
-                name,
-                "function",
-            ),
+            "INSERT INTO api_entities(library_id, version_id, qualified_name, kind)"
+            " VALUES(?,?,?,?) ON CONFLICT(version_id, qualified_name, kind) DO NOTHING",
+            (_library_id, version_id, name, "function"),
         )
     conn.commit()
 

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Literal, cast
 
-from libref.services.code.mining_refresh.induction import _table_ready
-
 
 def _cluster_defaults(
     threshold: float | None,
@@ -253,8 +251,6 @@ def refresh_facets(
         facet_lift_smoothing,
         guard_max_line_distance,
     )
-    if not _table_ready(conn, "feature_facets"):
-        return {"written": 0, "dropped": 0}
     if not rows:
         conn.execute(
             "DELETE FROM feature_facets WHERE version_id=? AND profile_id=?",
@@ -368,11 +364,10 @@ def refresh_clusters(
             "DELETE FROM api_clusters WHERE version_id=? AND profile_id=?",
             (version_id, profile_id),
         )
-        if _table_ready(conn, "cluster_labels"):
-            conn.execute(
-                "DELETE FROM cluster_labels WHERE version_id=? AND profile_id=?",
-                (version_id, profile_id),
-            )
+        conn.execute(
+            "DELETE FROM cluster_labels WHERE version_id=? AND profile_id=?",
+            (version_id, profile_id),
+        )
         return 0
     conn.executemany(
         "INSERT INTO api_clusters(library_id, version_id, profile_id, cluster_id,"
@@ -394,13 +389,12 @@ def refresh_clusters(
         ],
     )
     _delete_not_in(conn, "api_clusters", version_id, profile_id, "member", wanted)
-    if _table_ready(conn, "cluster_labels"):
-        from libref.mining.induction import cluster_key as _cluster_key
+    from libref.mining.induction import cluster_key as _cluster_key
 
-        live_keys = [_cluster_key(list(g["members"])) for g in groups]
-        _delete_not_in(
-            conn, "cluster_labels", version_id, profile_id, "cluster_key", live_keys
-        )
+    live_keys = [_cluster_key(list(g["members"])) for g in groups]
+    _delete_not_in(
+        conn, "cluster_labels", version_id, profile_id, "cluster_key", live_keys
+    )
     return len(groups)
 
 

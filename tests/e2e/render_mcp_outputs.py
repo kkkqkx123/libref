@@ -259,8 +259,8 @@ def seed_review_db(
     ]
     if call_ids:
         conn.execute(
-            "INSERT OR IGNORE INTO review_status(entity_type, entity_id, status)"
-            " VALUES('call_instance', ?, 'pending')",
+            "INSERT INTO call_reviews(call_instance_id, status)"
+            " VALUES(?, 'pending') ON CONFLICT(call_instance_id) DO NOTHING",
             (call_ids[0],),
         )
     conn.commit()

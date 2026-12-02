@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from libref.mining import pattern_hash
 from libref.services.graph_query import (
     GRAPH_DIRECTIONS,
     GRAPH_MODES,
@@ -60,14 +61,14 @@ def _seed(conn) -> None:
     seed_library_version(conn, "graphlib", "1.0")
     conn.executemany(
         "INSERT INTO api_entities"
-        " (id, entity_uid, library_id, version_id, qualified_name, kind, bases)"
-        " VALUES (?, ?, 1, 1, ?, ?, ?)",
+        " (id, library_id, version_id, qualified_name, kind, bases)"
+        " VALUES (?, 1, 1, ?, ?, ?)",
         [
-            (1, "a", "pkg.client.Client", "class", "[]"),
-            (2, "b", "pkg.client.Client.send", "method", "[]"),
-            (3, "c", "pkg.helper.retry", "function", "[]"),
-            (4, "d", "pkg.client.Client.close", "method", "[]"),
-            (5, "e", "pkg.client.SecureClient", "class", '["pkg.client.Client"]'),
+            (1, "pkg.client.Client", "class", "[]"),
+            (2, "pkg.client.Client.send", "method", "[]"),
+            (3, "pkg.helper.retry", "function", "[]"),
+            (4, "pkg.client.Client.close", "method", "[]"),
+            (5, "pkg.client.SecureClient", "class", '["pkg.client.Client"]'),
         ],
     )
     conn.execute(
@@ -78,9 +79,9 @@ def _seed(conn) -> None:
     conn.executemany(
         "INSERT INTO call_instances"
         " (id, call_uid, callee_entity_id, callee_name, repo, caller_file,"
-        " line_start, line_end, confidence, version_id, caller_entity_id,"
-        " in_target_api, tenant_id)"
-        " VALUES (?, ?, ?, ?, 'repo', ?, ?, ?, ?, 1, ?, 1, 'default')",
+        " line_start, line_end, confidence, library_id, version_id,"
+        " caller_entity_id, in_target_api, tenant_id)"
+        " VALUES (?, ?, ?, ?, 'repo', ?, ?, ?, ?, 1, 1, ?, 1, 'default')",
         [
             (
                 1,
@@ -140,8 +141,7 @@ def _seed(conn) -> None:
         ],
     )
     conn.execute(
-        "INSERT INTO review_status(entity_type, entity_id, status, tenant_id)"
-        " VALUES('call_instance', 5, 'conflict', 'default')"
+        "INSERT INTO call_reviews(call_instance_id, status) VALUES(5, 'conflict')"
     )
     conn.executemany(
         "INSERT INTO pages(id, version_id, url) VALUES(?, 1, ?)",
@@ -202,17 +202,20 @@ def _seed(conn) -> None:
     )
     conn.executemany(
         "INSERT INTO seq_patterns"
-        " (id, library_id, version_id, profile_id, pattern, support, tenant_id)"
-        " VALUES (?, 1, 1, 1, ?, ?, 'default')",
+        " (id, library_id, version_id, profile_id, pattern, pattern_hash, support,"
+        " tenant_id)"
+        " VALUES (?, 1, 1, 1, ?, ?, ?, 'default')",
         [
             (
                 1,
                 json.dumps(["pkg.client.Client", "pkg.client.Client.send"]),
+                pattern_hash(["pkg.client.Client", "pkg.client.Client.send"]),
                 7,
             ),
             (
                 2,
                 json.dumps(["pkg.client.Client.send", "pkg.client.Client.close"]),
+                pattern_hash(["pkg.client.Client.send", "pkg.client.Client.close"]),
                 5,
             ),
         ],
@@ -272,14 +275,14 @@ def _seed_postgres(session) -> None:
         "INSERT INTO versions(library_id, version) VALUES(?, '1.0')", (lib_id,)
     )
     caller = session.insert(
-        "INSERT INTO api_entities(entity_uid, library_id, version_id, qualified_name,"
-        " kind) VALUES(?, ?, ?, ?, ?)",
-        ("pg-client", lib_id, version_id, "pkg.Client", "class"),
+        "INSERT INTO api_entities(library_id, version_id, qualified_name, kind)"
+        " VALUES(?, ?, ?, ?)",
+        (lib_id, version_id, "pkg.Client", "class"),
     )
     callee = session.insert(
-        "INSERT INTO api_entities(entity_uid, library_id, version_id, qualified_name,"
-        " kind) VALUES(?, ?, ?, ?, ?)",
-        ("pg-send", lib_id, version_id, "pkg.Client.send", "method"),
+        "INSERT INTO api_entities(library_id, version_id, qualified_name, kind)"
+        " VALUES(?, ?, ?, ?)",
+        (lib_id, version_id, "pkg.Client.send", "method"),
     )
     session.insert(
         "INSERT INTO mining_profiles(version_id, name, support_mode, fingerprint)"
@@ -516,9 +519,13 @@ def test_profile_scope_is_explicit(conn, monkeypatch, tmp_path) -> None:
     )
     conn.execute(
         "INSERT INTO seq_patterns"
-        " (id, library_id, version_id, profile_id, pattern, support, tenant_id)"
-        " VALUES (3, 1, 1, 2, ?, 99, 'default')",
-        (json.dumps(["pkg.client.Client", "pkg.helper.retry"]),),
+        " (id, library_id, version_id, profile_id, pattern, pattern_hash, support,"
+        " tenant_id)"
+        " VALUES (3, 1, 1, 2, ?, ?, 99, 'default')",
+        (
+            json.dumps(["pkg.client.Client", "pkg.helper.retry"]),
+            pattern_hash(["pkg.client.Client", "pkg.helper.retry"]),
+        ),
     )
     conn.commit()
     default = _call(conn, monkeypatch, tmp_path, direction="forward")

@@ -20,11 +20,6 @@ def filter_by_doc_facets(
     """Apply document-derived filters after fusion, before rerank and assembly."""
     if not doc_ids or not (block_type or exclude_deprecated or aligned_only):
         return doc_ids
-    try:
-        conn.execute("SELECT 1 FROM doc_features LIMIT 0").fetchone()
-        conn.execute("SELECT 1 FROM doc_api_links LIMIT 0").fetchone()
-    except sqlite3.Error:
-        return doc_ids
     marks = ",".join("?" for _ in doc_ids)
     keep: set[int] = set(doc_ids)
     if block_type:
@@ -201,10 +196,6 @@ def _facet_weights(
         return {}
     profiles = _profile_id_by_version(conn, version_ids)
     if not profiles:
-        return {}
-    try:
-        conn.execute("SELECT 1 FROM feature_facets LIMIT 1").fetchone()
-    except Exception:  # noqa: BLE001 -- facets are an optional derived table
         return {}
     marks = ",".join("?" for _ in profiles.values())
     rows = conn.execute(

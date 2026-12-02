@@ -38,23 +38,6 @@ JobKind = Literal[
 DirectJobKind = Literal["mine_patterns", "induce_labels", "derive_doc_features"]
 
 
-def _table_columns(conn: MetadataSession, table: str) -> set[str]:
-    if hasattr(conn, "table_columns"):
-        return conn.table_columns(table)
-    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
-
-
-def _backend_name(conn: MetadataSession) -> str:
-    """Backend selector for DDL ownership; neutral snapshot, never a downcast."""
-    probe = getattr(conn, "diagnostics", None)
-    if not callable(probe):
-        return "sqlite"
-    try:
-        return str(probe().get("backend", "sqlite") or "sqlite")
-    except Exception:  # noqa: BLE001 -- unreadable snapshot means embedded default
-        return "sqlite"
-
-
 def _dialect_now(conn: MetadataSession) -> str:
     dialect = getattr(conn, "dialect", None)
     if dialect is not None:
@@ -63,55 +46,11 @@ def _dialect_now(conn: MetadataSession) -> str:
 
 
 def ensure_jobs_table(conn: MetadataSession) -> None:
-    """Create governance tables and backfill job columns for legacy databases.
-
-    DDL ownership stays with the backend: the shared PostgreSQL branch ships
-    the final shape in its consolidated script, so there is nothing to
-    backfill and a missing column is a schema bug, not a migration step.
-    """
-    if _backend_name(conn) == "postgres":
-        cols = _table_columns(conn, "jobs")
-        missing = {
-            "result",
-            "finished_at",
-            "tenant_id",
-            "principal_id",
-            "owner",
-            "cancel_requested",
-            "attempts",
-        } - cols
-        if missing:
-            from libref.db.contract import DbOperationalError
-
-            raise DbOperationalError(
-                f"postgres jobs table misses columns: {sorted(missing)}"
-            )
-        return
+    """Create the governance and identity table groups; both scripts are idempotent."""
     from libref.db.schema import AUTH_TABLES_SQL, GOVERNANCE_SQL
 
     conn.executescript(GOVERNANCE_SQL)
     conn.executescript(AUTH_TABLES_SQL)
-    cols = _table_columns(conn, "jobs")
-    if "result" not in cols:
-        conn.execute("ALTER TABLE jobs ADD COLUMN result JSON NOT NULL DEFAULT '{}'")
-        cols.add("result")
-    if "finished_at" not in cols:
-        conn.execute("ALTER TABLE jobs ADD COLUMN finished_at TEXT")
-        cols.add("finished_at")
-    if "tenant_id" not in cols:
-        conn.execute(
-            "ALTER TABLE jobs ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default'"
-        )
-    if "principal_id" not in cols:
-        conn.execute("ALTER TABLE jobs ADD COLUMN principal_id INTEGER")
-    if "owner" not in cols:
-        conn.execute("ALTER TABLE jobs ADD COLUMN owner TEXT")
-    if "cancel_requested" not in cols:
-        conn.execute(
-            "ALTER TABLE jobs ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0"
-        )
-    if "attempts" not in cols:
-        conn.execute("ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
     conn.commit()
 
 
@@ -247,21 +186,12 @@ class JobManager:
         return self.get(job_id)
 
     def get(self, job_id: int) -> Job | None:
-        cols = _table_columns(self._conn, "jobs")
-        has_tenant = "tenant_id" in cols
-        if has_tenant:
-            row = self._conn.execute(
-                "SELECT id, kind, params, status, error, result, finished_at,"
-                " tenant_id, principal_id, owner"
-                " FROM jobs WHERE id=?",
-                (job_id,),
-            ).fetchone()
-        else:
-            row = self._conn.execute(
-                "SELECT id, kind, params, status, error, result, finished_at"
-                " FROM jobs WHERE id=?",
-                (job_id,),
-            ).fetchone()
+        row = self._conn.execute(
+            "SELECT id, kind, params, status, error, result, finished_at,"
+            " tenant_id, principal_id, owner"
+            " FROM jobs WHERE id=?",
+            (job_id,),
+        ).fetchone()
         if row is None:
             return None
         result = _json_value(row[5], {})
@@ -273,40 +203,26 @@ class JobManager:
             error=row[4],
             result=result,
             finished_at=row[6],
-            tenant_id=str(row[7]) if has_tenant else "default",
-            principal_id=row[8] if has_tenant else None,
-            owner=row[9] if has_tenant else None,
+            tenant_id=str(row[7]),
+            principal_id=row[8],
+            owner=row[9],
         )
 
     def list_recent(
         self, limit: int = 20, *, tenant_id: str | None = None
     ) -> list[Job]:
-        cols = _table_columns(self._conn, "jobs")
-        has_tenant = "tenant_id" in cols
-        scoped = has_tenant and tenant_id not in (None, "*")
-        if has_tenant and scoped:
-            rows = self._conn.execute(
-                "SELECT id, kind, params, status, error, result, finished_at,"
-                " tenant_id, principal_id, owner"
-                " FROM jobs WHERE tenant_id=? ORDER BY id DESC LIMIT ?",
-                (
-                    tenant_id,
-                    limit,
-                ),
-            ).fetchall()
-        elif has_tenant:
-            rows = self._conn.execute(
-                "SELECT id, kind, params, status, error, result, finished_at,"
-                " tenant_id, principal_id, owner"
-                " FROM jobs ORDER BY id DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
-        else:
-            rows = self._conn.execute(
-                "SELECT id, kind, params, status, error, result, finished_at"
-                " FROM jobs ORDER BY id DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+        scoped = tenant_id not in (None, "*")
+        sql = (
+            "SELECT id, kind, params, status, error, result, finished_at,"
+            " tenant_id, principal_id, owner FROM jobs"
+        )
+        params: list[Any] = []
+        if scoped:
+            sql += " WHERE tenant_id=?"
+            params.append(tenant_id)
+        sql += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        rows = self._conn.execute(sql, tuple(params)).fetchall()
         out: list[Job] = []
         for row in rows:
             result = _json_value(row[5], {})
@@ -319,9 +235,9 @@ class JobManager:
                     error=row[4],
                     result=result,
                     finished_at=row[6],
-                    tenant_id=str(row[7]) if has_tenant else "default",
-                    principal_id=row[8] if has_tenant else None,
-                    owner=row[9] if has_tenant else None,
+                    tenant_id=str(row[7]),
+                    principal_id=row[8],
+                    owner=row[9],
                 )
             )
         return out

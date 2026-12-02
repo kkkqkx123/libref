@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from libref.services.code.repo_ids import call_uid, entity_uid
+from libref.services.code.repo_ids import call_uid
 
 logger = logging.getLogger(__name__)
 
@@ -13,123 +13,71 @@ logger = logging.getLogger(__name__)
 def _persist_entities(
     conn, library_id: int, version_id: int, all_decls, tenant_id: str = "default"
 ) -> tuple[int, int]:
+    """Upsert declarations by natural key and sweep rows no longer declared."""
     import json as _decl_json
 
+    from libref.services.infra.tenant import normalize_tenant
+
+    ten = normalize_tenant(tenant_id)
     pending: dict[tuple[str, str], Any] = {}
     for decl in all_decls:
         pending[(decl.qualified_name, decl.kind)] = decl
-    try:
-        from libref.services.infra.tenant import normalize_tenant as _nt
-        from libref.services.infra.tenant import table_has_tenant as _htt
-
-        _has_ent = _htt(conn, "api_entities")
-        _ten = _nt(tenant_id)
-    except Exception:  # noqa: BLE001
-        _has_ent = False
-        _ten = "default"
-    if _has_ent:
-        conn.executemany(
-            "INSERT INTO api_entities(entity_uid, library_id, version_id, tenant_id,"
-            " qualified_name, kind, parent, signature, params, bases,"
-            " start_byte, end_byte, depth, file, line_start, line_end,"
-            " param_types, return_type, has_doc, macro_body_hash, macro_body_signature)"
-            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT(entity_uid) DO UPDATE SET parent=excluded.parent,"
-            " signature=excluded.signature, params=excluded.params, bases=excluded.bases,"
-            " start_byte=excluded.start_byte, end_byte=excluded.end_byte,"
-            " depth=excluded.depth, file=excluded.file, line_start=excluded.line_start,"
-            " line_end=excluded.line_end, param_types=excluded.param_types,"
-            " return_type=excluded.return_type, has_doc=excluded.has_doc,"
-            " macro_body_hash=excluded.macro_body_hash,"
-            " macro_body_signature=excluded.macro_body_signature",
-            [
-                (
-                    entity_uid(version_id, qualified_name, kind),
-                    library_id,
-                    version_id,
-                    _ten,
-                    qualified_name,
-                    kind,
-                    decl.parent,
-                    decl.signature,
-                    _decl_json.dumps(list(decl.params), ensure_ascii=False),
-                    _decl_json.dumps(list(decl.bases), ensure_ascii=False),
-                    decl.start_byte,
-                    decl.end_byte,
-                    decl.depth,
-                    decl.file,
-                    decl.line_start,
-                    decl.line_end,
-                    _decl_json.dumps(list(decl.param_types), ensure_ascii=False),
-                    decl.return_type,
-                    1 if decl.has_doc else 0,
-                    decl.macro_body_hash,
-                    decl.macro_body_signature,
-                )
-                for (qualified_name, kind), decl in pending.items()
-            ],
-        )
-    else:
-        conn.executemany(
-            "INSERT INTO api_entities(entity_uid, library_id, version_id,"
-            " qualified_name, kind, parent, signature, params, bases,"
-            " start_byte, end_byte, depth, file, line_start, line_end,"
-            " param_types, return_type, has_doc, macro_body_hash, macro_body_signature)"
-            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT(entity_uid) DO UPDATE SET parent=excluded.parent,"
-            " signature=excluded.signature, params=excluded.params, bases=excluded.bases,"
-            " start_byte=excluded.start_byte, end_byte=excluded.end_byte,"
-            " depth=excluded.depth, file=excluded.file, line_start=excluded.line_start,"
-            " line_end=excluded.line_end, param_types=excluded.param_types,"
-            " return_type=excluded.return_type, has_doc=excluded.has_doc,"
-            " macro_body_hash=excluded.macro_body_hash,"
-            " macro_body_signature=excluded.macro_body_signature",
-            [
-                (
-                    entity_uid(version_id, qualified_name, kind),
-                    library_id,
-                    version_id,
-                    qualified_name,
-                    kind,
-                    decl.parent,
-                    decl.signature,
-                    _decl_json.dumps(list(decl.params), ensure_ascii=False),
-                    _decl_json.dumps(list(decl.bases), ensure_ascii=False),
-                    decl.start_byte,
-                    decl.end_byte,
-                    decl.depth,
-                    decl.file,
-                    decl.line_start,
-                    decl.line_end,
-                    _decl_json.dumps(list(decl.param_types), ensure_ascii=False),
-                    decl.return_type,
-                    1 if decl.has_doc else 0,
-                    decl.macro_body_hash,
-                    decl.macro_body_signature,
-                )
-                for (qualified_name, kind), decl in pending.items()
-            ],
-        )
-    wanted = sorted(entity_uid(version_id, q, k) for q, k in pending)
-    keep = set(wanted)
-    existing = [
-        r[0]
-        for r in conn.execute(
-            "SELECT entity_uid FROM api_entities WHERE version_id=?", (version_id,)
+    conn.executemany(
+        "INSERT INTO api_entities(library_id, version_id, tenant_id,"
+        " qualified_name, kind, parent, signature, params, bases,"
+        " start_byte, end_byte, depth, file, line_start, line_end,"
+        " param_types, return_type, has_doc, macro_body_hash, macro_body_signature)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT(version_id, qualified_name, kind) DO UPDATE SET"
+        " parent=excluded.parent,"
+        " signature=excluded.signature, params=excluded.params, bases=excluded.bases,"
+        " start_byte=excluded.start_byte, end_byte=excluded.end_byte,"
+        " depth=excluded.depth, file=excluded.file, line_start=excluded.line_start,"
+        " line_end=excluded.line_end, param_types=excluded.param_types,"
+        " return_type=excluded.return_type, has_doc=excluded.has_doc,"
+        " macro_body_hash=excluded.macro_body_hash,"
+        " macro_body_signature=excluded.macro_body_signature",
+        [
+            (
+                library_id,
+                version_id,
+                ten,
+                qualified_name,
+                kind,
+                decl.parent,
+                decl.signature,
+                _decl_json.dumps(list(decl.params), ensure_ascii=False),
+                _decl_json.dumps(list(decl.bases), ensure_ascii=False),
+                decl.start_byte,
+                decl.end_byte,
+                decl.depth,
+                decl.file,
+                decl.line_start,
+                decl.line_end,
+                _decl_json.dumps(list(decl.param_types), ensure_ascii=False),
+                decl.return_type,
+                1 if decl.has_doc else 0,
+                decl.macro_body_hash,
+                decl.macro_body_signature,
+            )
+            for (qualified_name, kind), decl in pending.items()
+        ],
+    )
+    sweeps = [
+        (qualified_name, kind)
+        for qualified_name, kind in conn.execute(
+            "SELECT qualified_name, kind FROM api_entities WHERE version_id=?",
+            (version_id,),
         ).fetchall()
+        if (qualified_name, kind) not in pending
     ]
-    dead = [u for u in existing if u not in keep]
-    swept = 0
-    for start in range(0, len(dead), 500):
-        batch = dead[start : start + 500]
-        placeholders = ",".join("?" for _ in batch)
-        cur = conn.execute(
-            "DELETE FROM api_entities WHERE version_id=?"
-            f" AND entity_uid IN ({placeholders})",
-            (version_id, *batch),
+    if sweeps:
+        conn.executemany(
+            "DELETE FROM api_entities"
+            " WHERE version_id=? AND qualified_name=? AND kind=?",
+            [(version_id, qualified_name, kind) for qualified_name, kind in sweeps],
         )
-        swept += int(cur.rowcount or 0)
-    return len(pending), swept
+    return len(pending), len(sweeps)
 
 
 def _upsert_calls(
@@ -140,6 +88,7 @@ def _upsert_calls(
     commit_sha: str = "",
     *,
     entity_version_id: int | None = None,
+    tenant_id: str = "default",
 ) -> tuple[int, set[str]]:
     """Upsert one batch of call instances without sweeping; returns count and identity set."""
     import json as _uid_json
@@ -161,6 +110,7 @@ def _upsert_calls(
     for call in resolved:
         args_json = _uid_json.dumps(list(call.args), ensure_ascii=False)
         uid = call_uid(
+            version_id,
             call.repo,
             call.caller_file,
             call.caller,
@@ -222,6 +172,7 @@ def _upsert_calls(
                 _uid_json.dumps(list(getattr(call, "macro_conditions", []) or [])),
                 getattr(call, "macro_body_kind", "") or "",
                 getattr(call, "macro_body_signature", "") or "",
+                tenant_id,
             )
         )
         needs_review = call.confidence == "AMBIGUOUS" or (
@@ -238,9 +189,10 @@ def _upsert_calls(
             " resolve_kind, caller_entity_id, source_id, sample_id, source_role,"
             " origin_kind, in_target_api, target_status, relation_kind,"
             " macro_generated, macro_host, macro_host_file, macro_definition_line,"
-            " macro_nesting, macro_conditions, macro_body_kind, macro_body_signature)"
+            " macro_nesting, macro_conditions, macro_body_kind, macro_body_signature,"
+            " tenant_id)"
             " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
-            " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT(call_uid) DO UPDATE SET callee_entity_id=excluded.callee_entity_id,"
             " callee_name=excluded.callee_name, args=excluded.args,"
             " confidence=excluded.confidence, library_id=excluded.library_id,"
@@ -277,9 +229,9 @@ def _upsert_calls(
             )
         if pending_ids:
             conn.executemany(
-                "INSERT INTO review_status(entity_type, entity_id, status)"
-                " VALUES('call_instance', ?, 'pending')"
-                " ON CONFLICT(entity_type, entity_id) DO NOTHING",
+                "INSERT INTO call_reviews(call_instance_id, status)"
+                " VALUES(?, 'pending')"
+                " ON CONFLICT(call_instance_id) DO NOTHING",
                 [(i,) for i in pending_ids],
             )
     return len(resolved), set(wanted)
@@ -301,11 +253,6 @@ def _sweep_calls(
     for start in range(0, len(dead_rows), 500):
         swept_chunk = dead_rows[start : start + 500]
         placeholders = ",".join("?" for _ in swept_chunk)
-        conn.execute(
-            "DELETE FROM review_status WHERE entity_type='call_instance'"
-            f" AND entity_id IN ({placeholders})",
-            [i for i, _ in swept_chunk],
-        )
         delete_sql = (
             "DELETE FROM call_instances WHERE version_id=?"
             f" AND call_uid IN ({placeholders})"
@@ -360,7 +307,7 @@ def _persist_export_aliases(
         conn.executemany(
             "INSERT INTO api_export_aliases(version_id, alias, target, kind, tenant_id)"
             " VALUES(?, ?, ?, ?, ?)"
-            " ON CONFLICT(version_id, alias, target, tenant_id)"
+            " ON CONFLICT(version_id, alias, target)"
             " DO UPDATE SET kind=excluded.kind",
             rows,
         )

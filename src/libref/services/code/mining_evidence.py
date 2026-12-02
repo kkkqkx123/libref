@@ -25,8 +25,6 @@ def source_labels(conn, source_ids: set[int]) -> dict[int, dict[str, Any]]:
     """Render source role and identity for evidence without exposing secrets."""
     if not source_ids:
         return {}
-    if hasattr(conn, "table_columns") and not conn.table_columns("code_sources"):
-        return {}
     marks = ",".join("?" for _ in source_ids)
     try:
         rows = conn.execute(

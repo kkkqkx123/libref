@@ -48,7 +48,7 @@ libref/
 ```
 db/
 ├── schema.py            # 建表 DDL：libraries/versions/pages/documents/documents_fts
-│                        #   + api_entities/call_instances/seq_patterns/review_status/schema_meta 等扩展表
+│                        #   + api_entities/call_instances/seq_patterns/call_reviews/schema_meta 等扩展表
 ├── migrations.py        # 版本化迁移（可重放、失败回滚）
 ├── conn.py              # 连接管理（PRAGMA）；向量通道在 store/vec_store
 ├── contract.py          # 后端中立存储契约：MetadataSession / FulltextStore / 错误分级

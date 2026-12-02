@@ -1,8 +1,8 @@
 # 派生库表：序列模式、特征树、聚类、形态、语义标签与文档特征
 
 十一表均为按挖掘档案重建的派生数据，真源是调用实例；档案绑定版本、语料源集合与参数。同一版本可并存多个档案，
-审核冲突的行不进入构建。标签另依赖模型输出，
-缺表时读取返回空，不抛错。
+审核冲突的行不进入构建。标签另依赖模型输出。所有派生表都对挖掘档案声明级联外键，
+档案删除即连带清理，读取不再做表存在性探测——缺表是 schema 错误，直接抛出。
 
 代码侧特征语义总纲见 `docs/features/feature-mining.md`，文档侧见 `docs/features/doc-feature-mining.md`；此处只记录表结构与读写口径。
 
@@ -15,14 +15,19 @@
 | id | INTEGER PRIMARY KEY AUTOINCREMENT | 行号 |
 | library_id | INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE | 所属库 |
 | version_id | INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE | 所属版本 |
-| pattern | JSON NOT NULL | 限定名序列 |
+| pattern | JSON NOT NULL | 限定名序列，作载荷 |
+| pattern_hash | TEXT NOT NULL | 序列哈希，模式身份 |
 | support | INTEGER NOT NULL | 支持度 |
+| weighted_support | REAL NOT NULL DEFAULT 0 | 语料权重加权支持度，排序依据 |
 | is_closed | INTEGER NOT NULL DEFAULT 0 | 闭合标记，写入恒为 1 |
-| profile_id | INTEGER NOT NULL | 所属挖掘档案 |
+| profile_id | INTEGER NOT NULL REFERENCES mining_profiles(id) ON DELETE CASCADE | 所属挖掘档案 |
 | tenant_id | TEXT NOT NULL DEFAULT 'default' | 租户 |
-| UNIQUE(profile_id, pattern) | 唯一键 | 同档案模式唯一 |
+| UNIQUE(profile_id, pattern_hash) | 唯一键 | 同档案模式哈希唯一 |
 
-另有 `idx_seq_patterns_support(version_id, profile_id, support DESC)`。
+身份用哈希而不是 JSON 原文：等价序列的序列化写法差异不会再产生重复行，
+跨表（标签、文档覆盖、图查询）由 `mining.pattern_hash` 统一计算。
+索引为 `idx_seq_patterns_weighted(version_id, profile_id, weighted_support DESC)` 与
+`idx_seq_patterns_profile_weighted(profile_id, weighted_support DESC)`。
 
 ### feature_nodes
 
@@ -37,7 +42,7 @@
 | kind | TEXT NOT NULL DEFAULT 'package' | 类型 |
 | calls | INTEGER NOT NULL | 调用数 |
 | scopes | INTEGER NOT NULL | 作用域数 |
-| profile_id | INTEGER NOT NULL | 所属挖掘档案 |
+| profile_id | INTEGER NOT NULL REFERENCES mining_profiles(id) ON DELETE CASCADE | 所属挖掘档案 |
 | tenant_id | TEXT NOT NULL DEFAULT 'default' | 租户 |
 | UNIQUE(profile_id, path) | 唯一键 | 同档案路径唯一 |
 
@@ -55,7 +60,7 @@
 | member | TEXT NOT NULL | 成员限定名 |
 | size | INTEGER NOT NULL | 簇大小 |
 | representative | TEXT NOT NULL | 代表成员 |
-| profile_id | INTEGER NOT NULL | 所属挖掘档案 |
+| profile_id | INTEGER NOT NULL REFERENCES mining_profiles(id) ON DELETE CASCADE | 所属挖掘档案 |
 | tenant_id | TEXT NOT NULL DEFAULT 'default' | 租户 |
 | UNIQUE(profile_id, member) | 唯一键 | 同档案成员唯一 |
 
@@ -71,7 +76,7 @@
 | pattern_hash | TEXT NOT NULL | 模式哈希 |
 | pattern | JSON NOT NULL | 模式原文 |
 | model | TEXT NOT NULL | 模型 |
-| profile_id | INTEGER NOT NULL | 所属挖掘档案 |
+| profile_id | INTEGER NOT NULL REFERENCES mining_profiles(id) ON DELETE CASCADE | 所属挖掘档案 |
 | prompt_version | TEXT NOT NULL DEFAULT 'v1' | 提示版本 |
 | name | TEXT NOT NULL | 名称 |
 | summary | TEXT NOT NULL DEFAULT '' | 摘要 |
@@ -119,8 +124,7 @@ DELETE FROM <表> WHERE version_id=? AND profile_id=? AND <列> IN (...);   -- �
 ```sql
 -- 形态批量预取
 SELECT callee_name, args, count(*) FROM call_instances
-LEFT JOIN review_status rs ON rs.entity_type='call_instance'
-AND rs.entity_id=call_instances.id
+LEFT JOIN call_reviews rs ON rs.call_instance_id = call_instances.id
  WHERE version_id IN (...) AND callee_name IN (...)
  AND (rs.status IS NULL OR rs.status != 'conflict')
  [AND (call_instances.confidence != 'AMBIGUOUS' OR rs.status='approved')]
@@ -146,7 +150,7 @@ related_apis=excluded.related_apis, updated_at=datetime('now');
 有过滤时游标提前停：
 
 ```sql
-SELECT pattern, support FROM seq_patterns
+SELECT pattern, weighted_support FROM seq_patterns
  WHERE profile_id IN (...)
  ORDER BY support DESC, pattern [LIMIT ?];
 ```
@@ -186,7 +190,7 @@ summary, category_path, workflow, related_apis, updated_at
 | id | INTEGER PRIMARY KEY AUTOINCREMENT | 行号 |
 | library_id | INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE | 所属库 |
 | version_id | INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE | 所属版本 |
-| profile_id | INTEGER NOT NULL | 所属挖掘档案 |
+| profile_id | INTEGER NOT NULL REFERENCES mining_profiles(id) ON DELETE CASCADE | 所属挖掘档案 |
 | facet | TEXT NOT NULL | 维度名：实参形态、调用形态、调用序位、组合、守卫 |
 | facet_key | TEXT NOT NULL | 维度加取值拼接键，写入与清理用 |
 | value | TEXT NOT NULL | 维度取值 |
@@ -204,7 +208,7 @@ summary, category_path, workflow, related_apis, updated_at
 | id | INTEGER PRIMARY KEY AUTOINCREMENT | 行号 |
 | library_id | INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE | 所属库 |
 | version_id | INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE | 所属版本 |
-| profile_id | INTEGER NOT NULL | 所属挖掘档案 |
+| profile_id | INTEGER NOT NULL REFERENCES mining_profiles(id) ON DELETE CASCADE | 所属挖掘档案 |
 | cluster_key | TEXT NOT NULL | 成员排序哈希，幂等键一部分 |
 | members | JSON NOT NULL | 成员限定名 |
 | model | TEXT NOT NULL | 模型 |

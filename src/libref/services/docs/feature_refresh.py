@@ -73,14 +73,6 @@ def _setting(settings, name: str, default):
     return default
 
 
-def _table_ready(conn, name: str) -> bool:
-    try:
-        conn.execute(f"SELECT 1 FROM {name} LIMIT 0").fetchone()
-    except Exception:  # noqa: BLE001 — absent derived table is an empty result
-        return False
-    return True
-
-
 def _load_blocks(conn, version_id: int, tenant_id: str) -> list[DocBlock]:
     sql = "SELECT id, url, content, metadata FROM documents WHERE version_id=?"
     params: list[Any] = [version_id]
@@ -639,18 +631,6 @@ def refresh_doc_features(
         wanted = {"coverage", "consistency"}
     else:
         wanted = {scope}
-    needed_tables = ["doc_features", "doc_api_links"]
-    if "coverage" in wanted or "consistency" in wanted:
-        needed_tables.extend(
-            [
-                "doc_pattern_coverage",
-                "doc_consistency",
-                "doc_feature_node_links",
-            ]
-        )
-    if any(not _table_ready(conn, name) for name in needed_tables):
-        return counts
-
     catalog = LibraryService(conn)
     if ecosystem is None:
         library_id, version_id = catalog.ensure_library_version(library, version)
@@ -662,15 +642,15 @@ def refresh_doc_features(
         version_id, tenant_id=tenant_id
     )
     try:
+        derived = bool({"coverage", "consistency"} & wanted)
         for table in _DELETE_ORDER:
-            if table not in needed_tables and table not in (
-                "doc_api_links",
-                "doc_features",
-            ):
-                continue
-            if table == "doc_api_links" and "links" not in wanted:
-                continue
-            if table == "doc_features" and "structure" not in wanted:
+            if table == "doc_api_links":
+                if "links" not in wanted:
+                    continue
+            elif table == "doc_features":
+                if "structure" not in wanted:
+                    continue
+            elif not derived:
                 continue
             conn.execute(f"DELETE FROM {table} WHERE version_id=?", (version_id,))
 

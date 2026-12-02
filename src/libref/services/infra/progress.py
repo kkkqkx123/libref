@@ -17,26 +17,8 @@ CODE_KIND = "code"
 
 
 def ensure_progress_table(conn: MetadataSession) -> None:
+    """Create the progress table; the script is idempotent."""
     conn.executescript(PROGRESS_SQL)
-    if hasattr(conn, "table_columns"):
-        cols = conn.table_columns("ingest_progress")
-    else:
-        cols = {
-            row[1]
-            for row in conn.execute("PRAGMA table_info(ingest_progress)").fetchall()
-        }
-    if "vector_done" not in cols:
-        conn.execute(
-            "ALTER TABLE ingest_progress ADD COLUMN vector_done INTEGER NOT NULL DEFAULT 0"
-        )
-    if "pending" not in cols:
-        conn.execute(
-            "ALTER TABLE ingest_progress ADD COLUMN pending TEXT NOT NULL DEFAULT '[]'"
-        )
-    if "visited" not in cols:
-        conn.execute(
-            "ALTER TABLE ingest_progress ADD COLUMN visited TEXT NOT NULL DEFAULT '[]'"
-        )
     conn.commit()
 
 

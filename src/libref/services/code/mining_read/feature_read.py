@@ -34,21 +34,6 @@ class FeatureReader:
 
         def __getattr__(self, name: str) -> Any: ...
 
-    def _label_has_support(self) -> bool:
-        try:
-            if hasattr(self._conn, "table_columns"):
-                cols = self._conn.table_columns("pattern_labels")
-            else:
-                cols = {
-                    str(row[1])
-                    for row in self._conn.execute(
-                        "PRAGMA table_info(pattern_labels)"
-                    ).fetchall()
-                }
-        except Exception:  # noqa: BLE001 -- optional table may be absent
-            return False
-        return bool(cols) and "support" in set(cols)
-
     def list_labels(
         self,
         library: str | None = None,
@@ -75,28 +60,18 @@ class FeatureReader:
         if not pids:
             return []
         placeholders = ",".join("?" for _ in pids)
-        if hasattr(self._conn, "table_columns") and not self._conn.table_columns(
-            "pattern_labels"
-        ):
-            return []
-        has_support = self._label_has_support()
-        support_col = ", support" if has_support else ""
         order_tail = (
             " ORDER BY support DESC, updated_at DESC, pattern_hash, model, prompt_version"
-            if has_support and order_by_support
+            if order_by_support
             else " ORDER BY updated_at DESC, pattern_hash, model, prompt_version"
         )
-        try:
-            rows = self._conn.execute(
-                "SELECT profile_id, pattern, pattern_hash, model, prompt_version, name,"
-                f" summary, category_path, workflow, related_apis, updated_at{support_col}"
-                " FROM pattern_labels"
-                f" WHERE profile_id IN ({placeholders})" + order_tail,
-                tuple(pids),
-            ).fetchall()
-        except Exception:  # noqa: BLE001 -- labels are an optional derived table
-            return []
-        support_idx = 11 if has_support else None
+        rows = self._conn.execute(
+            "SELECT profile_id, pattern, pattern_hash, model, prompt_version, name,"
+            " summary, category_path, workflow, related_apis, updated_at, support"
+            " FROM pattern_labels"
+            f" WHERE profile_id IN ({placeholders})" + order_tail,
+            tuple(pids),
+        ).fetchall()
         out = []
         seen: set[str] = set()
         for row in rows:
@@ -110,7 +85,7 @@ class FeatureReader:
             cat = row[7]
             workflow_val = row[8]
             related = row[9]
-            stored_support = int(row[support_idx]) if support_idx is not None else 0
+            stored_support = int(row[11] or 0)
             if str(phash) in seen:
                 continue
             seen.add(str(phash))
@@ -272,7 +247,7 @@ class FeatureReader:
     def _load_facet_rows(
         self, pids: list[int], facet: str | None = None
     ) -> list[dict[str, Any]]:
-        if not pids or not self._table_present("feature_facets"):
+        if not pids:
             return []
         placeholders = ",".join("?" for _ in pids)
         params: list[Any] = list(pids)
@@ -431,8 +406,6 @@ class FeatureReader:
         else:
             pids, _sources, profiles = _profile_context(self._conn, vids, profile)
         if not pids:
-            return []
-        if not self._table_present("cluster_labels"):
             return []
         placeholders = ",".join("?" for _ in pids)
         rows = self._conn.execute(

@@ -7,6 +7,7 @@ import pytest
 
 from libref.chunking import Chunk
 from libref.llm import LlmConfigError, build_chat_fn
+from libref.mining import pattern_hash
 from libref.services.docs.answer import answer_query
 from libref.store.document_store import DocumentStore
 from tests.conftest import make_settings, seed_library_version
@@ -169,8 +170,13 @@ def _seed_entity_docs(conn) -> None:
     ):
         conn.execute(
             "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
-            " support, is_closed) VALUES(1, 1, ?, ?, ?, 1)",
-            (pid, payload, support),
+            " pattern_hash, support, is_closed) VALUES(1, 1, ?, ?, ?, ?, 1)",
+            (
+                pid,
+                payload,
+                pattern_hash(_json.loads(payload)),
+                support,
+            ),
         )
     conn.commit()
 

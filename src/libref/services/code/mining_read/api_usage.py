@@ -104,8 +104,8 @@ class ApiUsageReader:
         sql = (
             "SELECT callee_name, count(*), "
             f"count(DISTINCT call_instances.scope) "
-            "FROM call_instances LEFT JOIN review_status rs "
-            "ON rs.entity_type='call_instance' AND rs.entity_id=call_instances.id "
+            "FROM call_instances LEFT JOIN call_reviews rs "
+            "ON rs.call_instance_id = call_instances.id "
             f"WHERE version_id IN ({placeholders}) AND call_instances.in_target_api=1"
             f"{source_filt}{extra} "
             "GROUP BY callee_name ORDER BY count(*) DESC, callee_name"
@@ -154,8 +154,8 @@ class ApiUsageReader:
         )
         source_filt, source_params = _source_scope_sql(sources)
         rows = self._conn.execute(
-            "SELECT args, count(*) FROM call_instances LEFT JOIN review_status rs "
-            "ON rs.entity_type='call_instance' AND rs.entity_id=call_instances.id "
+            "SELECT args, count(*) FROM call_instances LEFT JOIN call_reviews rs "
+            "ON rs.call_instance_id = call_instances.id "
             f"WHERE version_id IN ({placeholders}) AND callee_name = ? "
             f"AND call_instances.in_target_api=1{source_filt}{extra} "
             "GROUP BY args ORDER BY count(*) DESC LIMIT ?",
@@ -226,13 +226,13 @@ class ApiUsageReader:
         rows = self._conn.execute(
             "WITH target(s) AS ("
             f" SELECT DISTINCT call_instances.scope"
-            " FROM call_instances LEFT JOIN review_status rt "
-            "ON rt.entity_type='call_instance' AND rt.entity_id=call_instances.id"
+            " FROM call_instances LEFT JOIN call_reviews rt "
+            "ON rt.call_instance_id = call_instances.id"
             f" WHERE version_id IN ({placeholders}) AND callee_name = ?{source_t}{target_extra_t}{extra_t} {tconf})"
             " SELECT c.callee_name,"
             f" count(DISTINCT c.scope),"
-            " count(*) FROM call_instances c LEFT JOIN review_status rc "
-            "ON rc.entity_type='call_instance' AND rc.entity_id=c.id"
+            " count(*) FROM call_instances c LEFT JOIN call_reviews rc "
+            "ON rc.call_instance_id = c.id"
             f" JOIN target t ON c.scope = t.s"
             f" WHERE c.version_id IN ({placeholders}) AND c.callee_name != ?{source_c}{target_extra_c}{extra_c} {conf}"
             " GROUP BY c.callee_name"
@@ -304,12 +304,12 @@ class ApiUsageReader:
         rows = self._conn.execute(
             "WITH target(api, s) AS ("
             f" SELECT DISTINCT call_instances.callee_name, call_instances.scope"
-            " FROM call_instances LEFT JOIN review_status rt "
-            "ON rt.entity_type='call_instance' AND rt.entity_id=call_instances.id"
+            " FROM call_instances LEFT JOIN call_reviews rt "
+            "ON rt.call_instance_id = call_instances.id"
             f" WHERE version_id IN ({placeholders}) AND callee_name IN ({marks}){source_t}{extra_t} AND call_instances.in_target_api=1 {tconf})"
             " SELECT t.api, c.callee_name, count(DISTINCT c.scope), count(*)"
-            " FROM call_instances c LEFT JOIN review_status rc "
-            "ON rc.entity_type='call_instance' AND rc.entity_id=c.id"
+            " FROM call_instances c LEFT JOIN call_reviews rc "
+            "ON rc.call_instance_id = c.id"
             " JOIN target t ON c.scope = t.s"
             f" WHERE c.version_id IN ({placeholders}){source_c}{extra_c} AND c.in_target_api=1 {conf}"
             " GROUP BY t.api, c.callee_name"
@@ -417,11 +417,11 @@ class ApiUsageReader:
             )
         hit_rows = self._conn.execute(
             f"SELECT h.scope, h.callee_name"
-            " FROM call_instances h LEFT JOIN review_status rh"
-            " ON rh.entity_type='call_instance' AND rh.entity_id=h.id"
+            " FROM call_instances h LEFT JOIN call_reviews rh"
+            " ON rh.call_instance_id = h.id"
             f" JOIN (SELECT h2.scope AS hk"
-            " FROM call_instances h2 LEFT JOIN review_status rh2"
-            " ON rh2.entity_type='call_instance' AND rh2.entity_id=h2.id"
+            " FROM call_instances h2 LEFT JOIN call_reviews rh2"
+            " ON rh2.call_instance_id = h2.id"
             f" WHERE h2.version_id IN ({placeholders}) AND h2.callee_name IN ({placeholders_w}) AND h2.in_target_api=1{_src_h2}{_extra_h2} {inner_conf}"
             " GROUP BY hk"
             f" HAVING COUNT(DISTINCT h2.callee_name) = {len(wanted)})"
@@ -444,8 +444,7 @@ class ApiUsageReader:
                 slot["scopes"] += 1
         rows = self._conn.execute(
             "SELECT callee_name, count(*) FROM call_instances"
-            " LEFT JOIN review_status rs ON rs.entity_type='call_instance'"
-            " AND rs.entity_id=call_instances.id"
+            " LEFT JOIN call_reviews rs ON rs.call_instance_id = call_instances.id"
             f" WHERE version_id IN ({placeholders}) AND call_instances.in_target_api=1{_src_tot}{_extra_tot} {conf}"
             " GROUP BY callee_name",
             (*vids, *_scope_ids, *_params_tot),
@@ -516,7 +515,7 @@ class ApiUsageReader:
         from libref.mining.facets import FACET_ARG_SHAPE
 
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
-        if not vids or not self._table_present("feature_facets"):
+        if not vids:
             return {}
         pids, _sources, _profiles = _profile_context(self._conn, vids, profile)
         if not pids:

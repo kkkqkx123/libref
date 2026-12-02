@@ -26,7 +26,7 @@ services/
 3. **分批解析持久化**（repo_resolve）：`resolve_calls` 解析调用 → upsert call_instances → code_search 时写源码 chunk → 向量同步后才 `advance_progress` 推进游标（**sync-then-mark**：崩溃后 resume 重放该批，游标永不越过未同步的向量）。
 4. **收尾**：`_sweep_calls` 清消失的调用；清单身份校验与 `repo_dependencies` 写入；源码页面 sweep；最终 `sync_vectors` 校验；清除断点游标。
 
-稳定标识：`entity_uid`/`call_uid`（语义键哈希）是 upsert 幂等键。持久化原语（repo_persist）负责实体 upsert + 版本内集合差 sweep（500/批）。
+稳定标识：声明以（版本、限定名、类型）自然键为 upsert 冲突目标，调用以覆盖版本的 `call_uid` 语义键哈希为幂等键。持久化原语（repo_persist）负责实体 upsert + 版本内集合差 sweep。
 
 ### code 侧 — 挖掘刷新（mining_refresh/）
 

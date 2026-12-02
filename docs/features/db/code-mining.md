@@ -7,7 +7,7 @@
 | 列 | 类型与约束 | 说明 |
 |---|---|---|
 | id | INTEGER PRIMARY KEY AUTOINCREMENT | 行号 |
-| entity_uid | TEXT NOT NULL UNIQUE | 语义哈希，版本加限定名加类型 |
+| 自然键 | UNIQUE(version_id, qualified_name, kind) | 声明身份，同时是 upsert 冲突目标 |
 | library_id | INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE | 所属库 |
 | version_id | INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE | 所属版本 |
 | qualified_name | TEXT NOT NULL | 限定名 |
@@ -147,11 +147,11 @@
 声明与调用均批量幂等写入，冲突时更新除身份外全部字段：
 
 ```sql
-INSERT INTO api_entities(entity_uid, library_id, version_id,
+INSERT INTO api_entities(library_id, version_id,
 qualified_name, kind, parent, signature, params, bases,
 start_byte, end_byte, depth, file, line_start, line_end,
 param_types, return_type, has_doc) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(entity_uid) DO UPDATE SET parent=excluded.parent,
+ON CONFLICT(version_id, qualified_name, kind) DO UPDATE SET parent=excluded.parent,
 signature=excluded.signature, params=excluded.params, bases=excluded.bases,
 start_byte=excluded.start_byte, end_byte=excluded.end_byte,
 depth=excluded.depth, file=excluded.file, line_start=excluded.line_start,
@@ -178,16 +178,15 @@ resolve_kind=excluded.resolve_kind, caller_entity_id=excluded.caller_entity_id;
 实体失效按版本读存活集合，差集分批删除并计数：
 
 ```sql
-SELECT entity_uid FROM api_entities WHERE version_id=?;   -- 内存求差
-DELETE FROM api_entities WHERE version_id=? AND entity_uid IN (...);  -- 每批五百
+SELECT qualified_name, kind FROM api_entities WHERE version_id=?;  -- 内存求差
+DELETE FROM api_entities WHERE version_id=? AND qualified_name=? AND kind=?;
 ```
 
 调用失效同样先读后删，附带清理其待审行：
 
 ```sql
 SELECT id, call_uid FROM call_instances WHERE version_id=?;   -- 内存求差
-DELETE FROM review_status WHERE entity_type='call_instance'
-AND entity_id IN (...);   -- 每批五百
+DELETE FROM call_reviews WHERE call_instance_id IN (...);   -- 每批五百
 DELETE FROM call_instances WHERE version_id=? AND call_uid IN (...);  -- 每批五百
 ```
 
@@ -195,7 +194,7 @@ DELETE FROM call_instances WHERE version_id=? AND call_uid IN (...);  -- 每批�
 
 ```sql
 SELECT id FROM call_instances WHERE call_uid IN (...);   -- 每批五百
-INSERT INTO review_status(entity_type, entity_id, status)
+INSERT INTO call_reviews(call_instance_id, status)
 VALUES('call_instance', ?, 'pending')
 ON CONFLICT(entity_type, entity_id) DO NOTHING;
 ```
@@ -233,7 +232,7 @@ DELETE FROM pages WHERE id=?;   -- 逐页，先收文档标识
 ```sql
 SELECT callee_name, count(*),
 count(DISTINCT <作用域表达式>)
-FROM call_instances LEFT JOIN review_status rs
+FROM call_instances LEFT JOIN call_reviews rs
 ON rs.entity_type='call_instance' AND rs.entity_id=call_instances.id
 WHERE version_id IN (...) AND (rs.status IS NULL OR rs.status != 'conflict')
 [AND (call_instances.confidence != 'AMBIGUOUS' OR rs.status='approved')]
@@ -243,7 +242,7 @@ GROUP BY callee_name ORDER BY count(*) DESC, callee_name [LIMIT ?];
 实参形态按接口加实参原文分组计数倒序：
 
 ```sql
-SELECT args, count(*) FROM call_instances LEFT JOIN review_status rs
+SELECT args, count(*) FROM call_instances LEFT JOIN call_reviews rs
 ON rs.entity_type='call_instance' AND rs.entity_id=call_instances.id
 WHERE version_id IN (...) AND callee_name = ? [AND ...]
 GROUP BY args ORDER BY count(*) DESC LIMIT ?;
@@ -254,12 +253,12 @@ GROUP BY args ORDER BY count(*) DESC LIMIT ?;
 ```sql
 WITH target(s) AS (
  SELECT DISTINCT <作用域表达式>
- FROM call_instances LEFT JOIN review_status rt
+ FROM call_instances LEFT JOIN call_reviews rt
  ON rt.entity_type='call_instance' AND rt.entity_id=call_instances.id
  WHERE version_id IN (...) AND callee_name = ? [AND ...])
  SELECT c.callee_name,
  count(DISTINCT <c 作用域表达式>),
- count(*) FROM call_instances c LEFT JOIN review_status rc
+ count(*) FROM call_instances c LEFT JOIN call_reviews rc
  ON rc.entity_type='call_instance' AND rc.entity_id=c.id
  JOIN target t ON <c 作用域表达式> = t.s
  WHERE c.version_id IN (...) AND c.callee_name != ? [AND ...]
@@ -272,10 +271,10 @@ WITH target(s) AS (
 
 ```sql
 SELECT <h 作用域表达式>, h.callee_name
-FROM call_instances h LEFT JOIN review_status rh
+FROM call_instances h LEFT JOIN call_reviews rh
 ON rh.entity_type='call_instance' AND rh.entity_id=h.id
  JOIN (SELECT <h2 作用域表达式> AS hk
- FROM call_instances h2 LEFT JOIN review_status rh2
+ FROM call_instances h2 LEFT JOIN call_reviews rh2
  ON rh2.entity_type='call_instance' AND rh2.entity_id=h2.id
  WHERE h2.version_id IN (...) AND h2.callee_name IN (...) [AND ...]
  GROUP BY hk
@@ -284,8 +283,7 @@ ON rh.entity_type='call_instance' AND rh.entity_id=h.id
  WHERE h.version_id IN (...) [AND ...];
 
 SELECT callee_name, count(*) FROM call_instances
-LEFT JOIN review_status rs ON rs.entity_type='call_instance'
-AND rs.entity_id=call_instances.id
+LEFT JOIN call_reviews rs ON rs.call_instance_id = call_instances.id
  WHERE version_id IN (...) [AND ...]
  GROUP BY callee_name;
 ```
@@ -295,7 +293,7 @@ AND rs.entity_id=call_instances.id
 
 ```sql
 SELECT <作用域表达式>
-FROM call_instances ci LEFT JOIN review_status rs
+FROM call_instances ci LEFT JOIN call_reviews rs
 ON rs.entity_type='call_instance' AND rs.entity_id=ci.id
  WHERE ci.version_id IN (...)
  AND ci.callee_name IN (...) [AND ...]
@@ -306,7 +304,7 @@ ON rs.entity_type='call_instance' AND rs.entity_id=ci.id
 SELECT ci.version_id, l.name, v.version, ci.caller_file, ci.caller,
 ci.callee_name, ci.args, ci.line_start, ci.line_end, ci.confidence,
 ci.call_order, ci.start_byte, ci.id
- FROM call_instances ci LEFT JOIN review_status rs
+ FROM call_instances ci LEFT JOIN call_reviews rs
 ON rs.entity_type='call_instance' AND rs.entity_id=ci.id
  JOIN versions v ON v.id = ci.version_id
  JOIN libraries l ON l.id = v.library_id

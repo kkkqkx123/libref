@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from libref.mining import pattern_hash
 from libref.services.docs.doc_insight import DocInsightService
 from libref.services.docs.feature_refresh import refresh_doc_features
 from libref.services.infra.jobs import DOC_FEATURE_KIND
@@ -45,9 +46,9 @@ def _seed(conn, ecosystem="custom"):
     ).fetchone()[0]
     for entity_id, name in ((1, "demo.Client.connect"), (2, "demo.Client.close")):
         conn.execute(
-            "INSERT INTO api_entities(entity_uid, library_id, version_id, qualified_name, kind)"
-            " VALUES(?,?,?,?,'function')",
-            (f"uid-{entity_id}", library_id, version_id, name),
+            "INSERT INTO api_entities(library_id, version_id, qualified_name, kind)"
+            " VALUES(?,?,?,'function')",
+            (library_id, version_id, name),
         )
     for order, entity_id, name in (
         (1, 1, "demo.Client.connect"),
@@ -74,13 +75,14 @@ def _seed(conn, ecosystem="custom"):
 
     profile = resolve_profile(conn, version_id=version_id, tenant_id="default")
     conn.execute(
-        "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern, support, is_closed)"
-        " VALUES(?,?,?,?,?,1)",
+        "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
+        " pattern_hash, support, is_closed) VALUES(?,?,?,?,?,?,1)",
         (
             library_id,
             version_id,
             profile["id"],
             json.dumps(["demo.Client.connect", "demo.Client.close"]),
+            pattern_hash(["demo.Client.connect", "demo.Client.close"]),
             3,
         ),
     )
@@ -161,8 +163,7 @@ def test_conflict_call_and_deleted_page_leave_no_edges(conn, monkeypatch, tmp_pa
         ).fetchall()
     ]
     conn.executemany(
-        "INSERT INTO review_status(entity_type, entity_id, status)"
-        " VALUES('call_instance', ?, 'conflict')",
+        "INSERT INTO call_reviews(call_instance_id, status) VALUES(?, 'conflict')",
         [(call_id,) for call_id in call_ids],
     )
     conn.commit()
@@ -268,8 +269,8 @@ def test_entity_source_binding_resolves_snippets_without_copying_entities(conn):
     catalog = LibraryService(conn)
     _library_id, source_id = catalog.ensure_library_version("bound", "1.0", "go")
     cursor = conn.execute(
-        "INSERT INTO api_entities(entity_uid, library_id, version_id, qualified_name, kind)"
-        " VALUES('bound-source', ?, ?, 'example.com.demo.Client.Connect', 'method')",
+        "INSERT INTO api_entities(library_id, version_id, qualified_name, kind)"
+        " VALUES(?, ?, 'example.com.demo.Client.Connect', 'method')",
         (_library_id, source_id),
     )
     entity_id = int(cursor.lastrowid)

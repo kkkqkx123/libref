@@ -108,9 +108,9 @@ def test_stdlib_calls_excluded_from_mining_by_default(conn):
     library_id, version_id = LibraryService(conn).ensure_library_version("demo", "0.1")
     for name in ("rte_eth_rx_burst", "rte_eth_tx_burst"):
         conn.execute(
-            "INSERT INTO api_entities(entity_uid, library_id, version_id,"
-            " qualified_name, kind) VALUES(?, ?, ?, ?, 'function')",
-            (f"uid:{name}", library_id, version_id, name),
+            "INSERT INTO api_entities(library_id, version_id,"
+            " qualified_name, kind) VALUES(?, ?, ?, 'function')",
+            (library_id, version_id, name),
         )
     code = (
         "void use(void) {\n"

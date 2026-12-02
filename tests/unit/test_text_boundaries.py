@@ -142,11 +142,20 @@ def test_pattern_evidence_marks_gaps_and_hits(monkeypatch, tmp_path):
         " params TEXT DEFAULT '{}')"
     )
     conn.execute(
+        "CREATE TABLE code_sources(id INTEGER PRIMARY KEY, version_id INTEGER,"
+        " source_key TEXT, source_role TEXT, source_url TEXT, commit_sha TEXT,"
+        " target_filter TEXT, weight REAL)"
+    )
+    conn.execute(
         "INSERT INTO mining_profiles(id, version_id, name, source_ids, fingerprint)"
         " VALUES(1, 1, 'usage', '[7]', 'fp')"
     )
     conn.execute(
-        "CREATE TABLE review_status(entity_type TEXT, entity_id INTEGER, status TEXT)"
+        "CREATE TABLE call_reviews(call_instance_id INTEGER PRIMARY KEY, status TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE api_entities(id INTEGER PRIMARY KEY, version_id INTEGER,"
+        " qualified_name TEXT, kind TEXT)"
     )
     conn.execute("INSERT INTO libraries(id, name) VALUES(1, 'docs')")
     conn.execute("INSERT INTO versions(id, library_id, version) VALUES(1, 1, '1.0')")

@@ -178,9 +178,9 @@ def _seed_entities(
     for index, entity in enumerate(cases["entities"], start=1):
         name = str(entity["qualified_name"])
         conn.execute(
-            "INSERT INTO api_entities(entity_uid, library_id, version_id, qualified_name,"
-            " kind) VALUES(?,?,?,?,?)",
-            (f"uid-{version_id}-{index}", library_id, version_id, name, entity["kind"]),
+            "INSERT INTO api_entities(library_id, version_id, qualified_name, kind)"
+            " VALUES(?,?,?,?)",
+            (library_id, version_id, name, entity["kind"]),
         )
         out[name] = int(conn.execute("SELECT last_insert_rowid()").fetchone()[0])
     conn.commit()
@@ -188,13 +188,14 @@ def _seed_entities(
 
 
 def _seed_patterns(conn, version_id: int, cases: dict) -> None:
+    from libref.mining import pattern_hash
     from libref.services.code.usage_sources import resolve_profile
 
     profile = resolve_profile(conn, version_id=version_id, tenant_id="default")
     for row in cases["patterns"]:
         conn.execute(
-            "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern, support,"
-            " is_closed) VALUES(?,?,?,?,?,1)",
+            "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
+            " pattern_hash, support, is_closed) VALUES(?,?,?,?,?,?,1)",
             (
                 conn.execute(
                     "SELECT library_id FROM versions WHERE id=?", (version_id,)
@@ -202,6 +203,7 @@ def _seed_patterns(conn, version_id: int, cases: dict) -> None:
                 version_id,
                 profile["id"],
                 json.dumps(row["pattern"], ensure_ascii=False),
+                pattern_hash(list(row["pattern"])),
                 int(row["support"]),
             ),
         )

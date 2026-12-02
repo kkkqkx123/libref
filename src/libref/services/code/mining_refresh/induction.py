@@ -5,34 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 
-def _table_ready(conn, name: str) -> bool:
-    if hasattr(conn, "table_columns"):
-        return bool(conn.table_columns(name))
-    try:
-        conn.execute(f"SELECT 1 FROM {name} LIMIT 1").fetchone()
-    except Exception:  # noqa: BLE001 -- optional derived table on either backend
-        return False
-    return True
-
-
-def _label_table_ready(conn) -> bool:
-    return _table_ready(conn, "pattern_labels")
-
-
-def _label_has_support(conn) -> bool:
-    try:
-        if hasattr(conn, "table_columns"):
-            cols = conn.table_columns("pattern_labels")
-        else:
-            cols = {
-                row[1]
-                for row in conn.execute("PRAGMA table_info(pattern_labels)").fetchall()
-            }
-    except Exception:  # noqa: BLE001 -- optional table may be absent
-        return False
-    return bool(cols) and "support" in set(cols)
-
-
 async def induce_labels(
     conn,
     settings,
@@ -73,8 +45,6 @@ async def induce_labels(
             resolve_chat = None
     if resolve_chat is None:
         raise LlmConfigError("chat is not enabled: enable chat and set an api key")
-    if not _label_table_ready(conn):
-        return {"disabled": True, "reason": "missing table", "labeled": 0}
     catalog = LibraryService(conn)
     if ecosystem is not None:
         library_id, version_id = catalog.ensure_library_version(
@@ -192,8 +162,7 @@ async def induce_labels(
             try:
                 shape_rows = conn.execute(
                     "SELECT callee_name, args, count(*) FROM call_instances"
-                    " LEFT JOIN review_status rs ON rs.entity_type='call_instance'"
-                    " AND rs.entity_id=call_instances.id"
+                    " LEFT JOIN call_reviews rs ON rs.call_instance_id=call_instances.id"
                     f" WHERE version_id IN ({in_v}) AND callee_name IN ({in_a})"
                     f" AND in_target_api=1 {source_filter} AND {shape_filter}"
                     " GROUP BY callee_name, args ORDER BY callee_name, 3 DESC",
@@ -266,56 +235,31 @@ async def induce_labels(
             failed += 1
             continue
         support = int(entry.get("support", 1) or 1)
-        if _label_has_support(conn):
-            conn.execute(
-                "INSERT INTO pattern_labels(library_id, version_id, profile_id, pattern_hash,"
-                " pattern, model, prompt_version, name, summary, category_path, workflow,"
-                " related_apis, support) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                " ON CONFLICT(profile_id, pattern_hash, model, prompt_version) DO UPDATE SET"
-                " pattern=excluded.pattern, name=excluded.name, summary=excluded.summary,"
-                " category_path=excluded.category_path, workflow=excluded.workflow,"
-                " related_apis=excluded.related_apis, support=excluded.support,"
-                " updated_at=datetime('now')",
-                (
-                    library_id,
-                    version_id,
-                    profile_id,
-                    phash,
-                    _json.dumps(names, ensure_ascii=False),
-                    model,
-                    prompt_version,
-                    label.name,
-                    label.summary,
-                    _json.dumps(label.category_path, ensure_ascii=False),
-                    label.workflow,
-                    _json.dumps(label.related_apis, ensure_ascii=False),
-                    support,
-                ),
-            )
-        else:
-            conn.execute(
-                "INSERT INTO pattern_labels(library_id, version_id, profile_id, pattern_hash,"
-                " pattern, model, prompt_version, name, summary, category_path, workflow,"
-                " related_apis) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                " ON CONFLICT(profile_id, pattern_hash, model, prompt_version) DO UPDATE SET"
-                " pattern=excluded.pattern, name=excluded.name, summary=excluded.summary,"
-                " category_path=excluded.category_path, workflow=excluded.workflow,"
-                " related_apis=excluded.related_apis, updated_at=datetime('now')",
-                (
-                    library_id,
-                    version_id,
-                    profile_id,
-                    phash,
-                    _json.dumps(names, ensure_ascii=False),
-                    model,
-                    prompt_version,
-                    label.name,
-                    label.summary,
-                    _json.dumps(label.category_path, ensure_ascii=False),
-                    label.workflow,
-                    _json.dumps(label.related_apis, ensure_ascii=False),
-                ),
-            )
+        conn.execute(
+            "INSERT INTO pattern_labels(library_id, version_id, profile_id, pattern_hash,"
+            " pattern, model, prompt_version, name, summary, category_path, workflow,"
+            " related_apis, support) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(profile_id, pattern_hash, model, prompt_version) DO UPDATE SET"
+            " pattern=excluded.pattern, name=excluded.name, summary=excluded.summary,"
+            " category_path=excluded.category_path, workflow=excluded.workflow,"
+            " related_apis=excluded.related_apis, support=excluded.support,"
+            " updated_at=datetime('now')",
+            (
+                library_id,
+                version_id,
+                profile_id,
+                phash,
+                _json.dumps(names, ensure_ascii=False),
+                model,
+                prompt_version,
+                label.name,
+                label.summary,
+                _json.dumps(label.category_path, ensure_ascii=False),
+                label.workflow,
+                _json.dumps(label.related_apis, ensure_ascii=False),
+                support,
+            ),
+        )
         labeled += 1
         if labeled % batch_size == 0:
             conn.commit()
@@ -368,8 +312,6 @@ async def induce_cluster_labels(
     from libref.services.code.mining_read import MiningReadService
     from libref.services.registry.libraries import LibraryService
 
-    if not _table_ready(conn, "cluster_labels"):
-        return {"disabled": True, "labeled": 0, "failed": 0, "skipped": 0}
     if not bool(setting_or_default(settings, "induction_enabled")):
         return {"disabled": True, "labeled": 0, "failed": 0, "skipped": 0}
     resolve_chat = chat

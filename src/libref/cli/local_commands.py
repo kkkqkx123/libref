@@ -30,7 +30,7 @@ def _parse_json_object(raw: str | None, field: str) -> dict | None:
     except ValueError as exc:
         raise ValueError(f"invalid {field} JSON: {exc}") from exc
     if not isinstance(parsed, dict):
-        raise ValueError(f"invalid {field} JSON: object required")
+        raise TypeError(f"invalid {field} JSON: object required")
     return parsed
 
 

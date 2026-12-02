@@ -19,14 +19,6 @@ class DocInsightService:
         self._conn = conn
         self._settings = settings
 
-    @staticmethod
-    def _table_ready(conn, name: str) -> bool:
-        try:
-            conn.execute(f"SELECT 1 FROM {name} LIMIT 0").fetchone()
-        except Exception:  # noqa: BLE001 — a missing derived table reads as empty
-            return False
-        return True
-
     def _version_id(
         self,
         library: str,
@@ -134,8 +126,6 @@ class DocInsightService:
         document_id: int | None = None,
         limit: int = 50,
     ) -> list[dict[str, Any]]:
-        if not self._table_ready(self._conn, "doc_features"):
-            return []
         sql = "SELECT document_id, facet, value FROM doc_features WHERE version_id=?"
         params: list[Any] = [version_id]
         if document_id is not None:
@@ -173,8 +163,6 @@ class DocInsightService:
         document_id: int | None = None,
         limit: int = 50,
     ) -> list[dict[str, Any]]:
-        if not self._table_ready(self._conn, "doc_api_links"):
-            return []
         sql = (
             "SELECT l.document_id, l.api_entity_id, ae.qualified_name,"
             " l.match_kind, l.confidence, l.evidence FROM doc_api_links l"
@@ -189,19 +177,18 @@ class DocInsightService:
             params.append(api)
         sql += " ORDER BY l.document_id, ae.qualified_name"
         nodes: dict[tuple[int, int], set[str]] = {}
-        if self._table_ready(self._conn, "doc_feature_node_links"):
-            node_sql = (
-                "SELECT document_id, api_entity_id, node_path"
-                " FROM doc_feature_node_links WHERE version_id=?"
-            )
-            node_params: list[Any] = [version_id]
-            if document_id is not None:
-                node_sql += " AND document_id=?"
-                node_params.append(document_id)
-            for doc_id, entity_id, path in self._conn.execute(
-                node_sql, node_params
-            ).fetchall():
-                nodes.setdefault((int(doc_id), int(entity_id)), set()).add(str(path))
+        node_sql = (
+            "SELECT document_id, api_entity_id, node_path"
+            " FROM doc_feature_node_links WHERE version_id=?"
+        )
+        node_params: list[Any] = [version_id]
+        if document_id is not None:
+            node_sql += " AND document_id=?"
+            node_params.append(document_id)
+        for doc_id, entity_id, path in self._conn.execute(
+            node_sql, node_params
+        ).fetchall():
+            nodes.setdefault((int(doc_id), int(entity_id)), set()).add(str(path))
         out: list[dict[str, Any]] = []
         for doc_id, entity_id, name, kind, confidence, raw in self._conn.execute(
             sql, params
@@ -237,8 +224,6 @@ class DocInsightService:
         document_id: int | None = None,
         limit: int = 50,
     ) -> list[dict[str, Any]]:
-        if not self._table_ready(self._conn, "doc_pattern_coverage"):
-            return []
         del library_id
         profile_id = self._profile_id(version_id, profile, tenant_id)
         sql = (
@@ -286,8 +271,6 @@ class DocInsightService:
         document_id: int | None = None,
         limit: int = 50,
     ) -> list[dict[str, Any]]:
-        if not self._table_ready(self._conn, "doc_consistency"):
-            return []
         del library_id
         profile_id = self._profile_id(version_id, profile, tenant_id)
         sql = (
@@ -334,9 +317,6 @@ class DocInsightService:
         tenant_id: str = "default",
     ) -> list[dict[str, Any]]:
         """Compare two versions by URL and facet, returning additions and removals."""
-        table = "doc_features"
-        if not self._table_ready(self._conn, table):
-            return []
         before_id, _ = self._version_id(library, before, ecosystem, tenant_id)
         after_id, _ = self._version_id(library, after, ecosystem, tenant_id)
         sql = (

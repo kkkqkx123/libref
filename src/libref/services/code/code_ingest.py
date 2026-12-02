@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 
 from libref.services.code.repo_chunks import _sweep_source_pages
-from libref.services.code.repo_ids import call_uid, entity_uid
+from libref.services.code.repo_ids import call_uid
 from libref.services.code.repo_persist import (
     _check_manifest_identity,
     _persist_entities,
@@ -40,7 +40,6 @@ __all__ = [
     "_sweep_source_pages",
     "build_repo_runner",
     "call_uid",
-    "entity_uid",
     "index_repo",
     "index_repo_async",
     "index_repo_by_name",
@@ -289,6 +288,7 @@ async def _index_repo_inner(
         source_status=source_status,
         filt=filt,
         code_search=code_search,
+        tenant_id=tenant_id,
         vectors_live=_vectors_live,
         vec_store=vec_store,
         embed=embed,

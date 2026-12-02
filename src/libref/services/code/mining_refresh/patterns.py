@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from libref.mining import pattern_hash as _pattern_hash
 from libref.services.code.mining_refresh.callset import (
     _load_kept_calls,
     apply_source_caps,
@@ -21,7 +22,6 @@ from libref.services.code.mining_refresh.derived import (
     refresh_facets,
     refresh_feature_tree,
 )
-from libref.services.code.mining_refresh.induction import _label_table_ready
 from libref.services.code.mining_refresh.params import (
     DEFAULT_MAXLEN,
     DEFAULT_MINLEN,
@@ -427,9 +427,18 @@ def mine_patterns(
             if 0 <= seq_id < len(group_weights):
                 weighted += group_weights[seq_id]
         payload = _json.dumps(names, ensure_ascii=False)
-        wanted.append(payload)
+        phash = _pattern_hash(names)
+        wanted.append(phash)
         batch.append(
-            (library_id, version_id, profile_id, payload, int(support), float(weighted))
+            (
+                library_id,
+                version_id,
+                profile_id,
+                payload,
+                phash,
+                int(support),
+                float(weighted),
+            )
         )
         results.append(
             {
@@ -443,16 +452,17 @@ def mine_patterns(
     if batch:
         conn.executemany(
             "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
-            " support, weighted_support, is_closed) VALUES(?, ?, ?, ?, ?, ?, 1)"
-            " ON CONFLICT(profile_id, pattern) DO UPDATE SET support=excluded.support,"
+            " pattern_hash, support, weighted_support, is_closed)"
+            " VALUES(?, ?, ?, ?, ?, ?, ?, 1)"
+            " ON CONFLICT(profile_id, pattern_hash) DO UPDATE SET"
+            " pattern=excluded.pattern, support=excluded.support,"
             " weighted_support=excluded.weighted_support, is_closed=1",
             batch,
         )
-    _delete_not_in(conn, "seq_patterns", version_id, profile_id, "pattern", wanted)
-    if _label_table_ready(conn):
-        _delete_not_in(
-            conn, "pattern_labels", version_id, profile_id, "pattern", wanted
-        )
+    _delete_not_in(conn, "seq_patterns", version_id, profile_id, "pattern_hash", wanted)
+    _delete_not_in(
+        conn, "pattern_labels", version_id, profile_id, "pattern_hash", wanted
+    )
     _write_dedup_map(
         conn,
         version_id=version_id,

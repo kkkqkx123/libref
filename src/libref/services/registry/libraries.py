@@ -230,7 +230,7 @@ class LibraryService:
         tenant = normalize_tenant(tenant_id)
         self._conn.execute(
             "INSERT INTO libraries(ecosystem, name, tenant_id) VALUES(?,?,?) "
-            "ON CONFLICT(ecosystem, name) DO NOTHING",
+            "ON CONFLICT(tenant_id, ecosystem, name) DO NOTHING",
             (ecosystem, library, tenant),
         )
         row = self._conn.execute(
@@ -253,7 +253,7 @@ class LibraryService:
         self._conn.execute(
             "INSERT INTO versions(library_id, version, registry_confirmed, tenant_id)"
             " VALUES(?,?,?,?) "
-            "ON CONFLICT(library_id, version) DO NOTHING",
+            "ON CONFLICT(tenant_id, library_id, version) DO NOTHING",
             (library_id, version, 1 if registry_confirmed else 0, tenant),
         )
         self._conn.execute(
@@ -293,7 +293,7 @@ class LibraryService:
             raise ValueError("entity source must belong to the same library")
         self._conn.execute(
             "INSERT INTO entity_source_bindings(doc_version_id, source_version_id, tenant_id)"
-            " VALUES(?, ?, ?) ON CONFLICT(doc_version_id, tenant_id) DO UPDATE SET"
+            " VALUES(?, ?, ?) ON CONFLICT(doc_version_id) DO UPDATE SET"
             " source_version_id=excluded.source_version_id,"
             " created_at=datetime('now')",
             (version_id, source_version_id, tenant),

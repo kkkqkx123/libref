@@ -136,7 +136,9 @@ def test_middleware_rejection_matches_route_shape(tmp_path, monkeypatch) -> None
     from libref.web.middleware import AuthMiddleware
 
     monkeypatch.chdir(tmp_path)
-    settings = make_settings(monkeypatch, tmp_path, auth_mode="enforced")
+    settings = make_settings(
+        monkeypatch, tmp_path, auth_mode="enforced", db_path=tmp_path / "auth.db"
+    )
     ctx = build_context(settings)
     app = Starlette(routes=[Route("/ping", lambda request: JSONResponse({"ok": True}))])
     app.state.context = ctx

@@ -41,7 +41,7 @@ GRAPH_RELATIONS = (
 _SNAPSHOT_TABLES = (
     "api_entities",
     "call_instances",
-    "review_status",
+    "call_reviews",
     "seq_patterns",
     "doc_api_links",
     "api_clusters",
@@ -253,7 +253,9 @@ def _escape_like(text: str) -> str:
 
 
 def _pattern_digest(names: list[str]) -> str:
-    return _digest(json.dumps(names, ensure_ascii=False))
+    from libref.mining import pattern_hash
+
+    return pattern_hash(names)
 
 
 def _strong_link_sql(alias: str | None = None) -> tuple[str, list[str]]:
@@ -489,14 +491,8 @@ class GraphView:
         return f" AND {prefix}tenant_id = ?", [self._tenant_id]
 
     def _review_sql(self) -> tuple[str, list[str]]:
-        review = (
-            " LEFT JOIN review_status rs ON rs.entity_type='call_instance'"
-            " AND rs.entity_id=ci.id"
-        )
-        if self._tenant_id is not None and self._has_tenant("review_status"):
-            review += " AND rs.tenant_id = ?"
-            return review, [self._tenant_id]
-        return review, []
+        """Review verdict join; the call already carries the tenant."""
+        return " LEFT JOIN call_reviews rs ON rs.call_instance_id=ci.id", []
 
     def _add_node(self, node: GraphNode) -> None:
         self._nodes.setdefault(node.id, node)

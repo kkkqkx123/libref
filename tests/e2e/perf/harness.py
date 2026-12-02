@@ -1045,7 +1045,7 @@ def case_graph_adjacency(
         graph_tables = (
             "api_entities",
             "call_instances",
-            "review_status",
+            "call_reviews",
             "seq_patterns",
             "doc_api_links",
             "api_clusters",

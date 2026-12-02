@@ -124,7 +124,7 @@ def upsert_snippet_record(conn, record: dict[str, Any]) -> None:
     marks = ",".join("?" for _ in values)
     conn.execute(
         f"INSERT INTO doc_snippet_records({', '.join(_RECORD_COLUMNS)})"
-        f" VALUES({marks}) ON CONFLICT(version_id, source_key, snippet_id, tenant_id)"
+        f" VALUES({marks}) ON CONFLICT(version_id, source_key, snippet_id)"
         f" DO UPDATE SET {updates}",
         tuple(values),
     )

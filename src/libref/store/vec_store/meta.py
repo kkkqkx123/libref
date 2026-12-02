@@ -34,12 +34,9 @@ class VectorCapacityError(RuntimeError):
 
 def _read_meta(session: MetaWriter, key: str) -> str | None:
     """One bookkeeping value, if this database ever wrote it."""
-    try:
-        row = session.execute(
-            "SELECT value FROM schema_meta WHERE key=?", (key,)
-        ).fetchone()
-    except Exception:  # noqa: BLE001 — absent bookkeeping table means no record yet
-        return None
+    row = session.execute(
+        "SELECT value FROM schema_meta WHERE key=?", (key,)
+    ).fetchone()
     return None if row is None else str(row[0])
 
 
@@ -77,13 +74,10 @@ def read_version_meta(
     session: MetaWriter, version_id: int
 ) -> tuple[str | None, int | None]:
     """Per-version embedding record; absent means the version was never embedded under the current scheme."""
-    try:
-        row = session.execute(
-            "SELECT model, dim FROM vec_version_meta WHERE version_id=?",
-            (version_id,),
-        ).fetchone()
-    except Exception:  # noqa: BLE001 — missing table means never embedded
-        return None, None
+    row = session.execute(
+        "SELECT model, dim FROM vec_version_meta WHERE version_id=?",
+        (version_id,),
+    ).fetchone()
     if row is None:
         return None, None
     return row[0], int(row[1])

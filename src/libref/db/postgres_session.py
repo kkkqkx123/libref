@@ -267,23 +267,32 @@ class PostgresSession(_StatementMixin):
         from libref.db.postgres_schema import POSTGRES_SCHEMA_SQL
 
         with self._borrow() as conn, conn.cursor() as cur:
-            cur.execute(POSTGRES_SCHEMA_SQL)
             cur.execute(
                 "CREATE TABLE IF NOT EXISTS schema_migrations("
                 " version INTEGER PRIMARY KEY, name TEXT NOT NULL,"
                 " applied_at TEXT NOT NULL DEFAULT"
                 " to_char(now(), 'YYYY-MM-DD HH24:MI:SS'))"
             )
-            cur.execute("SELECT count(*) FROM schema_migrations")
-            done = int(cur.fetchone()[0])
-            if done >= len(MIGRATIONS):
+            cur.execute("SELECT version, name FROM schema_migrations")
+            applied = {int(version): str(name) for version, name in cur.fetchall()}
+            for migration in MIGRATIONS:
+                recorded = applied.get(migration.version)
+                if recorded is not None and recorded != migration.name:
+                    raise RuntimeError(
+                        "database carries schema step "
+                        f"{migration.version}:{recorded} instead of {migration.name}; "
+                        "rebuild the database instead of upgrading it"
+                    )
+            pending = [m for m in MIGRATIONS if m.version not in applied]
+            if not pending:
                 return
-            for version in range(done, len(MIGRATIONS)):
-                cur.execute(
-                    "INSERT INTO schema_migrations(version, name) VALUES(%s, %s)"
-                    " ON CONFLICT (version) DO NOTHING",
-                    (version, f"consolidated-{version}"),
-                )
+            with conn.transaction():
+                cur.execute(POSTGRES_SCHEMA_SQL)
+                for migration in pending:
+                    cur.execute(
+                        "INSERT INTO schema_migrations(version, name) VALUES(%s, %s)",
+                        (migration.version, migration.name),
+                    )
 
     def diagnostics(self) -> dict[str, Any]:
         info: dict[str, Any] = {"backend": "postgres", "pool_size": self._max_size}

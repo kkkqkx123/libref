@@ -8,12 +8,12 @@
 
 | 文件 | 职责 |
 |---|---|
-| `schema.py` | 全部 DDL（SQLite 形态），按迁移切段 |
-| `migrations.py` | 版本化迁移（v0–v36 共 37 步），单迁移单事务、幂等重放 |
+| `schema.py` | 全部 DDL 的最终形态，按职责切段供运行期复用 |
+| `migrations.py` | 版本化迁移（当前单步），事务写在脚本内、失败无残留、可重放 |
 | `contract.py` | `MetadataSession`/`FulltextStore` 协议、错误分类、租户豁免表 |
 | `conn.py` | `open_db`（统一 PRAGMA 集）、`write_lock` 可重入写锁 |
 | `sqlite_session.py` | 嵌入式元数据会话与错误分类包装 |
-| `postgres_session.py` / `postgres_schema.py` | 远端会话（连接池、SQL 方言改写）与合并形态 DDL |
+| `postgres_session.py` / `postgres_schema.py` | 远端会话（连接池、SQL 方言改写）与同一形态的 PostgreSQL 投影 |
 | `assembly.py` / `storage_bundle.py` | 后端选择唯一落点与 `Bundle` 装配 |
 
 ## 功能清单
@@ -23,17 +23,20 @@
 - `open_db` 统一 PRAGMA：`journal_mode=WAL`、`foreign_keys=ON`、`busy_timeout=5000`、`synchronous=NORMAL`、`temp_store=MEMORY`、`cache_size=-64000`。
 - `write_lock(handle)`：handle 自带 `write_lock` 属性则直接用，否则惰性挂可重入锁。约定：写者只在同步语句批内持锁，绝不跨 await/sleep 持锁。
 
-### 迁移链（migrations.py + schema.py）
+### schema 与迁移（schema.py + migrations.py）
 
-`MIGRATIONS` 是 v0–v36 的有序元组；`apply_migrations` 逐个执行：已应用跳过，否则 `BEGIN → executescript → 记录版本 → commit`，异常整体回滚、版本不记录。可重复调用幂等。要点迁移：
+`schema.SCHEMA_SQL` 是唯一的 DDL 定义，写成最终形态，按职责切段：根实体（库、版本、页面、文档与全文虚表）、源码挖掘、文档派生物、实例元数据、续跑进度、治理、身份、配额、查询索引。运行期只补自己那组表的调用方直接复用同一段文本（`GOVERNANCE_SQL`、`AUTH_TABLES_SQL`、`QUOTA_RUNTIME_SQL`、`PROGRESS_SQL`），不再有第二份建表语句。
 
-- v0：核心表 `libraries`/`versions`/`registry_cache`/`pages`/`documents` + FTS5 虚表 `documents_fts`（外部内容模式，porter unicode61；title/path 是 `json_extract` 的 STORED 生成列，靠三个触发器维护索引）。
-- v1：挖掘基表 `api_entities`（entity_uid = 语义键哈希）/`call_instances`/`seq_patterns`/`review_status`。
-- v8：治理表 `jobs`/`robots_cache`/`deletion_log`/`version_locks`。
-- v9：`vec_version_meta(version_id, model, dim)`——模型漂移按版本修复，仅维度变化才重建集合。
-- v23/v24：多租户（`principals`/`api_keys`/`feedback`/`audit_log`，约 20 张表加 tenant_id）与配额（`quota_policies`/`usage_counters`/`quota_events`）。
-- v26：usage 语料与挖掘 profile——`seq_patterns`/`feature_nodes`/`api_clusters` 重建为 profile 域。
-- v34/v36：文档代码片段表、`doc_api_links` 用"重建表-插入-改名"方式补列并保持唯一约束。
+`MIGRATIONS` 当前只有一步。`apply_migrations` 把 `BEGIN IMMEDIATE … COMMIT` 写进脚本文本内执行——驱动会在脚本前隐式提交未决事务，事务控制必须属于脚本本身——再登记版本号与名称。单步失败不留下任何对象、不登记版本，可安全重放。登记表里出现同名不同号的残留步骤时直接报错，要求重建数据库，不做旧链升级。
+
+要点：
+
+- 库、版本、仓库的唯一键都含租户列；其余子表的租户由版本继承，唯一键不再重复租户。
+- `documents` 的块身份是元数据里的块标识（生成列 + 部分唯一索引），`sort_order` 只排序不唯一，重排无需暂存负序号。
+- `api_entities` 以（版本、限定名、类型）为自然键与 upsert 冲突目标；`call_instances.call_uid` 覆盖版本在内的挖掘范围；`seq_patterns` 以 `pattern_hash` 为身份，原文 JSON 只作载荷。
+- 派生表（序列模式、特征树、聚类、面、标签、文档覆盖与一致性）对档案是级联外键；`call_reviews` 每条调用一行、随调用级联删除。
+- 语料角色、来源形态、置信度、解析状态、结论与窗口都有 CHECK 约束；事件时间用文本、存活期与心跳用浮点秒。
+- 全文索引仍由三个触发器随文档表维护；标题、路径、块标识是元数据的 STORED 生成列。
 
 ### 后端契约（contract.py）
 
@@ -51,7 +54,7 @@
 
 - 方言改写：`$.a.b` → `col->'a'->>'b'`；`?` → `%s`（正则按字符串字面量切分，字面量内不动）；`INSERT OR IGNORE` → 补 `ON CONFLICT DO NOTHING`（带 RETURNING 时插在其前）。
 - `psycopg_pool` 连接池，每条语句借池化连接、行急切物化（连接归还后 cursor 失效）；`session()` 跨显式事务持有同一连接。
-- **不重放 SQLite 迁移链**：`postgres_schema.POSTGRES_SCHEMA_SQL` 是合并后的最终形态 DDL（JSONB、IDENTITY 主键、加权 tsvector 生成列 + GIN 替代 FTS5），只面向全新部署，迁移版本以 `consolidated-<n>` 占位登记。
+- **同一形态的投影**：`postgres_schema.POSTGRES_SCHEMA_SQL` 与 SQLite 的最终形态逐表逐列一致，差异只有类型（JSONB、IDENTITY 主键）、加权 tsvector 生成列加 GIN 索引替代 FTS5 虚表与触发器，以及两个 PostgreSQL 专属索引。`apply_migrations` 在显式事务内建库并登记版本；静态奇偶测试解析两边 DDL 比对表、列、租户标记与索引名，允许差异仅三条文档化例外。
 
 ### 装配（assembly.py / storage_bundle.py）
 

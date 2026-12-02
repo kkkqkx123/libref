@@ -22,26 +22,19 @@ SQLite 是唯一真源，存放全部业务数据。向量库只存可重建的�
 调用方负责打开后执行迁移。写操作经每连接可重入写锁串行化，
 锁只包同步语句批，不跨等待与休眠。
 
-## 迁移与对象对照
+## schema 与迁移
 
-迁移按版本号顺序单事务执行，成功才登记版本，重放幂等，
-失败整体回滚且不登记。
+DDL 只有一份最终形态，写在 `db/schema.py`，按职责切段：根实体（库、版本、页面、
+文档与全文虚表）、源码挖掘、文档派生物、实例元数据、续跑进度、治理、身份、配额、
+查询索引。运行期只补自己那组表的调用方复用同一段文本，不再另写一份建表语句。
 
-| 版本 | 名 | 新增对象 |
-|---|---|---|
-| 0 | initial-schema | 库、版本、注册表缓存、页面、文档块、全文虚表、三触发器、四索引 |
-| 1 | mining-review-schema | 接口实体、调用实例、序列模式、审核状态、两索引 |
-| 2 | vector-meta | 向量元数据键值表 |
-| 3 | pages-content-hash | 页面内容指纹列 |
-| 4 | repos-astcache-call-scope | 仓库登记、解析缓存、调用归属三列、两索引 |
-| 5 | ast-chunk-relation | 实体签名系七列、调用拆分系六列 |
-| 6 | mining-provenance-index | 调用提交标识列、两索引 |
-| 7 | feature-tree-cluster | 特征树、聚类、两索引 |
-| 8 | governance-tables | 任务、机器人缓存、删除日志、版本锁 |
-| 9 | vec-version-meta | 按版本向量记录表 |
-| 10 | pattern-labels | 语义标签表与索引 |
-| 11 | query-support | 地址、分组、分路、待审、任务恢复六索引 |
-| 12 | call-scope | 调用作用域列、回填、作用域索引 |
+迁移链当前只有一步：把事务控制写在脚本文本内执行，成功才登记版本号与名称，失败
+整体回滚且不留任何对象，可安全重放。登记表里出现旧链的同号异名步骤时直接报错，
+要求重建数据库——不做旧数据迁移。
+
+PostgreSQL 是同一形态的投影：表名、列、约束与索引名逐一对应，差异只有类型
+（JSONB、IDENTITY 主键）、用加权 tsvector 生成列加 GIN 索引替代全文虚表与触发器，
+以及两个 PostgreSQL 专属索引。静态奇偶测试解析两边 DDL 比对，漂移即失败。
 
 ## 通用约定
 
@@ -49,19 +42,12 @@ JSON 字段以文本存放，含文档元数据、实参、声明参数、基类
 任务参数与结果、删除明细。跨版本清理一律按版本标识过滤，
 集合差清理先读存活集合再分批删除，空集合即整版清空。
 
-整版清除固定顺序如下：
+版本域内的对象全部由外键级联到版本，整版清除只需删版本行：
 
 ```sql
-DELETE FROM seq_patterns WHERE version_id=?;
-DELETE FROM feature_nodes WHERE version_id=?;
-DELETE FROM api_clusters WHERE version_id=?;
-DELETE FROM review_status WHERE entity_type='call_instance'
-  AND entity_id IN (SELECT id FROM call_instances WHERE version_id=?);
-DELETE FROM call_instances WHERE version_id=?;
-DELETE FROM api_entities WHERE version_id=?;
-DELETE FROM pages WHERE version_id=?;      -- 级联删除文档块与全文行
-DELETE FROM versions WHERE id=?;
-DELETE FROM ast_cache WHERE repo=?;
+DELETE FROM versions WHERE id=?;   -- 级联页面、文档块与全文行、调用、审核、声明、
+                                   -- 语料源、挖掘档案及其派生表
+DELETE FROM ast_cache WHERE repo=?;   -- 解析缓存按仓库名登记，不在版本域内
 DELETE FROM repos WHERE name=?;
 ```
 

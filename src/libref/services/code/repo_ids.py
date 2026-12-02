@@ -45,14 +45,8 @@ def _canonical_arg(text: str) -> str:
     return shaped
 
 
-def entity_uid(version_id: int, qualified_name: str, kind: str) -> str:
-    import hashlib
-
-    blob = f"{version_id}\0{qualified_name}\0{kind}".encode()
-    return hashlib.sha1(blob).hexdigest()
-
-
 def call_uid(
+    version_id: int,
     repo: str,
     caller_file: str,
     caller: str | None,
@@ -64,11 +58,17 @@ def call_uid(
     source_id: int | None = None,
     sample_id: str = "",
 ) -> str:
+    """Stable call identity inside one version.
+
+    The version is part of the key because it is the tenant-scoped owner of the
+    row: two tenants indexing the same repository must not collide.
+    """
     import hashlib
 
     shaped = [_canonical_arg(a) for a in (args or [])]
     blob = "\0".join(
         [
+            str(version_id),
             repo,
             str(source_id or 0),
             sample_id,

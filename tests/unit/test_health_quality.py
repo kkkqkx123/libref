@@ -24,10 +24,10 @@ def _add_entity(conn, version_id, name, signature):
         "SELECT library_id FROM versions WHERE id=?", (version_id,)
     ).fetchone()[0]
     conn.execute(
-        "INSERT INTO api_entities(entity_uid, library_id, version_id,"
+        "INSERT INTO api_entities(library_id, version_id,"
         " qualified_name, kind, signature)"
-        " VALUES (?, ?, ?, ?, 'function', ?)",
-        (f"uid-{name}", library_id, version_id, name, signature),
+        " VALUES (?, ?, ?, 'function', ?)",
+        (library_id, version_id, name, signature),
     )
 
 
@@ -35,8 +35,8 @@ def _add_call(conn, version_id, name, resolve_kind="resolved"):
     conn.execute(
         "INSERT INTO call_instances(call_uid, callee_name, args, repo,"
         " caller_file, line_start, line_end, confidence,"
-        " version_id, resolve_kind, in_target_api)"
-        " VALUES (?, ?, '[]', 'r', 'f.py', 1, 1, 'EXTRACTED', ?, ?, 1)",
+        " library_id, version_id, resolve_kind, in_target_api)"
+        " VALUES (?, ?, '[]', 'r', 'f.py', 1, 1, 'EXTRACTED', 1, ?, ?, 1)",
         (
             f"call-{name}-{resolve_kind}-{conn.execute('SELECT count(*) FROM call_instances').fetchone()[0]}",
             name,

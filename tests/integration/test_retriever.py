@@ -8,6 +8,7 @@ import json
 import pytest
 
 from libref.chunking import Chunk
+from libref.mining import pattern_hash
 from libref.services.docs.search import SearchService
 from libref.store.document_store import DocumentStore
 from libref.store.retriever import HybridRetriever
@@ -54,13 +55,17 @@ def _seed(conn) -> dict[str, int]:
     pid = ensure_profile(conn, version_id=1, name="usage", source_ids=[])
     conn.execute(
         "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
-        " support, is_closed) VALUES(1, 1, ?, ?, 9, 1)",
-        (pid, json.dumps(["numpy.array", "numpy.zeros"])),
+        " pattern_hash, support, is_closed) VALUES(1, 1, ?, ?, ?, 9, 1)",
+        (
+            pid,
+            json.dumps(["numpy.array", "numpy.zeros"]),
+            pattern_hash(["numpy.array", "numpy.zeros"]),
+        ),
     )
     conn.execute(
         "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
-        " support, is_closed) VALUES(1, 1, ?, ?, 1, 1)",
-        (pid, json.dumps(["unrelated"])),
+        " pattern_hash, support, is_closed) VALUES(1, 1, ?, ?, ?, 1, 1)",
+        (pid, json.dumps(["unrelated"]), pattern_hash(["unrelated"])),
     )
     conn.commit()
     return ids
@@ -247,8 +252,8 @@ def test_precise_attribution_ignores_substring(conn, tmp_path, monkeypatch) -> N
     pid = ensure_profile(conn, version_id=1, name="usage", source_ids=[])
     conn.execute(
         "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
-        " support, is_closed) VALUES(1, 1, ?, ?, 9, 1)",
-        (pid, json.dumps(["numpy.array"])),
+        " pattern_hash, support, is_closed) VALUES(1, 1, ?, ?, ?, 9, 1)",
+        (pid, json.dumps(["numpy.array"]), pattern_hash(["numpy.array"])),
     )
     conn.commit()
     monkeypatch.chdir(tmp_path)

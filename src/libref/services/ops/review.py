@@ -1,4 +1,8 @@
-"""Review workflow: pending list ranked by confidence; tenant-aware listing."""
+"""Review workflow: pending list ranked by confidence; tenant-aware listing.
+
+A review row exists only for call instances, so its identity is the call id and
+the tenant is read from the owning call instead of being duplicated.
+"""
 
 from __future__ import annotations
 
@@ -7,76 +11,57 @@ from typing import Any
 
 from libref.services.infra.timestamps import iso_utc
 
+_ENTITY_TYPE = "call_instance"
+
 
 class ReviewService:
-    """Review orchestration; entity identity uses review_status rows for locating."""
-
-    def review_map_for_version(self, version_id: int) -> dict[int, str]:
-        rows = self._conn.execute(
-            "SELECT ci.id, rs.status FROM call_instances ci "
-            "JOIN review_status rs ON rs.entity_type='call_instance' AND rs.entity_id=ci.id "
-            "WHERE ci.version_id=?",
-            (version_id,),
-        ).fetchall()
-        return {int(r[0]): str(r[1]) for r in rows}
+    """Review orchestration over call-level verdicts."""
 
     def __init__(self, conn) -> None:
         self._conn = conn
 
-    def _has_tenant(self) -> bool:
-        try:
-            cols = {
-                row[1]
-                for row in self._conn.execute(
-                    "PRAGMA table_info(review_status)"
-                ).fetchall()
-            }
-        except Exception:  # noqa: BLE001 — without table info, run unfiltered
-            return False
-        return "tenant_id" in cols
+    def review_map_for_version(self, version_id: int) -> dict[int, str]:
+        rows = self._conn.execute(
+            "SELECT ci.id, r.status FROM call_instances ci"
+            " JOIN call_reviews r ON r.call_instance_id = ci.id"
+            " WHERE ci.version_id=?",
+            (version_id,),
+        ).fetchall()
+        return {int(r[0]): str(r[1]) for r in rows}
 
     def list_pending(
         self,
         limit: int = 50,
         *,
-        entity_type: str = "call_instance",
+        entity_type: str = _ENTITY_TYPE,
         tenant_id: str | None = None,
     ) -> list[dict[str, Any]]:
-        """List pending items inside one tenant when the column exists."""
+        """List pending calls, scoped to one tenant unless the caller is global."""
         if limit <= 0:
             raise ValueError("limit must be positive")
-        if entity_type != "call_instance":
+        if entity_type != _ENTITY_TYPE:
             raise ValueError(f"unsupported entity_type: {entity_type}")
-        use_tenant = tenant_id not in (None, "*") and self._has_tenant()
-        if use_tenant:
-            rows = self._conn.execute(
-                "SELECT rs.entity_id, rs.status, rs.updated_at, ci.callee_name,"
-                " ci.caller_file, ci.caller, ci.confidence, ci.args,"
-                " ci.line_start, ci.line_end"
-                " FROM review_status rs"
-                " JOIN call_instances ci ON ci.id = rs.entity_id"
-                " WHERE rs.entity_type='call_instance' AND rs.status='pending'"
-                " AND rs.tenant_id=?"
-                " ORDER BY CASE ci.confidence"
-                " WHEN 'AMBIGUOUS' THEN 0 WHEN 'INFERRED' THEN 1"
-                " WHEN 'EXTRACTED' THEN 2 ELSE 9 END,"
-                " rs.updated_at, rs.entity_id LIMIT ?",
-                (tenant_id, max(1, int(limit))),
-            ).fetchall()
-        else:
-            rows = self._conn.execute(
-                "SELECT rs.entity_id, rs.status, rs.updated_at, ci.callee_name,"
-                " ci.caller_file, ci.caller, ci.confidence, ci.args,"
-                " ci.line_start, ci.line_end"
-                " FROM review_status rs"
-                " JOIN call_instances ci ON ci.id = rs.entity_id"
-                " WHERE rs.entity_type='call_instance' AND rs.status='pending'"
-                " ORDER BY CASE ci.confidence"
-                " WHEN 'AMBIGUOUS' THEN 0 WHEN 'INFERRED' THEN 1"
-                " WHEN 'EXTRACTED' THEN 2 ELSE 9 END,"
-                " rs.updated_at, rs.entity_id LIMIT ?",
-                (max(1, int(limit)),),
-            ).fetchall()
+        scoped = tenant_id not in (None, "*")
+        sql = (
+            "SELECT r.call_instance_id, r.status, r.updated_at, ci.callee_name,"
+            " ci.caller_file, ci.caller, ci.confidence, ci.args,"
+            " ci.line_start, ci.line_end"
+            " FROM call_reviews r"
+            " JOIN call_instances ci ON ci.id = r.call_instance_id"
+            " WHERE r.status='pending'"
+        )
+        params: list[Any] = []
+        if scoped:
+            sql += " AND ci.tenant_id=?"
+            params.append(tenant_id)
+        sql += (
+            " ORDER BY CASE ci.confidence"
+            " WHEN 'AMBIGUOUS' THEN 0 WHEN 'INFERRED' THEN 1"
+            " WHEN 'EXTRACTED' THEN 2 ELSE 9 END,"
+            " r.updated_at, r.call_instance_id LIMIT ?"
+        )
+        params.append(max(1, int(limit)))
+        rows = self._conn.execute(sql, tuple(params)).fetchall()
         out = []
         for r in rows:
             raw = r[7]
@@ -100,30 +85,23 @@ class ReviewService:
             )
         return out
 
-    def _row_tenant(self, entity_id: int) -> str | None:
-        if not self._has_tenant():
-            return None
-        row = self._conn.execute(
-            "SELECT tenant_id FROM review_status"
-            " WHERE entity_type='call_instance' AND entity_id=?",
-            (entity_id,),
-        ).fetchone()
-        if row is None:
-            return None
-        return str(row[0])
-
     def _require_ownership(self, entity_id: int, tenant_id: str | None) -> None:
         if tenant_id is None or tenant_id == "*":
             return
-        owner = self._row_tenant(entity_id)
-        if owner is not None and owner != tenant_id:
+        row = self._conn.execute(
+            "SELECT ci.tenant_id FROM call_reviews r"
+            " JOIN call_instances ci ON ci.id = r.call_instance_id"
+            " WHERE r.call_instance_id=?",
+            (entity_id,),
+        ).fetchone()
+        if row is not None and str(row[0]) != tenant_id:
             raise ValueError(f"unknown review: {entity_id}")
 
     def approve(
         self,
         entity_id: int,
         *,
-        entity_type: str = "call_instance",
+        entity_type: str = _ENTITY_TYPE,
         tenant_id: str | None = None,
         principal_id: int | None = None,
     ) -> None:
@@ -135,7 +113,7 @@ class ReviewService:
         self,
         entity_id: int,
         *,
-        entity_type: str = "call_instance",
+        entity_type: str = _ENTITY_TYPE,
         tenant_id: str | None = None,
         principal_id: int | None = None,
     ) -> None:
@@ -147,17 +125,17 @@ class ReviewService:
         self,
         entity_id: int,
         *,
-        entity_type: str = "call_instance",
+        entity_type: str = _ENTITY_TYPE,
         tenant_id: str | None = None,
         principal_id: int | None = None,
     ) -> None:
         """Reopen conflict to pending; non-conflict is rejected."""
-        if entity_type != "call_instance":
+        if entity_type != _ENTITY_TYPE:
             raise ValueError(f"unsupported entity_type: {entity_type}")
         self._require_ownership(entity_id, tenant_id)
         cur = self._conn.execute(
-            "UPDATE review_status SET status='pending', updated_at=datetime('now')"
-            " WHERE entity_type='call_instance' AND entity_id=? AND status='conflict'",
+            "UPDATE call_reviews SET status='pending', updated_at=datetime('now')"
+            " WHERE call_instance_id=? AND status='conflict'",
             (entity_id,),
         )
         self._conn.commit()
@@ -165,11 +143,11 @@ class ReviewService:
             raise ValueError(f"cannot reopen review row: {entity_id}")
 
     def _transition(self, entity_id: int, target: str, *, entity_type: str) -> None:
-        if entity_type != "call_instance":
+        if entity_type != _ENTITY_TYPE:
             raise ValueError(f"unsupported entity_type: {entity_type}")
         cur = self._conn.execute(
-            "UPDATE review_status SET status=?, updated_at=datetime('now')"
-            " WHERE entity_type='call_instance' AND entity_id=? AND status='pending'",
+            "UPDATE call_reviews SET status=?, updated_at=datetime('now')"
+            " WHERE call_instance_id=? AND status='pending'",
             (target, entity_id),
         )
         self._conn.commit()

@@ -35,6 +35,7 @@ async def process_repo_batches(
     source_status: str,
     filt: dict,
     code_search: bool,
+    tenant_id: str,
     vectors_live: bool,
     vec_store,
     embed,
@@ -75,7 +76,7 @@ async def process_repo_batches(
             stdlib_table_version=str(getattr(settings, "stdlib_table_version", "1")),
         )
         batch_count, batch_wanted = _upsert_calls(
-            conn, library_id, version_id, resolved, commit
+            conn, library_id, version_id, resolved, commit, tenant_id=tenant_id
         )
         n_calls += batch_count
         wanted_calls.update(batch_wanted)

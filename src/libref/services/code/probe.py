@@ -219,9 +219,6 @@ def _fixture_markers(files: list[str]) -> list[str]:
     return out
 
 
-
-
-
 class RepoProbe(BaseModel):
     source: str
     root_kind: str

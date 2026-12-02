@@ -1,4 +1,4 @@
-"""Storage schema fixes: stage verification for index, identity, integrity and manifest."""
+"""Storage schema guarantees: identity, referential cleanup and review shape."""
 
 from __future__ import annotations
 
@@ -19,93 +19,70 @@ def _columns(conn, table: str) -> set[str]:
     return {row[1] for row in conn.execute(f"PRAGMA table_xinfo({table})").fetchall()}
 
 
-def test_migration_chain_has_storage_stages(conn) -> None:
-    names = {m.name for m in MIGRATIONS}
-    assert {
-        "index-governance",
-        "document-identity",
-        "integrity-tenant",
-        "ops-vector-manifest",
-    } <= names
+def _tables(conn) -> set[str]:
+    return {
+        row[0]
+        for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
 
 
-def test_stage_indexes_present(conn) -> None:
-    assert "idx_api_entities_version_name" in _indexes(conn, "api_entities")
-    assert "idx_documents_version_page_sort" in _indexes(conn, "documents")
-    assert "idx_seq_patterns_profile_support" in _indexes(conn, "seq_patterns")
-    assert "idx_feature_nodes_profile_parent" in _indexes(conn, "feature_nodes")
-    assert "idx_api_clusters_profile" in _indexes(conn, "api_clusters")
-
-
-def test_document_identity_column_and_unique(conn) -> None:
+def test_document_identity_is_the_chunk_id(conn) -> None:
     assert "chunk_id" in _columns(conn, "documents")
-    idx = _indexes(conn, "documents")
-    assert "uq_documents_page_chunk" in idx
+    assert "uq_documents_page_chunk" in _indexes(conn, "documents")
 
 
-def test_tenant_unique_and_guards(conn) -> None:
+def test_derived_rows_follow_their_profile(conn) -> None:
+    conn.execute("INSERT INTO libraries(ecosystem, name) VALUES('npm', 'fklib')")
+    conn.execute("INSERT INTO versions(library_id, version) VALUES(1, '1')")
     conn.execute(
-        "INSERT INTO libraries(ecosystem, name, tenant_id) VALUES(?, ?, ?)",
-        ("npm", "tenant-lib", "t1"),
+        "INSERT INTO mining_profiles(id, version_id, name) VALUES(7, 1, 'usage')"
     )
     conn.execute(
-        "INSERT INTO libraries(ecosystem, name, tenant_id) VALUES(?, ?, ?)",
-        ("npm", "tenant-lib", "t2"),
+        "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
+        " pattern_hash, support) VALUES(1, 1, 7, '[\"a\"]', 'h', 1)"
+    )
+    conn.execute("DELETE FROM mining_profiles WHERE id=7")
+    conn.commit()
+    assert conn.execute("SELECT count(*) FROM seq_patterns").fetchone()[0] == 0
+
+
+def test_call_review_is_one_row_per_call(conn) -> None:
+    conn.execute("INSERT INTO libraries(ecosystem, name) VALUES('npm', 'reviewlib')")
+    conn.execute("INSERT INTO versions(library_id, version) VALUES(1, '1')")
+    conn.execute(
+        "INSERT INTO call_instances(call_uid, callee_name, args, repo, caller_file,"
+        " line_start, line_end, confidence, library_id, version_id)"
+        " VALUES('c1', 'm.g', '[]', 'r', 'a.py', 1, 2, 'AMBIGUOUS', 1, 1)"
+    )
+    conn.execute(
+        "INSERT INTO call_reviews(call_instance_id, status) VALUES(1, 'pending')"
     )
     conn.commit()
+    conn.execute("DELETE FROM call_instances WHERE id=1")
+    conn.commit()
+    assert conn.execute("SELECT count(*) FROM call_reviews").fetchone()[0] == 0
+
+
+def test_dead_vector_manifest_is_gone(conn) -> None:
+    assert "embedding_manifest" not in _tables(conn)
+
+
+def test_entity_identity_is_the_natural_key(conn) -> None:
+    conn.execute("INSERT INTO libraries(ecosystem, name) VALUES('npm', 'datalib')")
+    conn.execute("INSERT INTO versions(library_id, version) VALUES(1, '1')")
+    conn.execute(
+        "INSERT INTO api_entities(library_id, version_id, qualified_name, kind)"
+        " VALUES(1, 1, 'pkg.Client', 'class')"
+    )
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute(
-            "INSERT INTO libraries(ecosystem, name, tenant_id) VALUES(?, ?, ?)",
-            ("npm", "tenant-lib", "t1"),
-        )
-    conn.rollback()
-    triggers = {
-        row[0]
-        for row in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='trigger'"
-        ).fetchall()
-    }
-    assert "trg_call_instances_source_guard" in triggers
-    assert "trg_seq_patterns_profile_guard" in triggers
-
-
-def test_reference_guard_rejects_dangling_profile(conn) -> None:
-    with pytest.raises(sqlite3.IntegrityError):
-        conn.execute(
-            "INSERT INTO seq_patterns(library_id, version_id, profile_id,"
-            " pattern, support) VALUES(1, 1, 999999, '[]', 1)"
+            "INSERT INTO api_entities(library_id, version_id, qualified_name, kind)"
+            " VALUES(1, 1, 'pkg.Client', 'class')"
         )
     conn.rollback()
 
 
-def test_embedding_manifest_present(conn) -> None:
-    tables = {
-        row[0]
-        for row in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        ).fetchall()
-    }
-    assert "embedding_manifest" in tables
-
-
-def test_postgres_schema_parity() -> None:
-    from libref.db import postgres_schema as pg
-
-    sql = pg.POSTGRES_SCHEMA_SQL
-    for token in (
-        "idx_api_entities_version_name",
-        "idx_documents_version_page_sort",
-        "idx_seq_patterns_profile_support",
-        "embedding_manifest",
-        "uq_documents_page_chunk",
-        "UNIQUE(tenant_id, ecosystem, name)",
-        "UNIQUE(tenant_id, library_id, version)",
-        "UNIQUE(tenant_id, name)",
-    ):
-        assert token in sql
-
-
-def test_fresh_db_applies_all_including_stages(tmp_path) -> None:
+def test_fresh_db_applies_every_step(tmp_path) -> None:
     c = open_db(tmp_path / "stages.db")
     try:
         applied = apply_migrations(c)

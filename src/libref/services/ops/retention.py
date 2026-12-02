@@ -186,48 +186,14 @@ def _purge_inner(
         "SELECT count(*) FROM documents WHERE version_id=?", (version_id,)
     ).fetchone()
     removed_docs = int(count_row[0]) if count_row else 0
-    for table in (
-        "doc_consistency",
-        "doc_pattern_coverage",
-        "doc_feature_node_links",
-        "doc_api_links",
-        "doc_features",
-        "seq_patterns",
-        "feature_nodes",
-        "pattern_labels",
-        "cluster_labels",
-        "feature_facets",
-        "code_sources",
-        "mining_profiles",
-        "doc_snippet_records",
-        "doc_snippet_sources",
-        "import_edges",
-        "api_export_aliases",
-        "repo_dependencies",
-        "doc_link_edges",
-    ):
-        try:
-            conn.execute(f"DELETE FROM {table} WHERE version_id=?", (version_id,))
-        except Exception:  # noqa: BLE001, S110 — derived tables may not exist on older layouts
-            pass
-    conn.execute("DELETE FROM api_clusters WHERE version_id=?", (version_id,))
-    conn.execute(
-        "DELETE FROM review_status WHERE entity_type='call_instance'"
-        " AND entity_id IN (SELECT id FROM call_instances WHERE version_id=?)",
-        (version_id,),
-    )
-    conn.execute("DELETE FROM call_instances WHERE version_id=?", (version_id,))
-    conn.execute("DELETE FROM api_entities WHERE version_id=?", (version_id,))
-    conn.execute("DELETE FROM pages WHERE version_id=?", (version_id,))
+    # Every version-scoped row is reachable from the version by foreign key, so
+    # one delete removes documents (plus the full-text index through its
+    # triggers), calls, review verdicts, declarations, corpora, profiles and the
+    # derived outputs hanging off them.
     conn.execute("DELETE FROM versions WHERE id=?", (version_id,))
     conn.execute("DELETE FROM ast_cache WHERE repo=?", (f"{eco}/{library}/{version}",))
     snapshot_removed = 0
     if snapshot_root is not None:
-        try:
-            pass
-            # snapshot_root may already be tenant-scoped; drop handles both layouts
-        except Exception:  # noqa: BLE001, S110
-            pass
         snapshot_removed = SnapshotStore(snapshot_root, quota_mb=0).drop_version(
             eco, library, version
         )

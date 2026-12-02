@@ -170,8 +170,7 @@ def filter_low_quality_rows(conn, version_id: int, rows: list) -> tuple[list, in
         return rows, 0
     bad_samples: set[str] = set()
     records = conn.execute(
-        "SELECT snippet_id, parse_status FROM doc_snippet_records"
-        " WHERE version_id=?",
+        "SELECT snippet_id, parse_status FROM doc_snippet_records WHERE version_id=?",
         (int(version_id),),
     ).fetchall()
     for snippet_id, status in records:

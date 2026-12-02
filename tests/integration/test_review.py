@@ -38,8 +38,7 @@ def _seed_call(conn, callee: str, confidence: str) -> int:
     )
     call_id = int(cur.lastrowid)
     conn.execute(
-        "INSERT INTO review_status(entity_type, entity_id, status)"
-        " VALUES('call_instance', ?, 'pending')",
+        "INSERT INTO call_reviews(call_instance_id, status) VALUES(?, 'pending')",
         (call_id,),
     )
     conn.commit()

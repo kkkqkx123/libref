@@ -274,7 +274,7 @@ def main() -> int:
     ]
     for i in ids:
         conn.execute(
-            "INSERT INTO review_status(entity_type, entity_id, status) VALUES('call_instance', ?, 'pending')",
+            "INSERT INTO call_reviews(call_instance_id, status) VALUES(?, 'pending')",
             (i,),
         )
     conn.commit()
@@ -362,9 +362,9 @@ def main() -> int:
         (
             "pending scan",
             (
-                "SELECT rs.entity_id FROM review_status rs"
-                " WHERE rs.entity_type='call_instance' AND rs.status='pending'"
-                " ORDER BY rs.updated_at, rs.entity_id LIMIT 1"
+                "SELECT rs.call_instance_id FROM call_reviews rs"
+                " WHERE rs.status='pending'"
+                " ORDER BY rs.updated_at, rs.call_instance_id LIMIT 1"
             ),
         ),
         (

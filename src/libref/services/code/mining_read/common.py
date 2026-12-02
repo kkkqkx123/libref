@@ -178,24 +178,12 @@ class ReadSupport:
         def __getattr__(self, name: str) -> Any: ...
 
     def _facet_counts(self, pids: list[int]) -> dict[str, int]:
-        if not pids or not self._table_present("feature_facets"):
+        if not pids:
             return {}
         placeholders = ",".join("?" for _ in pids)
-        try:
-            rows = self._conn.execute(
-                "SELECT facet, count(*) FROM feature_facets"
-                f" WHERE profile_id IN ({placeholders}) GROUP BY facet",
-                tuple(pids),
-            ).fetchall()
-        except Exception:  # noqa: BLE001 -- health must not fail on odd backends
-            return {}
+        rows = self._conn.execute(
+            "SELECT facet, count(*) FROM feature_facets"
+            f" WHERE profile_id IN ({placeholders}) GROUP BY facet",
+            tuple(pids),
+        ).fetchall()
         return {str(facet): int(count) for facet, count in rows}
-
-    def _table_present(self, name: str) -> bool:
-        if hasattr(self._conn, "table_columns"):
-            return bool(self._conn.table_columns(name))
-        try:
-            self._conn.execute(f"SELECT 1 FROM {name} LIMIT 1").fetchone()
-        except Exception:  # noqa: BLE001 -- optional derived tables may be absent
-            return False
-        return True

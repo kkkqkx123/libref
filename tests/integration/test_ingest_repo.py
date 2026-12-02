@@ -38,8 +38,7 @@ def test_ingest_repo_end_to_end(conn, tmp_path, monkeypatch):
     assert any(c[0] == "d.helper" and c[1] == "EXTRACTED" for c in calls)
     assert any(c[1] == "AMBIGUOUS" for c in calls)
     pending = conn.execute(
-        "SELECT count(*) FROM review_status WHERE entity_type='call_instance'"
-        " AND status='pending'"
+        "SELECT count(*) FROM call_reviews WHERE status='pending'"
     ).fetchone()[0]
     assert pending >= 1
     results = mine_patterns(conn, "demo", "0.1", minsup=2, profile="implementation")

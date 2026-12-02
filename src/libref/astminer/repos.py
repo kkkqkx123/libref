@@ -437,7 +437,7 @@ class RepoManager:
         conn.execute(
             "INSERT INTO repos(name, url, commit_sha, local_path)"
             " VALUES(?, ?, ?, ?)"
-            " ON CONFLICT(name) DO UPDATE SET url=excluded.url,"
+            " ON CONFLICT(tenant_id, name) DO UPDATE SET url=excluded.url,"
             " commit_sha=excluded.commit_sha, local_path=excluded.local_path",
             (name, url, commit, local_path),
         )
