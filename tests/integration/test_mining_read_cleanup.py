@@ -82,6 +82,31 @@ def test_pattern_evidence_file_and_hit_filters(conn, tmp_path):
         )
         == []
     )
+    assert (
+        svc.pattern_evidence(
+            target,
+            "demo",
+            "0.1",
+            limit=10,
+            confidence=["NO-SUCH-CONFIDENCE"],
+            profile="implementation",
+        )
+        == []
+    )
+    seen_confidence = full[0]["calls"][0]["confidence"]
+    by_confidence = svc.pattern_evidence(
+        target,
+        "demo",
+        "0.1",
+        limit=10,
+        confidence=seen_confidence,
+        profile="implementation",
+    )
+    assert by_confidence
+    assert all(
+        all(c["confidence"] == seen_confidence for c in g["calls"])
+        for g in by_confidence
+    )
 
 
 def test_labels_support_persisted_and_filtered(conn, tmp_path, monkeypatch):
@@ -120,6 +145,29 @@ def test_labels_support_persisted_and_filtered(conn, tmp_path, monkeypatch):
     assert svc.list_labels("demo", "0.1", profile="implementation", workflow="wf-a")
     assert (
         svc.list_labels("demo", "0.1", profile="implementation", workflow="no-such-wf")
+        == []
+    )
+    peak = max(int(r["support"]) for r in by_support)
+    assert svc.list_labels("demo", "0.1", profile="implementation", min_support=peak)
+    assert (
+        svc.list_labels("demo", "0.1", profile="implementation", min_support=peak + 1)
+        == []
+    )
+    assert svc.pattern_insight(
+        "labels",
+        library="demo",
+        version="0.1",
+        profile="implementation",
+        min_support=peak,
+    )
+    assert (
+        svc.pattern_insight(
+            "labels",
+            library="demo",
+            version="0.1",
+            profile="implementation",
+            min_support=peak + 1,
+        )
         == []
     )
 
@@ -177,3 +225,56 @@ def test_diagnostics_split_and_channel_hint(conn, tmp_path):
     assert svc.pattern_insight(
         "diagnostics", library="demo", version="0.1", profile="implementation"
     )
+
+
+def test_purge_clears_profile_derived_tables(conn, tmp_path):
+    from libref.services.ops.retention import purge_version
+
+    _seed(conn, tmp_path)
+    version_id = conn.execute(
+        "SELECT v.id FROM versions v JOIN libraries l ON l.id = v.library_id"
+        " WHERE l.name=? AND v.version=?",
+        ("demo", "0.1"),
+    ).fetchone()[0]
+    present = [
+        row[0]
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    ]
+    derived = [
+        table
+        for table in (
+            "seq_patterns",
+            "feature_nodes",
+            "api_clusters",
+            "pattern_labels",
+            "cluster_labels",
+            "feature_facets",
+            "code_sources",
+            "mining_profiles",
+        )
+        if table in present
+    ]
+    assert derived
+    assert any(
+        conn.execute(
+            f"SELECT count(*) FROM {table} WHERE version_id=?", (version_id,)
+        ).fetchone()[0]
+        > 0
+        for table in derived
+    )
+    purge_version(
+        conn,
+        "demo",
+        "0.1",
+        repos_dir=tmp_path / "repos",
+        snapshot_root=tmp_path / "snaps",
+    )
+    for table in derived:
+        assert (
+            conn.execute(
+                f"SELECT count(*) FROM {table} WHERE version_id=?", (version_id,)
+            ).fetchone()[0]
+            == 0
+        )

@@ -194,6 +194,17 @@ def _purge_inner(
         "doc_features",
         "seq_patterns",
         "feature_nodes",
+        "pattern_labels",
+        "cluster_labels",
+        "feature_facets",
+        "code_sources",
+        "mining_profiles",
+        "doc_snippet_records",
+        "doc_snippet_sources",
+        "import_edges",
+        "api_export_aliases",
+        "repo_dependencies",
+        "doc_link_edges",
     ):
         try:
             conn.execute(f"DELETE FROM {table} WHERE version_id=?", (version_id,))

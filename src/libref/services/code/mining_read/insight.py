@@ -13,10 +13,6 @@ class InsightReader:
 
         def __getattr__(self, name: str) -> Any: ...
 
-    if TYPE_CHECKING:
-
-        def __getattr__(self, name: str) -> Any: ...
-
     def api_insight(
         self,
         view: str,
@@ -192,6 +188,7 @@ class InsightReader:
                 category=category,
                 workflow=workflow,
                 order_by_support=bool(order_by_support),
+                min_support=min_support,
                 _ctx=ctx,
             )
         if view == "snippets":

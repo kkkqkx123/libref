@@ -172,6 +172,7 @@ def cmd_mining_insight(args: argparse.Namespace) -> int:
         containing = list(getattr(args, "containing", None) or []) or None
         api = getattr(args, "api", None)
         apis = list(getattr(args, "apis", None) or []) or None
+        payload: Any
         if kind == "api":
             payload = svc.api_insight(
                 view or "usage",
@@ -182,6 +183,11 @@ def cmd_mining_insight(args: argparse.Namespace) -> int:
                 ecosystem=args.ecosystem,
                 limit=args.limit,
                 profile=args.profile,
+                include_ambiguous=bool(getattr(args, "include_ambiguous", False)),
+                resolve_kinds=getattr(args, "resolve_kind", None),
+                relation_kinds=getattr(args, "relation_kind", None),
+                min_args=getattr(args, "min_args", None),
+                max_args=getattr(args, "max_args", None),
             )
         elif kind == "symbol":
             payload = svc.symbol_insight(
@@ -192,6 +198,7 @@ def cmd_mining_insight(args: argparse.Namespace) -> int:
                 version=args.version,
                 ecosystem=args.ecosystem,
                 limit=args.limit,
+                offset=getattr(args, "offset", None) or 0,
                 profile=args.profile,
             )
         elif kind == "call":
@@ -202,7 +209,13 @@ def cmd_mining_insight(args: argparse.Namespace) -> int:
                 version=args.version,
                 ecosystem=args.ecosystem,
                 limit=args.limit,
+                offset=getattr(args, "offset", None) or 0,
                 profile=args.profile,
+                include_ambiguous=bool(getattr(args, "include_ambiguous", False)),
+                resolve_kinds=getattr(args, "resolve_kind", None),
+                relation_kinds=getattr(args, "relation_kind", None),
+                min_args=getattr(args, "min_args", None),
+                max_args=getattr(args, "max_args", None),
             )
         elif kind == "import":
             payload = svc.import_insight(
@@ -212,6 +225,7 @@ def cmd_mining_insight(args: argparse.Namespace) -> int:
                 version=args.version,
                 ecosystem=args.ecosystem,
                 limit=args.limit,
+                offset=getattr(args, "offset", None) or 0,
                 profile=args.profile,
             )
         elif kind == "health":
@@ -233,12 +247,16 @@ def cmd_mining_insight(args: argparse.Namespace) -> int:
                 view or "patterns",
                 pattern=pattern,
                 containing=containing,
+                ordered=getattr(args, "ordered", None),
                 prefix=getattr(args, "prefix", None),
                 api=api,
+                value=getattr(args, "value", None),
                 library=args.library,
                 version=args.version,
                 ecosystem=args.ecosystem,
                 limit=args.limit,
+                per_file_limit=getattr(args, "per_file_limit", None),
+                dedup=getattr(args, "dedup", None),
                 profile=args.profile,
                 facet=getattr(args, "facet", None),
                 compare_profile=getattr(args, "compare_profile", None),
@@ -248,6 +266,7 @@ def cmd_mining_insight(args: argparse.Namespace) -> int:
                 max_len=getattr(args, "max_len", None),
                 exclude=getattr(args, "exclude", None),
                 file=getattr(args, "file", None),
+                confidence=getattr(args, "confidence", None),
                 min_hits=getattr(args, "min_hits", None),
                 category=getattr(args, "category", None),
                 workflow=getattr(args, "workflow", None),

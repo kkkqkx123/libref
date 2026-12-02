@@ -185,8 +185,6 @@ class ApiUsageReader:
         max_args: int | None = None,
         relation_kinds: list[str] | tuple[str, ...] | None = None,
     ) -> list[dict[str, Any]]:
-        from libref.services.code.mining_read.common import _profile_context
-
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids:
             return []

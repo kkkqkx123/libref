@@ -161,6 +161,7 @@ class PatternInsightQuery(BaseModel):
     max_len: int | None = Field(default=None, ge=0)
     exclude: list[str] | None = None
     file: str | None = None
+    confidence: list[str] | None = None
     min_hits: int | None = Field(default=None, ge=0)
     category: str | None = None
     workflow: str | None = None
