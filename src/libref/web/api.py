@@ -366,6 +366,8 @@ class MineJobParams(ContractModel):
     min_args: int | None = Field(default=None, ge=0)
     max_args: int | None = Field(default=None, ge=0)
     profile: str | None = None
+    source_roles: list[str] | None = None
+    macro_policy: str | None = None
 
 
 class InduceJobParams(ContractModel):
@@ -375,6 +377,7 @@ class InduceJobParams(ContractModel):
     topn: int | None = Field(default=None, ge=1)
     include_ambiguous: bool = False
     profile: str | None = None
+    macro_policy: str | None = None
 
 
 class MineJobCreate(ContractModel):

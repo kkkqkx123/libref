@@ -187,6 +187,7 @@
 | fts_w_path | 浮点（≥0） | 3.0 | LIBREF_FTS_W_PATH | 全文路径列权重 |
 | answer_strong_threshold | 浮点（0～1） | 0.8 | LIBREF_ANSWER_STRONG_THRESHOLD | 证据充分下限，达标记为可答，须不小于弱档 |
 | answer_weak_threshold | 浮点（0～1） | 0.5 | LIBREF_ANSWER_WEAK_THRESHOLD | 证据弱档下限，低于此值记为不可答并弃答 |
+| retrieval_debug | 布尔 | 关 | LIBREF_RETRIEVAL_DEBUG | 检索调试总开关，打开后调试输出可用 |
 | cluster_threshold | 浮点（≥0） | 0.15 | LIBREF_CLUSTER_THRESHOLD | 聚类阈值，挖掘与加权共用 |
 | cluster_min_size | 整数（≥1） | 2 | LIBREF_CLUSTER_MIN_SIZE | 聚类最小规模 |
 | cluster_link_metric | 字符串 | jaccard | LIBREF_CLUSTER_LINK_METRIC | 连边度量，jaccard 或平滑 lift |
@@ -291,6 +292,7 @@
 | quota_llm_tokens_per_day | 整数（≥0） | 0 | LIBREF_QUOTA_LLM_TOKENS_PER_DAY | 每日 LLM 总 token 上限，0 不限 |
 | quota_job_submissions_per_hour | 整数（≥0） | 0 | LIBREF_QUOTA_JOB_SUBMISSIONS_PER_HOUR | 每小时任务提交上限，0 不限 |
 | quota_index_requests_per_hour | 整数（≥0） | 0 | LIBREF_QUOTA_INDEX_REQUESTS_PER_HOUR | 每小时索引申请上限，0 不限 |
+| quota_external_calls_per_hour | 整数（≥0） | 0 | LIBREF_QUOTA_EXTERNAL_CALLS_PER_HOUR | 每小时外部调用上限，0 不限 |
 
 数据库策略优先；配置字段只是无匹配策略时的兜底上限。策略行经 `admin:config` 的配额接口（`GET/PUT /admin/quota/policies`）读写，按租户与主体覆盖，写入后即时生效。
 

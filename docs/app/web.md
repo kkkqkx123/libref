@@ -42,6 +42,7 @@ Web 出口是查询面，另带反馈、任务、凭据与抓取写入。实现�
 | preset | 否 | balanced | `precise/balanced/thorough` |
 | suggest | 否 | 关 | 空命中时附带注册表建议 |
 | include_prerelease | 否 | 关 | 建议排序含预发布版本 |
+| debug | 否 | 关 | 调试输出开关，仅平台主体可用 |
 
 返回 `items/count/degraded/reasons/answerable/answerability/cross_lingual`，字段语义与 MCP 检索一致；`cross_lingual` 标记全文单路因书写系统不匹配而零命中。`suggest` 且空命中时附带 `suggestions`，发现失败附带 `suggest_error`。
 
@@ -61,6 +62,7 @@ Web 出口是查询面，另带反馈、任务、凭据与抓取写入。实现�
 | depth | 否 | 配置值 | 1 到配置上限的整数；`usage` 固定一跳，显式传入会返回参数错误 |
 | relation_types | 否 | 无 | 关系类型过滤，未知类型返回参数错误 |
 | include_ambiguous | 否 | 关 | 诊断时展开歧义与非目标解析边 |
+| debug | 否 | 关 | 调试输出开关，仅平台主体可用 |
 
 返回 `seed`、`nodes`、`edges`、`truncated`、`library`、`version`、`profile`、`tenant_id`；`seed/target/nodes/edges/documents` 使用与图读模型一致的字段契约，`path` 另返回 `found` 与 `target`，`usage` 另返回挖掘统计与强边文档。
 
@@ -82,6 +84,7 @@ Web 出口是查询面，另带反馈、任务、凭据与抓取写入。实现�
 | library/version/ecosystem | 否 | 无 | 范围过滤 |
 | limit | 否 | 5 | 1 到 50 的整数 |
 | preset | 否 | balanced | `precise/balanced/thorough` |
+| debug | 否 | 关 | 调试输出开关，仅平台主体可用 |
 
 ### GET /read
 
@@ -116,11 +119,11 @@ Web 出口是查询面，另带反馈、任务、凭据与抓取写入。实现�
 
 ### GET /pattern-insight
 
-`view` 十一选一：`patterns/evidence/tree/clusters/health/labels/snippets/facets/feature_summary/cluster_labels/drift`。带来源过滤的挖掘写入带指纹的独立档案，不改写默认 `usage`。`evidence` 要求非空 `pattern`（逗号分隔序列），`drift` 要求 `compare_profile`。`containing` 为逗号分隔的必含接口集合，`prefix` 为点分前缀，`facet` 按维度过滤形态，`per_file_limit` 限每文件证据数，`dedup` 三态（真/假/缺省跟随配置），`profile` 选择挖掘档案，缺省为 `usage`。
+`view` 十二选一：`patterns/evidence/tree/clusters/health/labels/snippets/facets/facet_metrics/feature_summary/cluster_labels/drift`。带来源过滤的挖掘写入带指纹的独立档案，不改写默认 `usage`。`evidence/snippets` 要求非空 `pattern`（逗号分隔序列），`drift` 要求 `compare_profile`，`facet_metrics` 要求 `facet` 与 `value`。`containing` 为逗号分隔的必含接口集合，`prefix` 为点分前缀，`facet` 按维度过滤形态，`value` 为形态取值，`ordered` 控制是否保序（真/假/缺省跟随配置），`per_file_limit` 限每文件证据数，`dedup` 三态（真/假/缺省跟随配置），`profile` 选择挖掘档案，缺省为 `usage`。
 
 ### GET /symbol-insight
 
-`view` 四选一：`detail/file/children/signature`。`detail` 要求 `api/apis` 之一，其余三视图要求 `api`，`apis` 为逗号分隔。`offset` 默认 0。
+`view` 五选一：`detail/file/children/signature/resolve`。`detail` 要求 `api/apis` 之一，其余四视图要求 `api`（`resolve` 按查询文本解析符号），`apis` 为逗号分隔。`offset` 默认 0。
 
 ### GET /call-insight
 
@@ -246,5 +249,6 @@ Web 出口是查询面，另带反馈、任务、凭据与抓取写入。实现�
 * 洞察：`evidence_per_file_limit/evidence_dedup` 证据默认，`cluster_threshold/cluster_min_size` 分组默认，`facet_topn/facet_candidate_budget/facet_min_gain/guard_enabled` 形态选择，`induction_*` 标签归纳，`drift_topn` 漂移截断。
 * 写入：抓取并发与超时、范围、分块、嵌入与向量后端各键，`snapshot_*` 快照与 `repos_dir/repos_quota_mb` 配额。
 * 日志：`log_level/log_file/log_format`。
+* 调试：`retrieval_debug` 打开后，`GET /search/answer/graph` 的调试输出可用，仅平台主体可开。
 
 文档派生：`GET /doc-insight` 提供 `features` / `links` / `coverage` / `consistency` 四视图，支持 `document_id` 块级过滤，`links` 行附带特征树节点路径；`GET /search` 支持 `block_type`、`exclude_deprecated`、`aligned_only` 过滤。网页侧提供文档洞察页，搜索页提供三类派生过滤控件，阅读页按块展示对齐实体、覆盖模式与特征树节点。

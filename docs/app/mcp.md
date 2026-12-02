@@ -18,6 +18,7 @@ MCP 出口面向模型，共二十九个工具。实现在 `src/libref/mcp_serve
 | library/version/ecosystem | 否 | 无 | 范围过滤 |
 | limit | 否 | 8 | 1 到 100 的整数 |
 | preset | 否 | balanced | `precise/balanced/thorough`，未知取值返回参数错误 |
+| debug | 否 | 关 | 调试输出开关，仅平台主体可用 |
 | suggest | 否 | 关 | 空命中时跑一次模糊发现 |
 | include_prerelease | 否 | 关 | 建议排序含预发布版本 |
 
@@ -39,6 +40,7 @@ MCP 出口面向模型，共二十九个工具。实现在 `src/libref/mcp_serve
 | depth | 否 | 配置值 | 1 到配置上限的整数；`usage` 固定一跳，显式传入会返回参数错误 |
 | relation_types | 否 | 无 | `call/import/inherit/mentions/covers_pattern/member/parent/doc_link/pattern_next` |
 | include_ambiguous | 否 | 关 | 诊断时展开歧义与非目标解析边 |
+| debug | 否 | 关 | 调试输出开关，仅平台主体可用 |
 
 ### answer
 
@@ -50,6 +52,8 @@ MCP 出口面向模型，共二十九个工具。实现在 `src/libref/mcp_serve
 | library/version/ecosystem | 否 | 无 | 范围过滤 |
 | limit | 否 | 5 | 1 到 50 的整数 |
 | preset | 否 | balanced | `precise/balanced/thorough` |
+
+调试输出由平台主体经调试开关开启。
 
 ## 阅读目录
 
@@ -116,11 +120,11 @@ MCP 出口面向模型，共二十九个工具。实现在 `src/libref/mcp_serve
 
 ### pattern_insight
 
-序列与结构视角：`patterns` 模式列表，`evidence` 模式证据，`tree` 特征树，`clusters` 分组，`health` 健康，`labels` 标签，`snippets` 片段，`facets` 形态，`feature_summary` 特征摘要，`cluster_labels` 分组标签，`drift` 漂移对比。带来源过滤的挖掘写入带指纹的独立档案，不改写默认 `usage`。`evidence` 要求非空 `pattern` 数组，`drift` 要求 `compare_profile`。`containing` 为必含接口数组，`prefix` 为点分前缀，`facet` 按维度过滤形态。`per_file_limit` 取 1 到 20。`dedup` 三态：真开关注入去重，假关闭，不给跟随配置。`profile` 选择挖掘档案，缺省为 `usage`。
+序列与结构视角十二选一：`patterns/evidence/tree/clusters/health/labels/snippets/facets/facet_metrics/feature_summary/cluster_labels/drift`。带来源过滤的挖掘写入带指纹的独立档案，不改写默认 `usage`。`evidence/snippets` 要求非空 `pattern` 数组，`drift` 要求 `compare_profile`，`facet_metrics` 要求 `facet` 与 `value`。`containing` 为必含接口数组，`prefix` 为点分前缀，`facet` 按维度过滤形态，`value` 为形态取值，`ordered` 控制是否保序（`--ordered/--no-ordered` 三态，缺省跟随配置）。`per_file_limit` 取 1 到 20。`dedup` 三态：真开关注入去重，假关闭，不给跟随配置。`profile` 选择挖掘档案，缺省为 `usage`。
 
 ### symbol_insight
 
-符号视角：`detail` 要求 `api/apis` 之一，`file/children/signature` 要求 `api`。`offset` 默认为 0 的非负整数。
+符号视角五选一：`detail/file/children/signature/resolve`。`detail` 要求 `api/apis` 之一，`file/children/signature/resolve` 要求 `api`（`resolve` 按查询文本解析符号）。`offset` 默认为 0 的非负整数。
 
 ### call_insight
 
@@ -169,5 +173,6 @@ MCP 出口面向模型，共二十九个工具。实现在 `src/libref/mcp_serve
 * 用法语料：`usage_mining_enabled/doc_code_mining_enabled` 控制源码文档注释与文档代码块是否进入 usage 档案。
 * 洞察：`evidence_per_file_limit/evidence_dedup` 证据默认，`induction_enabled/induction_topn/induction_batch/induction_prompt_version` 标签归纳，`cluster_threshold/cluster_min_size` 分组默认，`facet_topn/facet_candidate_budget/facet_min_gain/guard_enabled` 形态选择，`drift_topn` 漂移截断。
 * 日志：`log_level/log_file/log_format`。
+* 调试：`retrieval_debug` 打开后，`search/graph/answer` 的调试输出可用，仅平台主体可开。
 
 `search` 支持 `block_type`、`exclude_deprecated`、`aligned_only` 过滤。

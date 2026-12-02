@@ -40,9 +40,9 @@
 | 审核 | `review list/approve/conflict/reopen` | `GET/POST /review` |
 | 反馈 | `feedback submit/list/resolve` | `/feedback` 系列路由 |
 
-参数名与 Web API 字段一致，重复参数用可重复选项传入（如 `--only-file`、`--pattern`、`--resolve-kind`），JSON 对象用 `--scope`、`--target-filter` 传入。`--dedup/--no-dedup` 对应三态布尔。
+参数名与 Web API 字段一致，重复参数用可重复选项传入（如 `--only-file`、`--pattern`、`--resolve-kind`、`--source-role`），JSON 对象用 `--scope`、`--target-filter` 传入。`--dedup/--no-dedup` 与 `--ordered/--no-ordered` 对应三态布尔。`search/graph/answer` 支持 `--debug`（仅平台主体可用）。`pattern-insight` 十二视图含 `facet_metrics`，`facet_metrics` 要求 `--facet` 与 `--value`，`snippets` 要求 `--pattern`；`symbol-insight` 五视图含 `resolve`。`mine` 支持 `--source-role/--macro-policy`，`induce-labels` 支持 `--macro-policy`，与本机挖掘参数对齐。
 
-客户端只覆盖调用方与 operator 的 Web 路由。UI 专属的 `GET /pages`、`GET /metrics`、`GET /readyz`，以及配额策略与配置刷新管理接口不进入命令面，需要时直接调用 Web API；服务端本机资源仍由 `libref` 本机命令管理。
+客户端只覆盖调用方与 operator 的 Web 路由。UI 专属的 `GET /pages`、`GET /metrics`、`GET /readyz`，以及配额策略与配置刷新管理接口不进入命令面（高危操作不进常用面，属有意裁剪），需要时直接调用 Web API；服务端本机资源仍由 `libref` 本机命令管理。
 
 `request wait` 与 `job wait` 按服务端状态轮询到终态，等待状态只存在于客户端本次进程；`--timeout` 默认 300 秒，超时返回 `unavailable`。`request submit --target-prefix/--target-name` 会合并为服务端的 `target_filter`。仓库入库必须走索引申请，不能提交本机路径。
 

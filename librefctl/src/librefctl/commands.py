@@ -331,6 +331,8 @@ COMMANDS: tuple[Command, ...] = (
             query("per_file_limit", "--per-file-limit", kind="int"),
             query("dedup", "--dedup", action="store_const", const=True),
             query("dedup", "--no-dedup", action="store_const", const=False),
+            query("ordered", "--ordered", action="store_const", const=True),
+            query("ordered", "--no-ordered", action="store_const", const=False),
             query("profile", "--profile"),
             query("facet", "--facet"),
             query("compare_profile", "--compare-profile"),
@@ -370,7 +372,7 @@ COMMANDS: tuple[Command, ...] = (
             query(
                 "view",
                 "view",
-                choices=("detail", "file", "children", "signature"),
+                choices=("detail", "file", "children", "signature", "resolve"),
                 required=True,
             ),
             query("api", "--api"),
@@ -514,6 +516,14 @@ COMMANDS: tuple[Command, ...] = (
             body("min_args", "--min-args", kind="int"),
             body("max_args", "--max-args", kind="int"),
             body("profile", "--profile"),
+            body(
+                "source_roles", "--source-role", action="append", choices=_SOURCE_ROLES
+            ),
+            body(
+                "macro_policy",
+                "--macro-policy",
+                choices=("exclude", "review_only", "approved_only"),
+            ),
         ),
         body_extra={"kind": "mine_patterns"},
         body_wrapper="params",
@@ -530,6 +540,11 @@ COMMANDS: tuple[Command, ...] = (
             body("topn", "--topn", kind="int"),
             body("include_ambiguous", "--include-ambiguous", action="store_true"),
             body("profile", "--profile"),
+            body(
+                "macro_policy",
+                "--macro-policy",
+                choices=("exclude", "review_only", "approved_only"),
+            ),
         ),
         body_extra={"kind": "induce_labels"},
         body_wrapper="params",

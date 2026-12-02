@@ -31,9 +31,9 @@
 
 * `local index-repo library version source`：`source` 只接受本机路径；远端仓库必须由调用方经 `librefctl request submit` 申请并审批。按服务层默认参数直接入库，支持 `--subdir`、`--only-file`、`--exclude-pattern`、`--max-files`、`--source-role`、`--target-prefix`、`--target-name`、`--update`、`--fresh`。
 * `local probe-repo source`：只读探查本机路径或远端仓库的目录形状，不解析文件、不落库；过滤选项与 `index-repo` 同名。
-* `local mine library version`：直接调用挖掘服务；`--resolve-kind`、`--source-role` 可重复，`--cluster-threshold`、`--cluster-min-size`、`--macro-policy` 与服务层同名。
-* `local induce-labels library version`：直接调用标签归纳，使用本机配置的 chat 端点。
-* `local doc-features refresh --library --version`：重建一个版本的派生特征，`--scope` 指定单一视角或 `all`。
+* `local mine library version`：直接调用挖掘服务；`--minsup/--topn/--maxlen/--minlen/--include-ambiguous/--cluster-threshold/--cluster-min-size/--resolve-kind/--min-args/--max-args/--profile/--source-role/--macro-policy` 与服务层同名，其中 `--resolve-kind/--source-role` 可重复。
+* `local induce-labels library version`：直接调用标签归纳，使用本机配置的 chat 端点；支持 `--topn/--include-ambiguous/--profile/--macro-policy`。
+* `local doc-features refresh --library --version`：重建一个版本的派生特征，`--scope` 取 `structure/links/sources/coverage/consistency/derived/all`，另支持 `--profile/--ecosystem`。
 
 ## 主体与密钥
 
