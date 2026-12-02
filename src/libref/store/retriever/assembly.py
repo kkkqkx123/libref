@@ -1,4 +1,8 @@
-"""Passage assembly and evidence window expansion."""
+"""Passage assembly and evidence window expansion.
+
+Channel order is document retrieval first, then exact-only mining reads.
+Retrieval weighting reads only reuse signals; weak signals never change ranking.
+"""
 
 from __future__ import annotations
 

@@ -51,6 +51,7 @@ TOOL_ORDER: tuple[str, ...] = (
     "call_insight",
     "import_insight",
     "mining_health",
+    "mining_diagnostics",
     "review",
     "job_show",
     "submit_feedback",
@@ -760,6 +761,16 @@ def build_cases(ctx: dict[str, Any]) -> list[Case]:
         ),
         Case(
             "mining_health",
+            "scoped",
+            {
+                "library": "demo",
+                "version": "0.1",
+                "profile": "implementation",
+            },
+            "reader",
+        ),
+        Case(
+            "mining_diagnostics",
             "scoped",
             {
                 "library": "demo",

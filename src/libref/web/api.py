@@ -131,6 +131,7 @@ class PatternInsightQuery(BaseModel):
         "tree",
         "clusters",
         "health",
+        "diagnostics",
         "labels",
         "snippets",
         "facets",
@@ -154,6 +155,18 @@ class PatternInsightQuery(BaseModel):
     profile: str | None = None
     facet: str | None = None
     compare_profile: str | None = None
+    min_support: int | None = Field(default=None, ge=0)
+    max_support: int | None = Field(default=None, ge=0)
+    min_len: int | None = Field(default=None, ge=0)
+    max_len: int | None = Field(default=None, ge=0)
+    exclude: list[str] | None = None
+    file: str | None = None
+    min_hits: int | None = Field(default=None, ge=0)
+    category: str | None = None
+    workflow: str | None = None
+    order_by_support: bool | None = None
+    min_calls: int | None = Field(default=None, ge=0)
+    min_scopes: int | None = Field(default=None, ge=0)
 
 
 class DocInsightQuery(BaseModel):

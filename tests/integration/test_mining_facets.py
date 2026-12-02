@@ -52,8 +52,10 @@ def test_health_carries_facet_counts_and_reuse(conn, tmp_path):
     health = svc.mining_health("demo", "0.1", profile="implementation")
     assert health["reusability"] >= 0.0
     assert health["diversity"] >= 0.0
-    assert health["facet_counts"]
-    assert health["facet_counts"].get("arg_shape", 0) >= 1
+    assert "facet_counts" not in health
+    diagnostics = svc.mining_diagnostics("demo", "0.1", profile="implementation")
+    assert diagnostics["facet_counts"]
+    assert diagnostics["facet_counts"].get("arg_shape", 0) >= 1
 
 
 def test_feature_summary_and_facet_metrics(conn, tmp_path):

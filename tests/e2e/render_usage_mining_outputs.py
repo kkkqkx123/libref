@@ -277,6 +277,8 @@ def render(conn: sqlite3.Connection, settings: Any, out_dir: Path) -> dict[str, 
 
         health = reader.mining_health(library, version, profile=usage_name)
         _write(out_dir, "12-health-usage.txt", _dump(health))
+        diagnostics = reader.mining_diagnostics(library, version, profile=usage_name)
+        _write(out_dir, "12-diagnostics-usage.txt", _dump(diagnostics))
         facets = reader.list_facets(library, version, limit=50, profile=usage_name)
         _write(out_dir, "12b-facets-usage.txt", _dump(facets))
         facet_api = next(
@@ -558,7 +560,8 @@ def render(conn: sqlite3.Connection, settings: Any, out_dir: Path) -> dict[str, 
             "evidence_has_profile_fingerprint": bool(evidence)
             and all(item.get("profile_fingerprint") for item in evidence),
             "health_has_coverage": all(
-                key in health for key in expect.get("health_keys", [])
+                (key in health or key in diagnostics)
+                for key in expect.get("health_keys", [])
             ),
             "labels_carry_profile": bool(labels)
             and all(item.get("profile_fingerprint") for item in labels),

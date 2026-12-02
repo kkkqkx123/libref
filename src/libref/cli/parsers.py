@@ -18,6 +18,7 @@ from libref.cli.local_commands import (
     cmd_index_repo,
     cmd_induce_labels,
     cmd_mine,
+    cmd_mining_insight,
     cmd_probe_repo,
 )
 from libref.cli.ops_commands import (
@@ -318,6 +319,43 @@ def _add_local_commands(sub: argparse._SubParsersAction) -> None:
         default=None,
     )
     p_induce.set_defaults(func=cmd_induce_labels)
+
+    p_insight = sub.add_parser(
+        "insight",
+        help="Read-only mining insight for local debugging",
+        parents=[_config_parent],
+    )
+    p_insight.add_argument(
+        "--kind",
+        choices=("api", "pattern", "symbol", "call", "import", "health", "diagnostics"),
+        default="pattern",
+    )
+    p_insight.add_argument("--view", default=None)
+    p_insight.add_argument("library", nargs="?", default=None)
+    p_insight.add_argument("version", nargs="?", default=None)
+    p_insight.add_argument("--ecosystem", default=None)
+    p_insight.add_argument("--profile", default=None)
+    p_insight.add_argument("--limit", type=int, default=None)
+    p_insight.add_argument("--api", default=None)
+    p_insight.add_argument("--apis", action="append", default=None)
+    p_insight.add_argument("--pattern", action="append", default=None)
+    p_insight.add_argument("--containing", action="append", default=None)
+    p_insight.add_argument("--prefix", default=None)
+    p_insight.add_argument("--facet", default=None)
+    p_insight.add_argument("--compare-profile", default=None)
+    p_insight.add_argument("--min-support", type=int, default=None)
+    p_insight.add_argument("--max-support", type=int, default=None)
+    p_insight.add_argument("--min-len", type=int, default=None)
+    p_insight.add_argument("--max-len", type=int, default=None)
+    p_insight.add_argument("--exclude", action="append", default=None)
+    p_insight.add_argument("--file", default=None)
+    p_insight.add_argument("--min-hits", type=int, default=None)
+    p_insight.add_argument("--category", default=None)
+    p_insight.add_argument("--workflow", default=None)
+    p_insight.add_argument("--order-by-support", action="store_true", default=None)
+    p_insight.add_argument("--min-calls", type=int, default=None)
+    p_insight.add_argument("--min-scopes", type=int, default=None)
+    p_insight.set_defaults(func=cmd_mining_insight)
 
     p_features = sub.add_parser(
         "doc-features",

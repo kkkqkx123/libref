@@ -77,6 +77,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
             "tree",
             "clusters",
             "health",
+            "diagnostics",
             "labels",
             "snippets",
             "facets",
@@ -100,8 +101,25 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         profile: str | None = None,
         facet: str | None = None,
         compare_profile: str | None = None,
+        min_support: int | None = None,
+        max_support: int | None = None,
+        min_len: int | None = None,
+        max_len: int | None = None,
+        exclude: list[str] | None = None,
+        file: str | None = None,
+        confidence: list[str] | str | None = None,
+        min_hits: int | None = None,
+        category: str | None = None,
+        workflow: str | None = None,
+        order_by_support: bool | None = None,
+        min_calls: int | None = None,
+        min_scopes: int | None = None,
     ) -> dict[str, Any]:
-        """Sequence and structure insight: patterns, evidence, tree, clusters, facets."""
+        """Sequence and structure insight: patterns, evidence, tree, clusters, facets.
+
+        Mining reads are exact-only; resolve the exact qualified name via
+        document retrieval first. Symbol resolve is debug and fallback only.
+        """
         validate_pattern_insight(view, pattern, facet=facet, value=value)
         require_limit(limit, low=1, high=INSIGHT_ROWS)
         require_limit(per_file_limit, low=1, high=20)
@@ -126,6 +144,19 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                         profile=profile,
                         facet=facet,
                         compare_profile=compare_profile,
+                        min_support=min_support,
+                        max_support=max_support,
+                        min_len=min_len,
+                        max_len=max_len,
+                        exclude=exclude,
+                        file=file,
+                        confidence=confidence,
+                        min_hits=min_hits,
+                        category=category,
+                        workflow=workflow,
+                        order_by_support=order_by_support,
+                        min_calls=min_calls,
+                        min_scopes=min_scopes,
                         tenant_id=_tenant(_principal()),
                     )
                 )
@@ -175,7 +206,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         except Exception as exc:
             raise _as_error(exc) from exc
 
-    def symbol_insight(
+    def symbol_insight(  # resolve is debug and fallback only, not a formal entry
         view: Literal["detail", "file", "children", "signature", "resolve"],
         api: str | None = None,
         apis: list[str] | None = None,
@@ -289,13 +320,35 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         except Exception as exc:
             raise _as_error(exc) from exc
 
+    def mining_diagnostics(
+        library: str | None = None,
+        version: str | None = None,
+        ecosystem: str | None = None,
+        profile: str | None = None,
+    ) -> dict[str, Any]:
+        """Diagnostic detail for troubleshooting; never affects ranking."""
+        _rch, _bundleh, _sch = _make_bundle()
+        try:
+            try:
+                return _bundleh["mining"].mining_diagnostics(
+                    library=library,
+                    version=version,
+                    ecosystem=ecosystem,
+                    profile=profile,
+                    tenant_id=_tenant(_principal()),
+                )
+            finally:
+                _close(_rch, _sch)
+        except Exception as exc:
+            raise _as_error(exc) from exc
+
     def mining_health(
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
         profile: str | None = None,
     ) -> dict[str, Any]:
-        """Reuse and diversity health signals computed from derived tables."""
+        """Reuse signals only; diagnostics are separate and never affect ranking."""
         _rch, _bundleh, _sch = _make_bundle()
         try:
             try:
@@ -319,4 +372,5 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         "call_insight": call_insight,
         "import_insight": import_insight,
         "mining_health": mining_health,
+        "mining_diagnostics": mining_diagnostics,
     }

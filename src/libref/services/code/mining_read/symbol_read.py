@@ -154,7 +154,12 @@ class SymbolReader:
         limit: int = 20,
         profile: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Lexical symbol resolution without vector search."""
+        """Lexical symbol resolution without vector search.
+
+        Debug and fallback only, not part of the formal retrieval chain.
+        Formal queries resolve the exact qualified name via document retrieval
+        first and then use exact-only mining reads.
+        """
         from libref.text.ident import ident_snake_form
 
         text = str(query or "").strip()

@@ -121,7 +121,12 @@ def _gate_tenant_id() -> str:
 def _pattern_labels(
     conn, settings, results, library, version, ecosystem, preset, tenant_id=None
 ):
-    """Pick up to three mined labels overlapping the recalled entities; precise stays mining-free."""
+    """Pick up to three mined labels overlapping the recalled entities; precise stays mining-free.
+
+    Channel order is document retrieval first, then exact-only mining reads.
+    Labels are display-only and share the retrieval reuse gate: low-reuse
+    archives contribute no labels for question answering.
+    """
     if preset == "precise":
         return []
     entities = {str(e) for r in results for e in (r.get("entities") or []) if e}
@@ -129,7 +134,22 @@ def _pattern_labels(
         return []
     from libref.services.code.mining_read import MiningReadService
 
-    candidates = MiningReadService(conn, settings).list_labels(
+    reader = MiningReadService(conn, settings)
+    try:
+        health = reader.mining_health(
+            library=library, version=version, ecosystem=ecosystem, tenant_id=tenant_id
+        )
+    except Exception:  # noqa: BLE001 -- missing derived tables mean no labels
+        return []
+    try:
+        from libref.mining.scoring import capped_alpha
+
+        gate = float(capped_alpha(1.0, float(health.get("reusability", 0.0) or 0.0)))
+    except Exception:  # noqa: BLE001 -- an unreadable health signal disables labels
+        gate = 0.0
+    if gate <= 0.02:
+        return []
+    candidates = reader.list_labels(
         library=library,
         version=version,
         ecosystem=ecosystem,

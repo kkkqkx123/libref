@@ -324,6 +324,7 @@ CREATE TABLE IF NOT EXISTS pattern_labels(
   category_path JSONB NOT NULL DEFAULT '[]',
   workflow TEXT NOT NULL DEFAULT '',
   related_apis JSONB NOT NULL DEFAULT '[]',
+  support INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL DEFAULT to_char(now(), 'YYYY-MM-DD HH24:MI:SS'),
   tenant_id TEXT NOT NULL DEFAULT 'default',
   UNIQUE(profile_id, pattern_hash, model, prompt_version)

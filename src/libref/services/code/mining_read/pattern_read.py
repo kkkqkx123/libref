@@ -35,6 +35,11 @@ class PatternReader:
         limit: int = 50,
         profile: str | None = None,
         ordered: bool = False,
+        min_support: int | None = None,
+        max_support: int | None = None,
+        min_len: int | None = None,
+        max_len: int | None = None,
+        exclude: list[str] | None = None,
         *,
         _ctx: ProfileContext | None = None,
     ) -> list[dict[str, Any]]:
@@ -47,12 +52,22 @@ class PatternReader:
         pids = (_ctx or _profile_context(self._conn, vids, profile))[0]
         if not pids:
             return []
+        excluded = {str(a) for a in (exclude or []) if str(a).strip()}
+        has_filter = bool(
+            containing
+            or excluded
+            or min_support is not None
+            or max_support is not None
+            or min_len is not None
+            or max_len is not None
+        )
         placeholders = ",".join("?" for _ in pids)
-        # Without a membership filter the database returns the top rows directly;
-        # with one the cursor stops as soon as enough matches are collected.
-        tail = "" if containing else " LIMIT ?"
+        # Without filters the database returns the top rows directly;
+        # with filters the cursor stops as soon as enough matches are collected.
+        # Filtering happens before truncation in both paths.
+        tail = "" if has_filter else " LIMIT ?"
         params: list[Any] = list(pids)
-        if not containing:
+        if not has_filter:
             params.append(max(1, int(limit)))
         cursor = self._conn.execute(
             "SELECT pattern, support FROM seq_patterns"
@@ -65,6 +80,16 @@ class PatternReader:
             try:
                 names = json.loads(raw)
             except ValueError:
+                continue
+            if min_support is not None and int(support) < int(min_support):
+                continue
+            if max_support is not None and int(support) > int(max_support):
+                continue
+            if min_len is not None and len(names) < int(min_len):
+                continue
+            if max_len is not None and len(names) > int(max_len):
+                continue
+            if excluded and any(str(n) in excluded for n in names):
                 continue
             if (
                 containing
@@ -93,6 +118,11 @@ class PatternReader:
         dedup: bool | None = None,
         with_snippet: bool = True,
         profile: str | None = None,
+        file: str | None = None,
+        confidence: list[str] | tuple[str, ...] | str | None = None,
+        min_hits: int | None = None,
+        *,
+        _ctx: ProfileContext | None = None,
     ) -> list[dict[str, Any]]:
         if not pattern:
             return []
@@ -100,7 +130,10 @@ class PatternReader:
         if not vids:
             return []
         placeholders = ",".join("?" for _ in vids)
-        _pids, sources, _profiles = _profile_context(self._conn, vids, profile)
+        if _ctx is not None:
+            _pids, sources, _profiles = _ctx
+        else:
+            _pids, sources, _profiles = _profile_context(self._conn, vids, profile)
         if not sources:
             return []
         macro_policy = next(iter(_profiles.values()), {}).get("macro_policy", "exclude")
@@ -150,23 +183,31 @@ class PatternReader:
         conf += macro_filter
         # Scopes missing any member can never contain the pattern as a subsequence,
         # so only those scopes are loaded in the second phase.
+        # The persisted scope column is preferred; empty history falls back to
+        # the file-plus-caller identity so old rows stay reachable.
+        scope_expr = (
+            "COALESCE(NULLIF(ci.scope,'')"
+            ", ci.caller_file || char(0) || COALESCE(ci.caller,''))"
+        )
         members = sorted(set(pattern))
         marks_w = ",".join("?" for _ in members)
         scope_rows = self._conn.execute(
-            f"SELECT ci.scope"
+            f"SELECT {scope_expr}"
             " FROM call_instances ci LEFT JOIN review_status rs "
             "ON rs.entity_type='call_instance' AND rs.entity_id=ci.id"
             f" WHERE ci.version_id IN ({placeholders})"
             f" AND ci.callee_name IN ({marks_w}) AND ci.in_target_api=1"
             f" AND ci.source_id IN ({source_marks}) {conf}"
-            f" GROUP BY ci.scope"
+            f" GROUP BY {scope_expr}"
             f" HAVING COUNT(DISTINCT ci.callee_name) = {len(members)}"
             " ORDER BY 1 LIMIT 1000",
             (*vids, *members, *source_params),
         ).fetchall()
         if not scope_rows:
             return []
-        wanted_scopes = [r[0] for r in scope_rows]
+        wanted_scopes = [r[0] for r in scope_rows if r[0]]
+        if not wanted_scopes:
+            return []
         scope_marks = ",".join("?" for _ in wanted_scopes)
         labels = source_labels(self._conn, set(source_params))
         rows = self._conn.execute(
@@ -182,7 +223,7 @@ class PatternReader:
             " JOIN libraries l ON l.id = v.library_id"
             f" WHERE ci.version_id IN ({placeholders}) {conf}"
             f" AND ci.in_target_api=1 AND ci.source_id IN ({source_marks})"
-            f" AND ci.scope IN ({scope_marks})"
+            f" AND {scope_expr} IN ({scope_marks})"
             " ORDER BY ci.version_id, ci.caller_file, ci.line_start,"
             " ci.start_byte, ci.call_order, ci.id",
             (*vids, *source_params, *wanted_scopes),
@@ -287,12 +328,31 @@ class PatternReader:
                 }
             )
         self._attach_signatures(list(groups.values()), vids)
+        wanted_conf: set[str] | None = None
+        if confidence is not None:
+            if isinstance(confidence, str):
+                wanted_conf = {confidence}
+            else:
+                wanted_conf = {str(c) for c in confidence if str(c).strip()}
         out = []
         for key in order:
+            if file is not None and str(groups[key].get("caller_file") or "") != str(
+                file
+            ):
+                continue
             calls = groups[key]["calls"]
+            if wanted_conf is not None:
+                calls = [
+                    c for c in calls if str(c.get("confidence") or "") in wanted_conf
+                ]
+                if not calls:
+                    continue
+                groups[key]["calls"] = calls
             names = [c["callee"] for c in calls]
             matched = subsequence_positions(pattern, names)
             if not matched:
+                continue
+            if min_hits is not None and len(matched) < int(min_hits):
                 continue
             groups[key]["matched"] = matched
             lines = [int(call["line_start"]) for call in calls if call["line_start"]]

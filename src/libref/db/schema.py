@@ -984,6 +984,13 @@ CREATE INDEX IF NOT EXISTS idx_entity_source_bindings_source
   ON entity_source_bindings(source_version_id);
 """
 
+# ── Pattern label support persisted at induction time so reads never rescan patterns ──
+PATTERN_LABEL_SUPPORT_SQL = """
+ALTER TABLE pattern_labels ADD COLUMN support INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_pattern_labels_support
+  ON pattern_labels(version_id, profile_id, support DESC);
+"""
+
 # ── Context-scoped document links ──
 DOC_LINK_KIND_SQL = """
 CREATE TABLE doc_api_links_rebuilt(

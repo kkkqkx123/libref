@@ -33,6 +33,7 @@ from libref.db.schema import (
     MULTI_TENANT_SQL,
     PAGES_CONTENT_HASH_SQL,
     PATTERN_LABEL_SQL,
+    PATTERN_LABEL_SUPPORT_SQL,
     PROGRESS_PENDING_SQL,
     PROGRESS_SQL,
     PROGRESS_VECTOR_WATERMARK_SQL,
@@ -94,6 +95,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(35, "api-export-aliases", API_EXPORT_ALIASES_SQL),
     Migration(36, "context-doc-links", DOC_LINK_KIND_SQL),
     Migration(37, "graph-read-indexes", GRAPH_READ_INDEXES_SQL),
+    Migration(38, "pattern-label-support", PATTERN_LABEL_SUPPORT_SQL),
 )
 
 _MIGRATIONS_TABLE_SQL = """

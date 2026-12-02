@@ -163,6 +163,15 @@ def _seed_entity_docs(conn) -> None:
             _json.dumps(["numpy.array"]),
         ),
     )
+    for payload, support in (
+        (_json.dumps(["numpy.array", "numpy.zeros"]), 5),
+        (_json.dumps(["numpy.array"]), 4),
+    ):
+        conn.execute(
+            "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
+            " support, is_closed) VALUES(1, 1, ?, ?, ?, 1)",
+            (pid, payload, support),
+        )
     conn.commit()
 
 

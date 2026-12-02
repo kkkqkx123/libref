@@ -23,10 +23,31 @@ FACET_SUMMARY_SCAN_FLOOR = 500
 FACET_METRICS_SCAN_LIMIT = 100000
 
 
+def _api_matches(callee: str, api: str) -> bool:
+    if callee == api:
+        return True
+    return callee.startswith(api + ".")
+
+
 class FeatureReader:
     if TYPE_CHECKING:
 
         def __getattr__(self, name: str) -> Any: ...
+
+    def _label_has_support(self) -> bool:
+        try:
+            if hasattr(self._conn, "table_columns"):
+                cols = self._conn.table_columns("pattern_labels")
+            else:
+                cols = {
+                    str(row[1])
+                    for row in self._conn.execute(
+                        "PRAGMA table_info(pattern_labels)"
+                    ).fetchall()
+                }
+        except Exception:  # noqa: BLE001 -- optional table may be absent
+            return False
+        return bool(cols) and "support" in set(cols)
 
     def list_labels(
         self,
@@ -37,11 +58,20 @@ class FeatureReader:
         containing: list[str] | None = None,
         limit: int = 50,
         profile: str | None = None,
+        category: str | None = None,
+        workflow: str | None = None,
+        order_by_support: bool = False,
+        min_support: int | None = None,
+        *,
+        _ctx: ProfileContext | None = None,
     ) -> list[dict[str, Any]]:
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids:
             return []
-        pids, _sources, profiles = _profile_context(self._conn, vids, profile)
+        if _ctx is not None:
+            pids, _sources, profiles = _ctx
+        else:
+            pids, _sources, profiles = _profile_context(self._conn, vids, profile)
         if not pids:
             return []
         placeholders = ",".join("?" for _ in pids)
@@ -49,32 +79,38 @@ class FeatureReader:
             "pattern_labels"
         ):
             return []
+        has_support = self._label_has_support()
+        support_col = ", support" if has_support else ""
+        order_tail = (
+            " ORDER BY support DESC, updated_at DESC, pattern_hash, model, prompt_version"
+            if has_support and order_by_support
+            else " ORDER BY updated_at DESC, pattern_hash, model, prompt_version"
+        )
         try:
             rows = self._conn.execute(
                 "SELECT profile_id, pattern, pattern_hash, model, prompt_version, name,"
-                " summary, category_path, workflow, related_apis, updated_at"
+                f" summary, category_path, workflow, related_apis, updated_at{support_col}"
                 " FROM pattern_labels"
-                f" WHERE profile_id IN ({placeholders})"
-                " ORDER BY updated_at DESC, pattern_hash, model, prompt_version",
+                f" WHERE profile_id IN ({placeholders})" + order_tail,
                 tuple(pids),
             ).fetchall()
         except Exception:  # noqa: BLE001 -- labels are an optional derived table
             return []
+        support_idx = 11 if has_support else None
         out = []
         seen: set[str] = set()
-        for (
-            pid,
-            raw,
-            phash,
-            model,
-            pver,
-            name,
-            summary,
-            cat,
-            workflow,
-            related,
-            _updated,
-        ) in rows:
+        for row in rows:
+            pid = row[0]
+            raw = row[1]
+            phash = row[2]
+            model = row[3]
+            pver = row[4]
+            name = row[5]
+            summary = row[6]
+            cat = row[7]
+            workflow_val = row[8]
+            related = row[9]
+            stored_support = int(row[support_idx]) if support_idx is not None else 0
             if str(phash) in seen:
                 continue
             seen.add(str(phash))
@@ -92,6 +128,12 @@ class FeatureReader:
                 rel = json.loads(related) if related else []
             except ValueError:
                 rel = []
+            if category is not None and str(category) not in [str(c) for c in cat_path]:
+                continue
+            if workflow is not None and str(workflow_val or "") != str(workflow):
+                continue
+            if min_support is not None and stored_support < int(min_support):
+                continue
             out.append(
                 {
                     "pattern": names,
@@ -101,9 +143,9 @@ class FeatureReader:
                     "name": name,
                     "summary": summary,
                     "category_path": cat_path,
-                    "workflow": workflow,
+                    "workflow": workflow_val,
                     "related_apis": rel,
-                    "support": 0,
+                    "support": stored_support,
                     "profile": str(profiles.get(int(pid), {}).get("name") or ""),
                     "profile_fingerprint": str(
                         profiles.get(int(pid), {}).get("fingerprint") or ""
@@ -121,28 +163,6 @@ class FeatureReader:
             )
             if len(out) >= limit:
                 break
-        if out and pids:
-            try:
-                placeholders = ",".join("?" for _ in pids)
-                support_rows = self._conn.execute(
-                    "SELECT pattern, support FROM seq_patterns"
-                    f" WHERE profile_id IN ({placeholders})",
-                    tuple(pids),
-                ).fetchall()
-            except Exception:  # noqa: BLE001 -- support is advisory for labels
-                support_rows = []
-            support_by_pattern: dict[tuple[str, ...], int] = {}
-            for raw_pattern, support in support_rows:
-                try:
-                    names = json.loads(raw_pattern) if raw_pattern else []
-                except ValueError:
-                    continue
-                key = tuple(str(n) for n in names)
-                if key and int(support) > support_by_pattern.get(key, 0):
-                    support_by_pattern[key] = int(support)
-            for row in out:
-                key = tuple(str(n) for n in (row.get("pattern") or []))
-                row["support"] = support_by_pattern.get(key, 0)
         return out
 
     def feature_tree(
@@ -154,11 +174,18 @@ class FeatureReader:
         prefix: str | None = None,
         limit: int = 100,
         profile: str | None = None,
+        min_calls: int | None = None,
+        min_scopes: int | None = None,
+        *,
+        _ctx: ProfileContext | None = None,
     ) -> list[dict[str, Any]]:
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids:
             return []
-        pids, _sources, _profiles = _profile_context(self._conn, vids, profile)
+        if _ctx is not None:
+            pids = _ctx[0]
+        else:
+            pids = _profile_context(self._conn, vids, profile)[0]
         if not pids:
             return []
         placeholders = ",".join("?" for _ in pids)
@@ -173,6 +200,12 @@ class FeatureReader:
                     + ".%",
                 ]
             )
+        if min_calls is not None:
+            filt += " AND calls >= ?"
+            params.append(int(min_calls))
+        if min_scopes is not None:
+            filt += " AND scopes >= ?"
+            params.append(int(min_scopes))
         params.append(limit)
         rows = self._conn.execute(
             "SELECT path, parent, depth, kind, calls, scopes FROM feature_nodes"
@@ -236,27 +269,10 @@ class FeatureReader:
             out = [g for g in out if all(n in g["members"] for n in containing)]
         return out[:limit]
 
-    def list_facets(
-        self,
-        library: str | None = None,
-        version: str | None = None,
-        ecosystem: str | None = None,
-        tenant_id: str | None = None,
-        facet: str | None = None,
-        containing: list[str] | None = None,
-        api: str | None = None,
-        limit: int = 50,
-        profile: str | None = None,
-        *,
-        _ctx: ProfileContext | None = None,
+    def _load_facet_rows(
+        self, pids: list[int], facet: str | None = None
     ) -> list[dict[str, Any]]:
-        vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
-        if not vids:
-            return []
-        pids = (_ctx or _profile_context(self._conn, vids, profile))[0]
-        if not pids:
-            return []
-        if not self._table_present("feature_facets"):
+        if not pids or not self._table_present("feature_facets"):
             return []
         placeholders = ",".join("?" for _ in pids)
         params: list[Any] = list(pids)
@@ -270,15 +286,48 @@ class FeatureReader:
             " ORDER BY calls DESC, value",
             params,
         ).fetchall()
-        out = [
+        return [
             {"facet": r[0], "value": r[1], "calls": r[2], "scopes": r[3]} for r in rows
         ]
+
+    def list_facets(
+        self,
+        library: str | None = None,
+        version: str | None = None,
+        ecosystem: str | None = None,
+        tenant_id: str | None = None,
+        facet: str | None = None,
+        containing: list[str] | None = None,
+        api: str | None = None,
+        limit: int = 50,
+        profile: str | None = None,
+        min_calls: int | None = None,
+        min_scopes: int | None = None,
+        *,
+        _ctx: ProfileContext | None = None,
+    ) -> list[dict[str, Any]]:
+        vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
+        if not vids:
+            return []
+        pids = (_ctx or _profile_context(self._conn, vids, profile))[0]
+        if not pids:
+            return []
+        rows = self._load_facet_rows(pids, facet)
+        out = rows
         if api:
             from libref.mining.facets import facet_callee
 
-            out = [r for r in out if facet_callee(str(r["value"])) == api]
+            out = [
+                r
+                for r in out
+                if _api_matches(str(facet_callee(str(r["value"]))), str(api))
+            ]
         if containing:
             out = [r for r in out if all(n in str(r["value"]) for n in containing)]
+        if min_calls is not None:
+            out = [r for r in out if int(r["calls"]) >= int(min_calls)]
+        if min_scopes is not None:
+            out = [r for r in out if int(r["scopes"]) >= int(min_scopes)]
         return out[:limit]
 
     def facet_summary(
@@ -289,18 +338,14 @@ class FeatureReader:
         tenant_id: str | None = None,
         limit: int = 50,
         profile: str | None = None,
+        *,
+        _ctx: ProfileContext | None = None,
     ) -> list[dict[str, Any]]:
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
-        ctx = _profile_context(self._conn, vids, profile)
-        rows = self.list_facets(
-            library,
-            version,
-            ecosystem,
-            tenant_id,
-            limit=max(limit, FACET_SUMMARY_SCAN_FLOOR),
-            profile=profile,
-            _ctx=ctx,
-        )
+        ctx = _ctx or _profile_context(self._conn, vids, profile)
+        pids = ctx[0]
+        rows = self._load_facet_rows(pids, None)
+        rows = rows[: max(int(limit), FACET_SUMMARY_SCAN_FLOOR)]
         by_facet: dict[str, list[dict[str, Any]]] = {}
         for row in rows:
             by_facet.setdefault(str(row["facet"]), []).append(row)
@@ -339,22 +384,16 @@ class FeatureReader:
         ecosystem: str | None = None,
         tenant_id: str | None = None,
         profile: str | None = None,
+        *,
+        _ctx: ProfileContext | None = None,
     ) -> dict[str, Any]:
         from libref.config import setting_or_default
         from libref.mining.facets import score_facet_row
 
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
-        ctx = _profile_context(self._conn, vids, profile)
-        rows = self.list_facets(
-            library,
-            version,
-            ecosystem,
-            tenant_id,
-            facet=facet,
-            limit=FACET_METRICS_SCAN_LIMIT,
-            profile=profile,
-            _ctx=ctx,
-        )
+        ctx = _ctx or _profile_context(self._conn, vids, profile)
+        rows = self._load_facet_rows(ctx[0], facet)
+        rows = rows[:FACET_METRICS_SCAN_LIMIT]
         target = next((r for r in rows if str(r["value"]) == value), None)
         if target is None:
             raise ValueError(f"unknown facet value: {facet}={value}")
@@ -381,11 +420,16 @@ class FeatureReader:
         containing: list[str] | None = None,
         limit: int = 50,
         profile: str | None = None,
+        *,
+        _ctx: ProfileContext | None = None,
     ) -> list[dict[str, Any]]:
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids:
             return []
-        pids, _sources, profiles = _profile_context(self._conn, vids, profile)
+        if _ctx is not None:
+            pids, _sources, profiles = _ctx
+        else:
+            pids, _sources, profiles = _profile_context(self._conn, vids, profile)
         if not pids:
             return []
         if not self._table_present("cluster_labels"):
@@ -461,11 +505,19 @@ class FeatureReader:
         compare_profile: str | None = None,
         limit: int | None = None,
     ) -> list[dict[str, Any]]:
-        """Set-difference and support drift between two mining profiles."""
+        """Set-difference and support drift between two profiles.
+
+        Both profiles are scanned in full up to the scan budget, then the
+        merged differences are truncated to the requested limit.
+        """
         from libref.config import setting_or_default
 
         if not compare_profile:
-            raise ValueError("drift view requires compare_profile")
+            raise ValueError(
+                "drift view requires compare_profile; "
+                "resolve the exact qualified name via document retrieval first, "
+                "mining reads are exact-only and do not accept short names or natural language"
+            )
         cap = (
             int(limit)
             if limit is not None

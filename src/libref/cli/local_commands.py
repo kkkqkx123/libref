@@ -158,6 +158,109 @@ def cmd_induce_labels(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_mining_insight(args: argparse.Namespace) -> int:
+    """Read-only mining insight for local debugging; reuses the service read model."""
+    from libref.services.code.mining_read import MiningReadService
+
+    settings = _load_settings(args)
+    conn = _connect(settings)
+    try:
+        svc = MiningReadService(conn, settings)
+        kind = str(getattr(args, "kind", "pattern") or "pattern")
+        view = str(getattr(args, "view", "") or "")
+        pattern = list(getattr(args, "pattern", None) or []) or None
+        containing = list(getattr(args, "containing", None) or []) or None
+        api = getattr(args, "api", None)
+        apis = list(getattr(args, "apis", None) or []) or None
+        if kind == "api":
+            payload = svc.api_insight(
+                view or "usage",
+                api,
+                apis=apis,
+                library=args.library,
+                version=args.version,
+                ecosystem=args.ecosystem,
+                limit=args.limit,
+                profile=args.profile,
+            )
+        elif kind == "symbol":
+            payload = svc.symbol_insight(
+                view or "detail",
+                api,
+                apis=apis,
+                library=args.library,
+                version=args.version,
+                ecosystem=args.ecosystem,
+                limit=args.limit,
+                profile=args.profile,
+            )
+        elif kind == "call":
+            payload = svc.call_insight(
+                view or "callee",
+                api,
+                library=args.library,
+                version=args.version,
+                ecosystem=args.ecosystem,
+                limit=args.limit,
+                profile=args.profile,
+            )
+        elif kind == "import":
+            payload = svc.import_insight(
+                view or "importers",
+                api,
+                library=args.library,
+                version=args.version,
+                ecosystem=args.ecosystem,
+                limit=args.limit,
+                profile=args.profile,
+            )
+        elif kind == "health":
+            payload = svc.mining_health(
+                library=args.library,
+                version=args.version,
+                ecosystem=args.ecosystem,
+                profile=args.profile,
+            )
+        elif kind == "diagnostics":
+            payload = svc.mining_diagnostics(
+                library=args.library,
+                version=args.version,
+                ecosystem=args.ecosystem,
+                profile=args.profile,
+            )
+        else:
+            payload = svc.pattern_insight(
+                view or "patterns",
+                pattern=pattern,
+                containing=containing,
+                prefix=getattr(args, "prefix", None),
+                api=api,
+                library=args.library,
+                version=args.version,
+                ecosystem=args.ecosystem,
+                limit=args.limit,
+                profile=args.profile,
+                facet=getattr(args, "facet", None),
+                compare_profile=getattr(args, "compare_profile", None),
+                min_support=getattr(args, "min_support", None),
+                max_support=getattr(args, "max_support", None),
+                min_len=getattr(args, "min_len", None),
+                max_len=getattr(args, "max_len", None),
+                exclude=getattr(args, "exclude", None),
+                file=getattr(args, "file", None),
+                min_hits=getattr(args, "min_hits", None),
+                category=getattr(args, "category", None),
+                workflow=getattr(args, "workflow", None),
+                order_by_support=getattr(args, "order_by_support", None),
+                min_calls=getattr(args, "min_calls", None),
+                min_scopes=getattr(args, "min_scopes", None),
+            )
+    finally:
+        conn.close()
+    _print_json(payload)
+    return 0
+
+
 def cmd_doc_features(args: argparse.Namespace) -> int:
     """Rebuild document-derived features for one stored version."""
     from libref.services.docs.feature_refresh import refresh_doc_features

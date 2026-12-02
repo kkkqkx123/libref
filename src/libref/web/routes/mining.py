@@ -111,6 +111,7 @@ def register(app, ctx) -> None:
             "tree",
             "clusters",
             "health",
+            "diagnostics",
             "labels",
             "snippets",
             "facets",
@@ -134,6 +135,18 @@ def register(app, ctx) -> None:
         profile: str | None = None,
         facet: str | None = None,
         compare_profile: str | None = None,
+        min_support: int | None = None,
+        max_support: int | None = None,
+        min_len: int | None = None,
+        max_len: int | None = None,
+        exclude: Annotated[list[str] | None, Query()] = None,
+        file: str | None = None,
+        min_hits: int | None = None,
+        category: str | None = None,
+        workflow: str | None = None,
+        order_by_support: bool | None = None,
+        min_calls: int | None = None,
+        min_scopes: int | None = None,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         params = PatternInsightQuery(
@@ -153,6 +166,18 @@ def register(app, ctx) -> None:
             profile=profile,
             facet=facet,
             compare_profile=compare_profile,
+            min_support=min_support,
+            max_support=max_support,
+            min_len=min_len,
+            max_len=max_len,
+            exclude=exclude,
+            file=file,
+            min_hits=min_hits,
+            category=category,
+            workflow=workflow,
+            order_by_support=order_by_support,
+            min_calls=min_calls,
+            min_scopes=min_scopes,
         )
         _need(principal, "read")
         rc, should_close, est, bundle = _req_bundle(request, principal)
@@ -180,6 +205,18 @@ def register(app, ctx) -> None:
                         profile=params.profile,
                         facet=params.facet,
                         compare_profile=params.compare_profile,
+                        min_support=params.min_support,
+                        max_support=params.max_support,
+                        min_len=params.min_len,
+                        max_len=params.max_len,
+                        exclude=params.exclude,
+                        file=params.file,
+                        min_hits=params.min_hits,
+                        category=params.category,
+                        workflow=params.workflow,
+                        order_by_support=params.order_by_support,
+                        min_calls=params.min_calls,
+                        min_scopes=params.min_scopes,
                         tenant_id=_tenant_of(principal),
                     ),
                 )
@@ -419,6 +456,31 @@ def register(app, ctx) -> None:
         try:
             try:
                 return bundle["mining"].mining_health(
+                    library=library,
+                    version=version,
+                    ecosystem=ecosystem,
+                    profile=profile,
+                    tenant_id=_tenant_of(principal),
+                )
+            except ValueError as exc:
+                raise ApiRejection(400, "invalid_argument", str(exc)) from exc
+        finally:
+            close_rc(rc, should_close)
+
+    @app.get("/mining-diagnostics", response_model=MiningHealthResponse)
+    def mining_diagnostics(
+        request: Request,
+        library: str | None = None,
+        version: str | None = None,
+        ecosystem: str | None = None,
+        profile: str | None = None,
+        principal=Depends(_guard),
+    ) -> dict[str, Any]:
+        _need(principal, "read")
+        rc, should_close, est, bundle = _req_bundle(request, principal)
+        try:
+            try:
+                return bundle["mining"].mining_diagnostics(
                     library=library,
                     version=version,
                     ecosystem=ecosystem,

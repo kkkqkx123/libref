@@ -21,6 +21,7 @@ _REPORTS = (
     "10-evidence-usage.txt",
     "11-evidence-usage-rendered.txt",
     "12-health-usage.txt",
+    "12-diagnostics-usage.txt",
     "12b-facets-usage.txt",
     "12c-facets-by-api-usage.txt",
     "12d-facet-metrics-usage.txt",
@@ -86,10 +87,16 @@ def test_usage_mining_outputs_are_reviewable(tmp_path, monkeypatch) -> None:
     assert 'target="resolved_target"' in evidence
 
     health = json.loads((out_dir / "12-health-usage.txt").read_text(encoding="utf-8"))
-    assert "macro_coverage" in health
-    assert "relations" in health
-    assert health["target_status"]
-    assert "prefix_candidate_rate" in health
+    assert "reusability" in health
+    assert "sampling" in health
+    assert "macro_coverage" not in health
+    diagnostics = json.loads(
+        (out_dir / "12-diagnostics-usage.txt").read_text(encoding="utf-8")
+    )
+    assert "macro_coverage" in diagnostics
+    assert "relations" in diagnostics
+    assert diagnostics["target_status"]
+    assert "prefix_candidate_rate" in diagnostics
 
     facets = json.loads((out_dir / "12b-facets-usage.txt").read_text(encoding="utf-8"))
     assert facets

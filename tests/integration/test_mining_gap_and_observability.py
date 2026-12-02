@@ -52,17 +52,21 @@ def test_max_gap_drops_distant_pair(conn, tmp_path) -> None:
 
 
 def test_health_fields_are_empty_without_corpus(conn, tmp_path) -> None:
-    health = MiningReadService(conn).mining_health(
+    svc = MiningReadService(conn)
+    health = svc.mining_health("demo", "0.1", probe_candidates=["repo://x"])
+    assert health["reusability"] == 0.0
+    assert health["sampling"]["patterns"]["population"] == 0
+    diagnostics = svc.mining_diagnostics(
         "demo", "0.1", probe_candidates=["repo://x"]
     )
-    assert health["parse_rates"] == {}
-    assert health["macro_coverage"]["by_language"] == {}
-    assert health["macro_coverage"]["branch_interval"] == {
+    assert diagnostics["parse_rates"] == {}
+    assert diagnostics["macro_coverage"]["by_language"] == {}
+    assert diagnostics["macro_coverage"]["branch_interval"] == {
         "lower": None,
         "upper": None,
     }
-    assert health["probe_consistency"]["extra"] == ["repo://x"]
-    assert health["probe_consistency"]["missing"] == []
+    assert diagnostics["probe_consistency"]["extra"] == ["repo://x"]
+    assert diagnostics["probe_consistency"]["missing"] == []
 
 
 def test_probe_exposes_candidate_overview(conn, tmp_path) -> None:

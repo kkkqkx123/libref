@@ -104,6 +104,29 @@ class HealthReader:
             },
         }
         scope = sorted(sources)
+        health.update(
+            self.quality_rates(
+                library, version, ecosystem, tenant_id=tenant_id, source_ids=scope
+            )
+        )
+        return health
+
+    def mining_diagnostics(
+        self,
+        library: str | None = None,
+        version: str | None = None,
+        ecosystem: str | None = None,
+        tenant_id: str | None = None,
+        profile: str | None = None,
+        *,
+        probe_candidates: set[str] | list[str] | tuple[str, ...] | None = None,
+        _ctx: ProfileContext | None = None,
+    ) -> dict[str, Any]:
+        vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
+        ctx = _ctx or _profile_context(self._conn, vids, profile)
+        pids, sources, _profiles = ctx
+        health: dict[str, Any] = {}
+        scope = sorted(sources)
         health["resolve_kinds"] = self.resolve_distribution(
             library, version, ecosystem, tenant_id=tenant_id, source_ids=scope
         )

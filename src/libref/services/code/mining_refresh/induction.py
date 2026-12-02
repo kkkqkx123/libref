@@ -19,6 +19,20 @@ def _label_table_ready(conn) -> bool:
     return _table_ready(conn, "pattern_labels")
 
 
+def _label_has_support(conn) -> bool:
+    try:
+        if hasattr(conn, "table_columns"):
+            cols = conn.table_columns("pattern_labels")
+        else:
+            cols = {
+                row[1]
+                for row in conn.execute("PRAGMA table_info(pattern_labels)").fetchall()
+            }
+    except Exception:  # noqa: BLE001 -- optional table may be absent
+        return False
+    return bool(cols) and "support" in set(cols)
+
+
 async def induce_labels(
     conn,
     settings,
@@ -251,29 +265,57 @@ async def induce_labels(
         except Exception:  # noqa: BLE001 -- one bad reply must not block the batch
             failed += 1
             continue
-        conn.execute(
-            "INSERT INTO pattern_labels(library_id, version_id, profile_id, pattern_hash,"
-            " pattern, model, prompt_version, name, summary, category_path, workflow,"
-            " related_apis) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT(profile_id, pattern_hash, model, prompt_version) DO UPDATE SET"
-            " pattern=excluded.pattern, name=excluded.name, summary=excluded.summary,"
-            " category_path=excluded.category_path, workflow=excluded.workflow,"
-            " related_apis=excluded.related_apis, updated_at=datetime('now')",
-            (
-                library_id,
-                version_id,
-                profile_id,
-                phash,
-                _json.dumps(names, ensure_ascii=False),
-                model,
-                prompt_version,
-                label.name,
-                label.summary,
-                _json.dumps(label.category_path, ensure_ascii=False),
-                label.workflow,
-                _json.dumps(label.related_apis, ensure_ascii=False),
-            ),
-        )
+        support = int(entry.get("support", 1) or 1)
+        if _label_has_support(conn):
+            conn.execute(
+                "INSERT INTO pattern_labels(library_id, version_id, profile_id, pattern_hash,"
+                " pattern, model, prompt_version, name, summary, category_path, workflow,"
+                " related_apis, support) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(profile_id, pattern_hash, model, prompt_version) DO UPDATE SET"
+                " pattern=excluded.pattern, name=excluded.name, summary=excluded.summary,"
+                " category_path=excluded.category_path, workflow=excluded.workflow,"
+                " related_apis=excluded.related_apis, support=excluded.support,"
+                " updated_at=datetime('now')",
+                (
+                    library_id,
+                    version_id,
+                    profile_id,
+                    phash,
+                    _json.dumps(names, ensure_ascii=False),
+                    model,
+                    prompt_version,
+                    label.name,
+                    label.summary,
+                    _json.dumps(label.category_path, ensure_ascii=False),
+                    label.workflow,
+                    _json.dumps(label.related_apis, ensure_ascii=False),
+                    support,
+                ),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO pattern_labels(library_id, version_id, profile_id, pattern_hash,"
+                " pattern, model, prompt_version, name, summary, category_path, workflow,"
+                " related_apis) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(profile_id, pattern_hash, model, prompt_version) DO UPDATE SET"
+                " pattern=excluded.pattern, name=excluded.name, summary=excluded.summary,"
+                " category_path=excluded.category_path, workflow=excluded.workflow,"
+                " related_apis=excluded.related_apis, updated_at=datetime('now')",
+                (
+                    library_id,
+                    version_id,
+                    profile_id,
+                    phash,
+                    _json.dumps(names, ensure_ascii=False),
+                    model,
+                    prompt_version,
+                    label.name,
+                    label.summary,
+                    _json.dumps(label.category_path, ensure_ascii=False),
+                    label.workflow,
+                    _json.dumps(label.related_apis, ensure_ascii=False),
+                ),
+            )
         labeled += 1
         if labeled % batch_size == 0:
             conn.commit()
