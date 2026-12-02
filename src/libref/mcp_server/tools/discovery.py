@@ -66,6 +66,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         exclude_patterns: list[str] | None = None,
         tree_depth: int | None = None,
         samples_per_dir: int | None = None,
+        target_symbols: list[str] | None = None,
     ) -> dict[str, Any]:
         """Probe a repository structure without parsing; confirm the range before indexing."""
         if not source.strip():
@@ -98,6 +99,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                 exclude_patterns=exclude_patterns,
                 tree_depth=tree_depth,
                 samples_per_dir=samples_per_dir,
+                target_symbols=target_symbols,
                 allow_local=False,
             )
         except Exception as exc:
@@ -226,6 +228,8 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         source_role: str = "reference_project",
         target_prefixes: list[str] | None = None,
         target_names: list[str] | None = None,
+        declared_library_version: str | None = None,
+        version_required: bool = False,
         limits: dict[str, Any] | None = None,
         weight: float | None = None,
     ) -> dict[str, Any]:
@@ -259,6 +263,8 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                     source_role=source_role,
                     target_prefixes=target_prefixes,
                     target_names=target_names,
+                    declared_library_version=declared_library_version,
+                    version_required=bool(version_required),
                     limits=limits,
                     weight=weight,
                     allow_local=False,
@@ -274,10 +280,12 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         start_url: str,
         ecosystem: str | None = None,
         pages: list[str] | None = None,
+        scope: dict[str, Any] | None = None,
         max_pages: int | None = None,
         source_role: str = "doc_snippet",
         target_prefixes: list[str] | None = None,
         target_names: list[str] | None = None,
+        code_rules: dict[str, Any] | None = None,
         limits: dict[str, Any] | None = None,
         weight: float | None = None,
     ) -> dict[str, Any]:
@@ -306,10 +314,12 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                     tenant_id=_tenant(principal),
                     start_url=start_url,
                     pages=pages,
+                    scope=scope,
                     max_pages=max_pages,
                     source_role=source_role,
                     target_prefixes=target_prefixes,
                     target_names=target_names,
+                    code_rules=code_rules,
                     limits=limits,
                     weight=weight,
                 )

@@ -183,22 +183,25 @@ def _doc_references(root, files: list[str], limit: int) -> list[DocReference]:
     return out
 
 
-def _target_file_hits(
+def _target_hit_counts(
     root, files: list[str], targets: list[str], limit: int
-) -> dict[str, int]:
-    """Coarse per-target file counts from bounded file heads."""
+) -> tuple[dict[str, int], dict[str, int]]:
+    """Per-target file and occurrence counts from one bounded head scan."""
     if root is None or not targets:
-        return {}
-    hits = {name: 0 for name in targets}
+        return {}, {}
+    file_hits = {name: 0 for name in targets}
+    call_hits = {name: 0 for name in targets}
     for rel in files[: max(0, min(limit, 300))]:
         try:
             head = (root / rel).read_bytes()[:8192].decode("utf-8", "replace")
         except OSError:
             continue
         for name in targets:
-            if name in head:
-                hits[name] += 1
-    return hits
+            count = head.count(name)
+            if count:
+                file_hits[name] += 1
+                call_hits[name] += count
+    return file_hits, call_hits
 
 
 def _fixture_markers(files: list[str]) -> list[str]:
@@ -216,21 +219,7 @@ def _fixture_markers(files: list[str]) -> list[str]:
     return out
 
 
-def _target_hits(
-    root: Path | None, files: list[str], targets: list[str], limit: int
-) -> dict[str, int]:
-    """Rough textual call counts from bounded file heads; never parses a file."""
-    if root is None or not targets:
-        return {}
-    hits = {name: 0 for name in targets}
-    for rel in files[: max(0, min(limit, 300))]:
-        try:
-            head = (root / rel).read_bytes()[:8192].decode("utf-8", "replace")
-        except OSError:
-            continue
-        for name in targets:
-            hits[name] += head.count(name)
-    return hits
+
 
 
 class RepoProbe(BaseModel):
@@ -578,11 +567,10 @@ def _assemble(
 
     files, unmatched = apply_file_selection(
         files,
+        subdir=subdir,
         only_files=only_files,
-        exclude_patterns=None,
+        exclude_patterns=exclude_patterns,
     )
-    if exclude_patterns is not None:
-        files, _ = apply_file_selection(files, exclude_patterns=exclude_patterns)
     if max_files is not None and len(files) > max_files:
         from libref.crawler.scope import BudgetExceeded
 
@@ -655,6 +643,9 @@ def _assemble(
         cfg = config_for_suffix(suffix)
         language = cfg.name if cfg else "unknown"
         by_language[language] = by_language.get(language, 0) + int(group.count)
+    target_file_hits, target_call_hits = _target_hit_counts(
+        root, files, list(target_symbols or []), limit
+    )
     return RepoProbe(
         source=source,
         root_kind=kind,
@@ -690,11 +681,9 @@ def _assemble(
             dict(census.get("dir_files", {}))
         ),
         doc_references=_doc_references(root, files, limit),
-        target_file_hits=_target_file_hits(
-            root, files, list(target_symbols or []), limit
-        ),
+        target_file_hits=target_file_hits,
         test_fixture_markers=_fixture_markers(files),
-        target_call_hits=_target_hits(root, files, list(target_symbols or []), limit),
+        target_call_hits=target_call_hits,
         generated_file_markers=_generated_markers(files),
         role_candidates=_role_candidates(
             root,

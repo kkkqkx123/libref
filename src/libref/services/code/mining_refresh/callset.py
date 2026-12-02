@@ -169,14 +169,11 @@ def filter_low_quality_rows(conn, version_id: int, rows: list) -> tuple[list, in
     if not rows:
         return rows, 0
     bad_samples: set[str] = set()
-    try:
-        records = conn.execute(
-            "SELECT snippet_id, parse_status FROM doc_snippet_records"
-            " WHERE version_id=?",
-            (int(version_id),),
-        ).fetchall()
-    except Exception:  # noqa: BLE001 -- absent snippet table means no filtering
-        records = []
+    records = conn.execute(
+        "SELECT snippet_id, parse_status FROM doc_snippet_records"
+        " WHERE version_id=?",
+        (int(version_id),),
+    ).fetchall()
     for snippet_id, status in records:
         if str(status or "") in _BAD_SNIPPET_STATUS:
             bad_samples.add(str(snippet_id or ""))
@@ -299,10 +296,7 @@ def _implementation_target_prefixes(
         marks = ",".join("?" for _ in source_ids)
         sql += f" AND id IN ({marks})"
         params.extend(int(v) for v in source_ids)
-    try:
-        rows = conn.execute(sql, params).fetchall()
-    except Exception:  # noqa: BLE001 — absent source metadata means no tightening
-        return ()
+    rows = conn.execute(sql, params).fetchall()
     prefixes: set[str] = set()
     for (raw,) in rows:
         try:

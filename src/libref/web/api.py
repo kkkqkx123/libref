@@ -303,6 +303,7 @@ class RepoProbeRequest(BaseModel):
     exclude_patterns: list[str] | None = None
     tree_depth: int | None = Field(default=None, ge=1, le=10)
     samples_per_dir: int | None = Field(default=None, ge=1, le=50)
+    target_symbols: list[str] | None = None
 
 
 class LinkStatsQuery(BaseModel):
@@ -1112,6 +1113,8 @@ class ProbeRegisterRepoRequest(ContractModel):
     source_role: str = "reference_project"
     target_prefixes: list[str] | None = None
     target_names: list[str] | None = None
+    declared_library_version: str | None = None
+    version_required: bool = False
     limits: dict[str, JsonValue] | None = None
     weight: float | None = None
 
@@ -1123,6 +1126,8 @@ class ProbeRegisterDocRequest(ContractModel):
     ecosystem: str | None = None
     pages: list[str] | None = None
     max_pages: int | None = Field(default=None, ge=1)
+    scope: dict[str, JsonValue] | None = None
+    code_rules: dict[str, JsonValue] | None = None
     source_role: str = "doc_snippet"
     target_prefixes: list[str] | None = None
     target_names: list[str] | None = None

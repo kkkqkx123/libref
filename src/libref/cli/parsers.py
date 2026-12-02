@@ -275,6 +275,7 @@ def _add_local_commands(sub: argparse._SubParsersAction) -> None:
     p_probe_repo.add_argument("--sample-limit", type=int, default=None)
     p_probe_repo.add_argument("--tree-depth", type=int, default=None)
     p_probe_repo.add_argument("--samples-per-dir", type=int, default=None)
+    p_probe_repo.add_argument("--target-symbol", action="append", default=None)
     p_probe_repo.set_defaults(func=cmd_probe_repo)
 
     p_register_repo = sub.add_parser(
@@ -295,6 +296,9 @@ def _add_local_commands(sub: argparse._SubParsersAction) -> None:
     )
     p_register_repo.add_argument("--target-prefix", action="append", default=None)
     p_register_repo.add_argument("--target-name", action="append", default=None)
+    p_register_repo.add_argument("--declared-library-version", default=None)
+    p_register_repo.add_argument("--version-required", action="store_true")
+    p_register_repo.add_argument("--limits", default=None)
     p_register_repo.add_argument("--weight", type=float, default=None)
     p_register_repo.set_defaults(func=cmd_probe_register_repo)
 
@@ -314,6 +318,9 @@ def _add_local_commands(sub: argparse._SubParsersAction) -> None:
     )
     p_register_doc.add_argument("--target-prefix", action="append", default=None)
     p_register_doc.add_argument("--target-name", action="append", default=None)
+    p_register_doc.add_argument("--scope", default=None)
+    p_register_doc.add_argument("--code-rules", default=None)
+    p_register_doc.add_argument("--limits", default=None)
     p_register_doc.add_argument("--weight", type=float, default=None)
     p_register_doc.set_defaults(func=cmd_probe_register_doc)
 

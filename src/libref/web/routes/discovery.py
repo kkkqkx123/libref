@@ -184,6 +184,7 @@ def register(app, ctx) -> None:
                     exclude_patterns=body.exclude_patterns,
                     tree_depth=body.tree_depth,
                     samples_per_dir=body.samples_per_dir,
+                    target_symbols=body.target_symbols,
                     allow_local=False,
                 )
             except ValueError as exc:
@@ -218,6 +219,8 @@ def register(app, ctx) -> None:
                     source_role=body.source_role,
                     target_prefixes=body.target_prefixes,
                     target_names=body.target_names,
+                    declared_library_version=body.declared_library_version,
+                    version_required=bool(body.version_required),
                     limits=dict(body.limits) if body.limits is not None else None,
                     weight=body.weight,
                     allow_local=False,
@@ -247,10 +250,14 @@ def register(app, ctx) -> None:
                     tenant_id=_write_tenant_of(principal),
                     start_url=body.start_url,
                     pages=body.pages,
+                    scope=dict(body.scope) if body.scope is not None else None,
                     max_pages=body.max_pages,
                     source_role=body.source_role,
                     target_prefixes=body.target_prefixes,
                     target_names=body.target_names,
+                    code_rules=dict(body.code_rules)
+                    if body.code_rules is not None
+                    else None,
                     limits=dict(body.limits) if body.limits is not None else None,
                     weight=body.weight,
                 )

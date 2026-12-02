@@ -4,10 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, cast
 
-from libref.services.code.mining_refresh.induction import (
-    _label_table_ready,
-    _table_ready,
-)
+from libref.services.code.mining_refresh.induction import _table_ready
 
 
 def _cluster_defaults(
@@ -113,35 +110,26 @@ def _clear_derived(conn, version_id: int, profile_id: int) -> None:
         "DELETE FROM api_clusters WHERE version_id=? AND profile_id=?",
         (version_id, profile_id),
     )
-    if _table_ready(conn, "feature_facets"):
-        conn.execute(
-            "DELETE FROM feature_facets WHERE version_id=? AND profile_id=?",
-            (version_id, profile_id),
-        )
-    if _label_table_ready(conn):
-        conn.execute(
-            "DELETE FROM pattern_labels WHERE version_id=? AND profile_id=?",
-            (version_id, profile_id),
-        )
-    if _table_ready(conn, "cluster_labels"):
-        conn.execute(
-            "DELETE FROM cluster_labels WHERE version_id=? AND profile_id=?",
-            (version_id, profile_id),
-        )
-    try:
-        conn.execute(
-            "DELETE FROM mining_dedup_map WHERE version_id=? AND profile_id=?",
-            (version_id, profile_id),
-        )
-    except Exception:  # noqa: BLE001, S110 -- optional dedup table on partial schemas
-        pass
-    try:
-        conn.execute(
-            "DELETE FROM mining_run_stats WHERE version_id=? AND profile_id=?",
-            (version_id, profile_id),
-        )
-    except Exception:  # noqa: BLE001, S110 -- optional run table on partial schemas
-        pass
+    conn.execute(
+        "DELETE FROM feature_facets WHERE version_id=? AND profile_id=?",
+        (version_id, profile_id),
+    )
+    conn.execute(
+        "DELETE FROM pattern_labels WHERE version_id=? AND profile_id=?",
+        (version_id, profile_id),
+    )
+    conn.execute(
+        "DELETE FROM cluster_labels WHERE version_id=? AND profile_id=?",
+        (version_id, profile_id),
+    )
+    conn.execute(
+        "DELETE FROM mining_dedup_map WHERE version_id=? AND profile_id=?",
+        (version_id, profile_id),
+    )
+    conn.execute(
+        "DELETE FROM mining_run_stats WHERE version_id=? AND profile_id=?",
+        (version_id, profile_id),
+    )
 
 
 def _delete_not_in(

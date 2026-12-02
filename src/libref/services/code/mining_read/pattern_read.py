@@ -66,21 +66,8 @@ class PatternReader:
         # with filters the cursor stops as soon as enough matches are collected.
         # Filtering happens before truncation in both paths.
         # Weighted support drives ranking; raw support stays as the audit basis.
-        try:
-            cols = {
-                row[1]
-                for row in self._conn.execute(
-                    "PRAGMA table_info(seq_patterns)"
-                ).fetchall()
-            }
-        except Exception:  # noqa: BLE001 -- read models may run on partial schemas
-            cols = set()
-        if "weighted_support" in cols:
-            select = "SELECT pattern, support, weighted_support FROM seq_patterns"
-            order = " ORDER BY weighted_support DESC, support DESC, pattern"
-        else:
-            select = "SELECT pattern, support FROM seq_patterns"
-            order = " ORDER BY support DESC, pattern"
+        select = "SELECT pattern, support, weighted_support FROM seq_patterns"
+        order = " ORDER BY weighted_support DESC, support DESC, pattern"
         tail = "" if has_filter else " LIMIT ?"
         params: list[Any] = list(pids)
         if not has_filter:
@@ -92,7 +79,7 @@ class PatternReader:
         out = []
         for row in cursor:
             raw, support = row[0], row[1]
-            weighted = float(row[2]) if len(row) > 2 else float(support)
+            weighted = float(row[2])
             try:
                 names = json.loads(raw)
             except ValueError:
@@ -166,18 +153,15 @@ class PatternReader:
             macro_filter = ""
         macro_names: set[str] = set()
         if macro_policy == "exclude":
-            try:
-                macro_names = {
-                    str(row[0])
-                    for row in self._conn.execute(
-                        "SELECT qualified_name FROM api_entities WHERE version_id IN ("
-                        + ",".join("?" for _ in vids)
-                        + ") AND kind='macro'",
-                        tuple(vids),
-                    ).fetchall()
-                }
-            except Exception:  # noqa: BLE001 -- read models may run on partial schemas
-                macro_names = set()
+            macro_names = {
+                str(row[0])
+                for row in self._conn.execute(
+                    "SELECT qualified_name FROM api_entities WHERE version_id IN ("
+                    + ",".join("?" for _ in vids)
+                    + ") AND kind='macro'",
+                    tuple(vids),
+                ).fetchall()
+            }
         source_marks = ",".join("?" for _ in sources)
         source_params = list(sources)
         base_filter = "(rs.status IS NULL OR rs.status != 'conflict')"
@@ -443,20 +427,7 @@ class PatternReader:
         )
         if total <= cap:
             return self.list_patterns(limit=cap, _ctx=(pids, set(), {})), total
-        try:
-            cols = {
-                row[1]
-                for row in self._conn.execute(
-                    "PRAGMA table_info(seq_patterns)"
-                ).fetchall()
-            }
-        except Exception:  # noqa: BLE001 -- partial schemas read raw support
-            cols = set()
-        select = (
-            "SELECT pattern, support, weighted_support FROM seq_patterns"
-            if "weighted_support" in cols
-            else "SELECT pattern, support FROM seq_patterns"
-        )
+        select = "SELECT pattern, support, weighted_support FROM seq_patterns"
         rows = self._conn.execute(
             select + where + " ORDER BY random() LIMIT ?",
             (*pids, cap),
@@ -468,9 +439,11 @@ class PatternReader:
                 names = json.loads(raw)
             except TypeError, ValueError:
                 continue
-            item: dict[str, Any] = {"pattern": names, "support": support}
-            if len(row) > 2:
-                item["weighted_support"] = float(row[2])
+            item: dict[str, Any] = {
+                "pattern": names,
+                "support": support,
+                "weighted_support": float(row[2]),
+            }
             out.append(item)
         return out, total
 

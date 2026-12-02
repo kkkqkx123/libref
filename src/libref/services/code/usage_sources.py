@@ -110,19 +110,13 @@ def source_weight_map(conn, source_ids: list[int]) -> dict[int, float]:
     if not ids:
         return {}
     marks = ",".join("?" for _ in ids)
-    try:
-        rows = conn.execute(
-            f"SELECT id, source_role, weight FROM code_sources WHERE id IN ({marks})",
-            ids,
-        ).fetchall()
-    except Exception:  # noqa: BLE001 -- partial schemas read as unweighted
-        return {int(v): 1.0 for v in ids}
+    rows = conn.execute(
+        f"SELECT id, source_role, weight FROM code_sources WHERE id IN ({marks})",
+        ids,
+    ).fetchall()
     out: dict[int, float] = {}
     for sid, role, weight in rows:
-        try:
-            out[int(sid)] = normalize_weight(str(role), weight)
-        except Exception:  # noqa: BLE001 -- invalid stored weight falls back
-            out[int(sid)] = 1.0
+        out[int(sid)] = normalize_weight(str(role), weight)
     for sid in ids:
         out.setdefault(int(sid), 1.0)
     return out
@@ -134,13 +128,10 @@ def source_limits_map(conn, source_ids: list[int]) -> dict[int, dict[str, int]]:
     if not ids:
         return {}
     marks = ",".join("?" for _ in ids)
-    try:
-        rows = conn.execute(
-            f"SELECT id, source_role, limits FROM code_sources WHERE id IN ({marks})",
-            ids,
-        ).fetchall()
-    except Exception:  # noqa: BLE001 -- partial schemas read as unlimited
-        return {int(v): {} for v in ids}
+    rows = conn.execute(
+        f"SELECT id, source_role, limits FROM code_sources WHERE id IN ({marks})",
+        ids,
+    ).fetchall()
     out: dict[int, dict[str, int]] = {}
     for sid, role, raw in rows:
         out[int(sid)] = normalize_limits(str(role), _load(raw, {}))
@@ -342,15 +333,12 @@ def profile_source_context(conn, source_ids: list[int] | set[int]) -> dict[str, 
     if not ids:
         return {"roles": [], "keys": [], "commits": [], "urls": [], "hint": ""}
     marks = ",".join("?" for _ in ids)
-    try:
-        rows = conn.execute(
-            "SELECT source_key, source_role, source_url, commit_sha, target_filter,"
-            " weight FROM code_sources WHERE id IN "
-            f"({marks}) ORDER BY id",
-            ids,
-        ).fetchall()
-    except Exception:  # noqa: BLE001 -- read models may run on partial test schemas
-        return {"roles": [], "keys": [], "commits": [], "urls": [], "hint": ""}
+    rows = conn.execute(
+        "SELECT source_key, source_role, source_url, commit_sha, target_filter,"
+        " weight FROM code_sources WHERE id IN "
+        f"({marks}) ORDER BY id",
+        ids,
+    ).fetchall()
     roles = sorted({str(row[1]) for row in rows})
     keys = [str(row[0]) for row in rows]
     commits = sorted({str(row[3]) for row in rows if row[3]})
@@ -377,10 +365,7 @@ def profile_source_context(conn, source_ids: list[int] | set[int]) -> dict[str, 
         parts.append("declared target " + ", ".join(versions))
     weights: dict[str, float] = {}
     for row in rows:
-        try:
-            weights[str(row[0])] = normalize_weight(str(row[1]), row[5])
-        except Exception:  # noqa: BLE001 -- invalid stored weight falls back
-            weights[str(row[0])] = 1.0
+        weights[str(row[0])] = normalize_weight(str(row[1]), row[5])
     weight_text = ", ".join(f"{key}={weights[key]:g}" for key in keys if key in weights)
     if weight_text:
         parts.append("weights: " + weight_text)

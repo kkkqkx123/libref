@@ -54,25 +54,22 @@ def _write_run_stats(
     """Upsert the per-profile mining run report bound to the profile fingerprint."""
     import json as _json
 
-    try:
-        conn.execute(
-            "INSERT INTO mining_run_stats(profile_id, version_id, fingerprint,"
-            " truncated, dedup, tenant_id) VALUES(?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT(profile_id) DO UPDATE SET version_id=excluded.version_id,"
-            " fingerprint=excluded.fingerprint, truncated=excluded.truncated,"
-            " dedup=excluded.dedup, tenant_id=excluded.tenant_id,"
-            " updated_at=datetime('now')",
-            (
-                int(profile_id),
-                int(version_id),
-                str(fingerprint or ""),
-                _json.dumps(truncated, ensure_ascii=False, sort_keys=True),
-                _json.dumps(dedup, ensure_ascii=False, sort_keys=True),
-                str(tenant_id),
-            ),
-        )
-    except Exception:  # noqa: BLE001, S110 -- run stats are advisory on partial schemas
-        pass
+    conn.execute(
+        "INSERT INTO mining_run_stats(profile_id, version_id, fingerprint,"
+        " truncated, dedup, tenant_id) VALUES(?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT(profile_id) DO UPDATE SET version_id=excluded.version_id,"
+        " fingerprint=excluded.fingerprint, truncated=excluded.truncated,"
+        " dedup=excluded.dedup, tenant_id=excluded.tenant_id,"
+        " updated_at=datetime('now')",
+        (
+            int(profile_id),
+            int(version_id),
+            str(fingerprint or ""),
+            _json.dumps(truncated, ensure_ascii=False, sort_keys=True),
+            _json.dumps(dedup, ensure_ascii=False, sort_keys=True),
+            str(tenant_id),
+        ),
+    )
 
 
 def _write_dedup_map(
@@ -86,13 +83,10 @@ def _write_dedup_map(
     """Rebuild the profile-scoped dedup map alongside the derived tables."""
     import json as _json
 
-    try:
-        conn.execute(
-            "DELETE FROM mining_dedup_map WHERE version_id=? AND profile_id=?",
-            (int(version_id), int(profile_id)),
-        )
-    except Exception:  # noqa: BLE001 -- absent table means nothing to clear
-        return
+    conn.execute(
+        "DELETE FROM mining_dedup_map WHERE version_id=? AND profile_id=?",
+        (int(version_id), int(profile_id)),
+    )
     rows = []
     for key, group in groups.items():
         members = group.get("members") or []
@@ -429,12 +423,9 @@ def mine_patterns(
         names = _norm.decode_pattern(list(pattern), reverse)
         encoded = [table[name] for name in names if name in table]
         weighted = 0.0
-        try:
-            for seq_id, _pos in miner._matches_of(encoded):
-                if 0 <= seq_id < len(group_weights):
-                    weighted += group_weights[seq_id]
-        except Exception:  # noqa: BLE001 -- weighted fallback sums nothing
-            weighted = float(support)
+        for seq_id, _pos in miner._matches_of(encoded):
+            if 0 <= seq_id < len(group_weights):
+                weighted += group_weights[seq_id]
         payload = _json.dumps(names, ensure_ascii=False)
         wanted.append(payload)
         batch.append(
@@ -450,25 +441,13 @@ def mine_patterns(
             }
         )
     if batch:
-        try:
-            conn.executemany(
-                "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
-                " support, weighted_support, is_closed) VALUES(?, ?, ?, ?, ?, ?, 1)"
-                " ON CONFLICT(profile_id, pattern) DO UPDATE SET support=excluded.support,"
-                " weighted_support=excluded.weighted_support, is_closed=1",
-                batch,
-            )
-        except Exception:  # noqa: BLE001 -- partial schemas keep the legacy columns
-            conn.executemany(
-                "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
-                " support, is_closed) VALUES(?, ?, ?, ?, ?, 1)"
-                " ON CONFLICT(profile_id, pattern) DO UPDATE SET support=excluded.support,"
-                " is_closed=1",
-                [
-                    (lib, vid, pid, payload, support)
-                    for lib, vid, pid, payload, support, _w in batch
-                ],
-            )
+        conn.executemany(
+            "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
+            " support, weighted_support, is_closed) VALUES(?, ?, ?, ?, ?, ?, 1)"
+            " ON CONFLICT(profile_id, pattern) DO UPDATE SET support=excluded.support,"
+            " weighted_support=excluded.weighted_support, is_closed=1",
+            batch,
+        )
     _delete_not_in(conn, "seq_patterns", version_id, profile_id, "pattern", wanted)
     if _label_table_ready(conn):
         _delete_not_in(

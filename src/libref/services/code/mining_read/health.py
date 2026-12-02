@@ -273,19 +273,16 @@ class HealthReader:
 
     def _mining_input_reports(self, pids: list[int]) -> dict[str, Any]:
         """Per-profile input reports: cap truncation plus dedup folding."""
-        if not pids or not self._table_present("mining_run_stats"):
+        if not pids:
             return {}
         import json as _json
 
         placeholders = ",".join("?" for _ in pids)
-        try:
-            rows = self._conn.execute(
-                "SELECT profile_id, fingerprint, truncated, dedup"
-                f" FROM mining_run_stats WHERE profile_id IN ({placeholders})",
-                tuple(pids),
-            ).fetchall()
-        except Exception:  # noqa: BLE001 -- diagnostics stay available
-            return {}
+        rows = self._conn.execute(
+            "SELECT profile_id, fingerprint, truncated, dedup"
+            f" FROM mining_run_stats WHERE profile_id IN ({placeholders})",
+            tuple(pids),
+        ).fetchall()
         out: dict[str, Any] = {}
         for pid, fingerprint, truncated, dedup in rows:
             try:

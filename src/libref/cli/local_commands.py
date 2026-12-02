@@ -20,6 +20,20 @@ def _repeat(values: list[str] | None) -> list[str] | None:
     return list(values) if values else None
 
 
+def _parse_json_object(raw: str | None, field: str) -> dict | None:
+    if raw is None:
+        return None
+    if isinstance(raw, dict):
+        return dict(raw)
+    try:
+        parsed = json.loads(str(raw))
+    except ValueError as exc:
+        raise ValueError(f"invalid {field} JSON: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError(f"invalid {field} JSON: object required")
+    return parsed
+
+
 def cmd_index_repo(args: argparse.Namespace) -> int:
     """Index a repository from a host path; remote sources use index requests."""
     from libref.services.code.code_ingest import index_repo
@@ -81,6 +95,7 @@ def cmd_probe_repo(args: argparse.Namespace) -> int:
         exclude_patterns=_repeat(args.exclude_pattern),
         tree_depth=args.tree_depth,
         samples_per_dir=args.samples_per_dir,
+        target_symbols=_repeat(args.target_symbol),
     )
     _print_json(probe.model_dump())
     return 0
@@ -106,6 +121,9 @@ def cmd_probe_register_repo(args: argparse.Namespace) -> int:
             source_role=args.source_role,
             target_prefixes=_repeat(args.target_prefix),
             target_names=_repeat(args.target_name),
+            declared_library_version=args.declared_library_version,
+            version_required=bool(args.version_required),
+            limits=_parse_json_object(args.limits, "limits"),
             weight=args.weight,
             allow_local=True,
         )
@@ -129,10 +147,13 @@ def cmd_probe_register_doc(args: argparse.Namespace) -> int:
             ecosystem=args.ecosystem or "custom",
             start_url=args.start_url,
             pages=_repeat(args.page),
+            scope=_parse_json_object(args.scope, "scope"),
             max_pages=args.max_pages,
             source_role=args.source_role,
             target_prefixes=_repeat(args.target_prefix),
             target_names=_repeat(args.target_name),
+            code_rules=_parse_json_object(args.code_rules, "code_rules"),
+            limits=_parse_json_object(args.limits, "limits"),
             weight=args.weight,
         )
     finally:
