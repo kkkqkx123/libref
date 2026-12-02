@@ -88,6 +88,7 @@ def _store_source_chunks(
                 span_kind=getattr(c, "span_kind", "document_range"),
                 merged_from=list(getattr(c, "merged_from", []) or []),
                 overlap_from=getattr(c, "overlap_from", None),
+                overlap_text=str(getattr(c, "overlap_text", "") or ""),
                 content_hash=getattr(c, "content_hash", ""),
                 keywords=list(getattr(c, "keywords", []) or []),
                 content_type=getattr(c, "content_type", "text/markdown"),

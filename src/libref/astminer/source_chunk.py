@@ -19,6 +19,7 @@ from libref.chunking.budget import (
     ChunkPath,
     cost,
     default_budgets,
+    overlap_suffix,
     split_lines_by_cost,
 )
 
@@ -39,6 +40,7 @@ class SourceChunk:
     span_kind: str
     merged_quals: list[str] = field(default_factory=list)
     overlap_from: str | None = None
+    overlap_text: str = ""
 
 
 @dataclass
@@ -262,11 +264,13 @@ def _attach_prev_overlap(chunks: list[SourceChunk], budgets) -> None:
     for chunk in chunks:
         by_path.setdefault(chunk.chunk_path, []).append(chunk)
     for path_value, stream in by_path.items():
-        budget = budgets[ChunkPath(path_value)]
+        path = ChunkPath(path_value)
+        budget = budgets[path]
         if budget.overlap <= 0:
             continue
         for prev, cur in itertools.pairwise(stream):
             cur.overlap_from = prev.chunk_id
+            cur.overlap_text = overlap_suffix(prev.content, path, budget.overlap)
 
 
 def as_chunk(source_chunk: SourceChunk, url: str):
@@ -303,5 +307,6 @@ def as_chunk(source_chunk: SourceChunk, url: str):
         span_kind=source_chunk.span_kind,
         merged_from=list(source_chunk.merged_quals),
         overlap_from=source_chunk.overlap_from,
+        overlap_text=source_chunk.overlap_text,
         entities=quals,
     )

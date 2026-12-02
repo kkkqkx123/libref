@@ -196,3 +196,22 @@ def split_lines_by_cost(text: str, path: ChunkPath, limit: int) -> list[str]:
     if cur:
         parts.append("\n".join(cur))
     return parts
+
+
+def overlap_suffix(text: str, path: ChunkPath, limit: int) -> str:
+    """Tail of the previous chunk under this path convention for forward overlap."""
+    if limit <= 0 or not text.strip():
+        return ""
+    lines = text.splitlines()
+    kept: list[str] = []
+    used = 0
+    for line in reversed(lines):
+        line_cost = cost(line, path) + 1
+        if kept and used + line_cost > limit:
+            break
+        if not kept and line_cost > limit:
+            return truncate_to_cost(line, path, limit)
+        kept.append(line)
+        used += line_cost
+    kept.reverse()
+    return "\n".join(kept).strip()

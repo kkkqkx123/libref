@@ -22,6 +22,7 @@ from libref.chunking.budget import (
     ChunkPath,
     cost,
     default_budgets,
+    overlap_suffix,
     split_lines_by_cost,
     truncate_to_cost,
 )
@@ -312,22 +313,8 @@ def _repair_embed_parts(
 
 
 def _overlap_suffix(text: str, path: ChunkPath, limit: int) -> str:
-    """Take the tail of the original text under this path's convention; fall back to characters when line accumulation exceeds the limit."""
-    if limit <= 0 or not text.strip():
-        return ""
-    lines = text.splitlines()
-    kept: list[str] = []
-    used = 0
-    for line in reversed(lines):
-        line_cost = cost(line, path) + 1
-        if kept and used + line_cost > limit:
-            break
-        if not kept and line_cost > limit:
-            return truncate_to_cost(line, path, limit)
-        kept.append(line)
-        used += line_cost
-    kept.reverse()
-    return "\n".join(kept).strip()
+    """Shared tail metering for forward overlap; kept as a thin alias."""
+    return overlap_suffix(text, path, limit)
 
 
 def _rechain(chunks: list[Chunk]) -> None:
