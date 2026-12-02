@@ -457,14 +457,15 @@ class GraphView:
         return self._profile_ids[0] if len(self._profile_ids) == 1 else None
 
     def _has_tenant(self, table: str) -> bool:
+        from libref.db.contract import TENANT_EXEMPT_TABLES
+
+        if table in TENANT_EXEMPT_TABLES:
+            return False
         if table not in self._tenant_columns:
             if hasattr(self._conn, "table_has_tenant"):
                 self._tenant_columns[table] = bool(self._conn.table_has_tenant(table))
             else:
-                try:
-                    rows = self._conn.execute(f"PRAGMA table_info({table})").fetchall()
-                except Exception:  # noqa: BLE001 -- sessions without tenant metadata
-                    rows = []
+                rows = self._conn.execute(f"PRAGMA table_info({table})").fetchall()
                 self._tenant_columns[table] = any(
                     str(row[1]) == "tenant_id" for row in rows
                 )

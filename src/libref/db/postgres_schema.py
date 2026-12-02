@@ -400,7 +400,6 @@ CREATE TABLE IF NOT EXISTS discovery_cache(
   query TEXT NOT NULL,
   candidates JSONB NOT NULL DEFAULT '[]',
   fetched_at DOUBLE PRECISION NOT NULL,
-  tenant_id TEXT NOT NULL DEFAULT 'default',
   PRIMARY KEY(ecosystem, query)
 );
 

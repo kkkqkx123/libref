@@ -377,46 +377,24 @@ class DocumentStore:
                         ),
                     )
                 else:
-                    try:
-                        from libref.services.infra.tenant import (
-                            normalize_tenant as _nt2,
-                        )
-                        from libref.services.infra.tenant import (
-                            table_has_tenant as _ht2,
-                        )
+                    from libref.services.infra.tenant import (
+                        normalize_tenant as _nt2,
+                    )
 
-                        _has_doc = _ht2(self._conn, "documents")
-                    except Exception:  # noqa: BLE001
-                        _has_doc = False
-                    if _has_doc:
-                        cur = self._conn.execute(
-                            "INSERT INTO documents(library_id, version_id, page_id, url, content, metadata, sort_order, tenant_id) "
-                            "VALUES(?,?,?,?,?,?,?,?)",
-                            (
-                                library_id,
-                                version_id,
-                                page.page_id,
-                                chunk.url,
-                                chunk.content,
-                                metadata,
-                                chunk.sort_order,
-                                _nt2(tenant_id),
-                            ),
-                        )
-                    else:
-                        cur = self._conn.execute(
-                            "INSERT INTO documents(library_id, version_id, page_id, url, content, metadata, sort_order) "
-                            "VALUES(?,?,?,?,?,?,?)",
-                            (
-                                library_id,
-                                version_id,
-                                page.page_id,
-                                chunk.url,
-                                chunk.content,
-                                metadata,
-                                chunk.sort_order,
-                            ),
-                        )
+                    cur = self._conn.execute(
+                        "INSERT INTO documents(library_id, version_id, page_id, url, content, metadata, sort_order, tenant_id) "
+                        "VALUES(?,?,?,?,?,?,?,?)",
+                        (
+                            library_id,
+                            version_id,
+                            page.page_id,
+                            chunk.url,
+                            chunk.content,
+                            metadata,
+                            chunk.sort_order,
+                            _nt2(tenant_id),
+                        ),
+                    )
                     assert cur.lastrowid is not None
                     inserted.append(int(cur.lastrowid))
             self._conn.commit()
@@ -449,41 +427,24 @@ class DocumentStore:
         raw_content: str | None,
         tenant_id: str = "default",
     ) -> None:
-        try:
-            from libref.services.infra.tenant import table_has_tenant
+        from libref.services.infra.tenant import normalize_tenant as _nt
 
-            _has = table_has_tenant(self._conn, "pages")
-        except Exception:  # noqa: BLE001
-            _has = False
-            tenant_id = "default"
-        if _has:
-            from libref.services.infra.tenant import normalize_tenant as _nt
-
-            tenant_id = _nt(tenant_id)
-            self._conn.execute(
-                "INSERT INTO pages(version_id, url, etag, last_modified, fetched_at, content_hash, tenant_id) "
-                "VALUES(?,?,?,?,datetime('now'),?,?) "
-                "ON CONFLICT(version_id, url) DO UPDATE SET "
-                "etag=excluded.etag, last_modified=excluded.last_modified, "
-                "fetched_at=datetime('now'), content_hash=excluded.content_hash",
-                (
-                    version_id,
-                    url,
-                    etag,
-                    last_modified,
-                    content_hash(raw_content),
-                    tenant_id,
-                ),
-            )
-        else:
-            self._conn.execute(
-                "INSERT INTO pages(version_id, url, etag, last_modified, fetched_at, content_hash) "
-                "VALUES(?,?,?,?,datetime('now'),?) "
-                "ON CONFLICT(version_id, url) DO UPDATE SET "
-                "etag=excluded.etag, last_modified=excluded.last_modified, "
-                "fetched_at=datetime('now'), content_hash=excluded.content_hash",
-                (version_id, url, etag, last_modified, content_hash(raw_content)),
-            )
+        tenant_id = _nt(tenant_id)
+        self._conn.execute(
+            "INSERT INTO pages(version_id, url, etag, last_modified, fetched_at, content_hash, tenant_id) "
+            "VALUES(?,?,?,?,datetime('now'),?,?) "
+            "ON CONFLICT(version_id, url) DO UPDATE SET "
+            "etag=excluded.etag, last_modified=excluded.last_modified, "
+            "fetched_at=datetime('now'), content_hash=excluded.content_hash",
+            (
+                version_id,
+                url,
+                etag,
+                last_modified,
+                content_hash(raw_content),
+                tenant_id,
+            ),
+        )
 
     def _delete_page(self, version_id: int, url: str) -> list[int]:
         """Delete a whole page and return the document ids removed by foreign-key cascade."""

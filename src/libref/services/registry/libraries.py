@@ -16,20 +16,10 @@ def mining_version_ids(
     tenant_id: str | None = None,
 ) -> list[int]:
     """Resolve library filters to version ids inside one tenant when given."""
-    from libref.services.infra.tenant import (
-        is_global,
-        resolve_version_id,
-        table_has_tenant,
-    )
+    from libref.services.infra.tenant import is_global, resolve_version_id
 
     scoped = tenant_id not in (None, "*") and not is_global(str(tenant_id or ""))
-    if scoped:
-        has_lib = table_has_tenant(conn, "libraries")
-        has_ver = table_has_tenant(conn, "versions")
-        if not has_lib and not has_ver:
-            scoped = False
     if scoped and library is not None and version is not None:
-        assert tenant_id is not None
         try:
             vid = resolve_version_id(conn, str(tenant_id), library, version, ecosystem)
         except ValueError:
@@ -47,15 +37,10 @@ def mining_version_ids(
         filters.append("v.version = ?")
         params.append(version)
     if scoped:
-        assert tenant_id is not None
-        from libref.services.infra.tenant import table_has_tenant as _has
-
-        if _has(conn, "libraries"):
-            filters.append("l.tenant_id = ?")
-            params.append(str(tenant_id))
-        if _has(conn, "versions"):
-            filters.append("v.tenant_id = ?")
-            params.append(str(tenant_id))
+        filters.append("l.tenant_id = ?")
+        params.append(str(tenant_id))
+        filters.append("v.tenant_id = ?")
+        params.append(str(tenant_id))
     where = ("WHERE " + " AND ".join(filters)) if filters else ""
     rows = conn.execute(
         f"SELECT v.id FROM versions v JOIN libraries l ON l.id = v.library_id {where} ORDER BY v.id",
@@ -71,13 +56,11 @@ class LibraryService:
         self._conn = conn
 
     def _tenant_scoped(self, tenant_id: str | None, table: str) -> str | None:
-        from libref.services.infra.tenant import is_global, table_has_tenant
+        from libref.services.infra.tenant import is_global
 
         if tenant_id is None or tenant_id == "*":
             return None
         if is_global(str(tenant_id)):
-            return None
-        if not table_has_tenant(self._conn, table):
             return None
         return str(tenant_id)
 
@@ -242,23 +225,14 @@ class LibraryService:
         registry_confirmed: bool = True,
         tenant_id: str = "default",
     ) -> tuple[int, int]:
-        from libref.services.infra.tenant import normalize_tenant, table_has_tenant
+        from libref.services.infra.tenant import normalize_tenant
 
         tenant = normalize_tenant(tenant_id)
-        has_lib = table_has_tenant(self._conn, "libraries")
-        has_ver = table_has_tenant(self._conn, "versions")
-        if has_lib:
-            self._conn.execute(
-                "INSERT INTO libraries(ecosystem, name, tenant_id) VALUES(?,?,?) "
-                "ON CONFLICT(ecosystem, name) DO NOTHING",
-                (ecosystem, library, tenant),
-            )
-        else:
-            self._conn.execute(
-                "INSERT INTO libraries(ecosystem, name) VALUES(?,?) "
-                "ON CONFLICT(ecosystem, name) DO NOTHING",
-                (ecosystem, library),
-            )
+        self._conn.execute(
+            "INSERT INTO libraries(ecosystem, name, tenant_id) VALUES(?,?,?) "
+            "ON CONFLICT(ecosystem, name) DO NOTHING",
+            (ecosystem, library, tenant),
+        )
         row = self._conn.execute(
             "SELECT id FROM libraries WHERE ecosystem=? AND name=?",
             (ecosystem, library),
@@ -276,19 +250,12 @@ class LibraryService:
                 "resolved_at=datetime('now') WHERE id=?",
                 (homepage, docs_url, repo_url, resolved_from, library_id),
             )
-        if has_ver:
-            self._conn.execute(
-                "INSERT INTO versions(library_id, version, registry_confirmed, tenant_id)"
-                " VALUES(?,?,?,?) "
-                "ON CONFLICT(library_id, version) DO NOTHING",
-                (library_id, version, 1 if registry_confirmed else 0, tenant),
-            )
-        else:
-            self._conn.execute(
-                "INSERT INTO versions(library_id, version, registry_confirmed) VALUES(?,?,?) "
-                "ON CONFLICT(library_id, version) DO NOTHING",
-                (library_id, version, 1 if registry_confirmed else 0),
-            )
+        self._conn.execute(
+            "INSERT INTO versions(library_id, version, registry_confirmed, tenant_id)"
+            " VALUES(?,?,?,?) "
+            "ON CONFLICT(library_id, version) DO NOTHING",
+            (library_id, version, 1 if registry_confirmed else 0, tenant),
+        )
         self._conn.execute(
             "UPDATE versions SET registry_confirmed=? WHERE library_id=? AND version=?",
             (1 if registry_confirmed else 0, library_id, version),

@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from libref.db.contract import TENANT_EXEMPT_TABLES as _EXEMPT_TABLES
+
 DEFAULT_TENANT = "default"
 DEV_TENANT = "dev"
 GLOBAL_TENANT = "*"
-
-_EXEMPT_TABLES = frozenset({"robots_cache", "registry_cache", "schema_meta"})
 
 
 def normalize_tenant(raw: str | None) -> str:
@@ -45,7 +45,7 @@ def tenant_clause(
     """Build a tenant predicate for one table; empty when exempt or global."""
     if is_global(tenant_id):
         return "", []
-    if not table_has_tenant(conn, table):
+    if table in _EXEMPT_TABLES:
         return "", []
     prefix = f"{alias}." if alias else ""
     return f"{prefix}tenant_id = ?", [tenant_id]
@@ -97,8 +97,6 @@ def library_ids(conn: Any, tenant_id: str) -> list[int] | None:
     """Version-owning library ids visible to one tenant; None means unfiltered."""
     tenant_id = require_tenant(tenant_id)
     if is_global(tenant_id):
-        return None
-    if not table_has_tenant(conn, "libraries"):
         return None
     rows = conn.execute(
         "SELECT id FROM libraries WHERE tenant_id=?", (tenant_id,)

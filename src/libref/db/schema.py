@@ -860,7 +860,6 @@ ALTER TABLE ast_cache ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default';
 ALTER TABLE vec_version_meta ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default';
 ALTER TABLE feature_nodes ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default';
 ALTER TABLE api_clusters ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default';
-ALTER TABLE discovery_cache ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default';
 ALTER TABLE repo_dependencies ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default';
 ALTER TABLE pattern_labels ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default';
 ALTER TABLE ingest_progress ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default';

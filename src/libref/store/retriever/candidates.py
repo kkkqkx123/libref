@@ -18,17 +18,9 @@ def _version_ids(
     ecosystem: str | None,
     tenant_id: str | None = None,
 ) -> list[int]:
-    from libref.services.infra.tenant import (
-        is_global,
-        resolve_version_id,
-        table_has_tenant,
-    )
+    from libref.services.infra.tenant import is_global, resolve_version_id
 
     scoped = tenant_id not in (None, "*") and not is_global(str(tenant_id or ""))
-    if scoped and not (
-        table_has_tenant(conn, "libraries") or table_has_tenant(conn, "versions")
-    ):
-        scoped = False
     if scoped and library is not None and version is not None:
         try:
             vid = resolve_version_id(conn, str(tenant_id), library, version, ecosystem)
@@ -47,13 +39,10 @@ def _version_ids(
         filters.append("v.version = ?")
         params.append(version)
     if scoped:
-        assert tenant_id is not None
-        if table_has_tenant(conn, "libraries"):
-            filters.append("l.tenant_id = ?")
-            params.append(str(tenant_id))
-        if table_has_tenant(conn, "versions"):
-            filters.append("v.tenant_id = ?")
-            params.append(str(tenant_id))
+        filters.append("l.tenant_id = ?")
+        params.append(str(tenant_id))
+        filters.append("v.tenant_id = ?")
+        params.append(str(tenant_id))
     where = ("WHERE " + " AND ".join(filters)) if filters else ""
     # Newest ingested first: scoped recall fans out over versions until the cap truncates,
     # and the truncated tail must be the oldest versions rather than the freshest ones.
@@ -98,17 +87,10 @@ def fts_search(
     if version_ids is not None and not [v for v in version_ids]:
         return []
     from libref.services.infra.tenant import is_global as _is_global_t
-    from libref.services.infra.tenant import table_has_tenant as _has_tenant_t
 
     _tenant_scoped = tenant_id not in (None, "*") and not _is_global_t(
         str(tenant_id or "")
     )
-    if _tenant_scoped and not (
-        _has_tenant_t(conn, "libraries")
-        or _has_tenant_t(conn, "versions")
-        or _has_tenant_t(conn, "documents")
-    ):
-        _tenant_scoped = False
     scoped = (
         library is not None
         or version is not None
@@ -135,7 +117,7 @@ def fts_search(
     marks = ",".join("?" for _ in vids)
     tenant_probe = ""
     tenant_params: list[Any] = []
-    if _tenant_scoped and _has_tenant_t(conn, "documents"):
+    if _tenant_scoped:
         tenant_probe = " AND d.tenant_id = ?"
         tenant_params = [str(tenant_id)]
     # The scope predicate is a correlated EXISTS rather than `rowid IN (subquery)`:

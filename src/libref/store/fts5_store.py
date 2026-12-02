@@ -50,10 +50,7 @@ class Fts5FulltextStore:
         return int(self.raw.execute(sql, params).rowcount)
 
     def count(self, version_id: int, tenant_id: str | None = None) -> int:
-        probe = getattr(self._session, "table_has_tenant", None)
-        scoped = tenant_id not in (None, "", "*") and (
-            probe is None or bool(probe("documents"))
-        )
+        scoped = tenant_id not in (None, "", "*")
         if scoped:
             row = self.raw.execute(
                 "SELECT count(*) FROM documents WHERE version_id=? AND tenant_id=?",
