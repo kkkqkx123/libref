@@ -121,6 +121,7 @@ def register(app, ctx) -> None:
         ],
         pattern: Annotated[list[str] | None, Query()] = None,
         containing: Annotated[list[str] | None, Query()] = None,
+        ordered: bool | None = None,
         prefix: str | None = None,
         api: str | None = None,
         value: str | None = None,
@@ -139,6 +140,7 @@ def register(app, ctx) -> None:
             view=view,
             pattern=pattern,
             containing=containing,
+            ordered=ordered,
             prefix=prefix,
             api=api,
             value=value,
@@ -165,6 +167,7 @@ def register(app, ctx) -> None:
                         params.view,
                         pattern=params.pattern,
                         containing=params.containing,
+                        ordered=params.ordered,
                         prefix=params.prefix,
                         api=params.api,
                         value=params.value,
@@ -246,7 +249,7 @@ def register(app, ctx) -> None:
     @app.get("/symbol-insight", response_model=SymbolInsightResult)
     def symbol_insight(
         request: Request,
-        view: Literal["detail", "file", "children", "signature"],
+        view: Literal["detail", "file", "children", "signature", "resolve"],
         api: str | None = None,
         apis: Annotated[list[str] | None, Query()] = None,
         library: str | None = None,

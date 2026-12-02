@@ -23,12 +23,12 @@ PATTERN_VIEWS = (
     "drift",
 )
 DOC_VIEWS = ("features", "links", "coverage", "consistency")
-SYMBOL_VIEWS = ("detail", "file", "children", "signature")
+SYMBOL_VIEWS = ("detail", "file", "children", "signature", "resolve")
 CALL_VIEWS = ("callee", "caller", "file")
 IMPORT_VIEWS = ("importers", "imports")
 
 _API_INSIGHT_VIEWS_REQUIRING_API = ("related", "args")
-_SYMBOL_VIEWS_REQUIRING_API = ("file", "children", "signature")
+_SYMBOL_VIEWS_REQUIRING_API = ("file", "children", "signature", "resolve")
 
 
 def validate_api_insight(view: str, api: str | None, apis: list[str] | None) -> None:
@@ -58,6 +58,8 @@ def validate_symbol_insight(view: str, api: str | None, apis: list[str] | None) 
     """Check api/apis requirements for the symbol detail views."""
     if view == "detail" and not api and not apis:
         raise ValueError("detail view requires api or apis")
+    if view == "resolve" and not api:
+        raise ValueError("resolve view requires api as query text")
     if view in _SYMBOL_VIEWS_REQUIRING_API and not api:
         raise ValueError(f"{view} view requires api")
 

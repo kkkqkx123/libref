@@ -127,6 +127,7 @@ class InsightReader:
         profile: str | None = None,
         facet: str | None = None,
         compare_profile: str | None = None,
+        ordered: bool | None = None,
     ) -> list[dict[str, Any]]:
         """Unified pattern view: patterns, evidence, feature tree, clusters, facets."""
         require_limit(limit, high=INSIGHT_ROWS)
@@ -175,6 +176,7 @@ class InsightReader:
                 limit=limit if limit is not None else 50,
                 tenant_id=tenant_id,
                 profile=profile,
+                ordered=bool(ordered),
             )
         if view == "evidence":
             if not pattern:
@@ -372,6 +374,18 @@ class InsightReader:
                     profile=profile,
                 )
             ]
+        if view == "resolve":
+            if not api:
+                raise ValueError("resolve view requires api as query text")
+            return self.resolve_symbols(
+                api,
+                library=library,
+                version=version,
+                ecosystem=ecosystem,
+                limit=limit if limit is not None else 20,
+                tenant_id=tenant_id,
+                profile=profile,
+            )
         raise ValueError(f"unsupported symbol view: {view}")
 
     def call_insight(

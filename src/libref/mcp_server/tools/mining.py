@@ -87,6 +87,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         ],
         pattern: list[str] | None = None,
         containing: list[str] | None = None,
+        ordered: bool | None = None,
         prefix: str | None = None,
         api: str | None = None,
         value: str | None = None,
@@ -112,6 +113,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                         view,
                         pattern=pattern,
                         containing=containing,
+                        ordered=ordered,
                         prefix=prefix,
                         api=api,
                         value=value,
@@ -174,7 +176,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
             raise _as_error(exc) from exc
 
     def symbol_insight(
-        view: Literal["detail", "file", "children", "signature"],
+        view: Literal["detail", "file", "children", "signature", "resolve"],
         api: str | None = None,
         apis: list[str] | None = None,
         library: str | None = None,

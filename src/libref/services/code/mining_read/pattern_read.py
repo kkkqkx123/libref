@@ -34,10 +34,12 @@ class PatternReader:
         containing: list[str] | None = None,
         limit: int = 50,
         profile: str | None = None,
+        ordered: bool = False,
         *,
         _ctx: ProfileContext | None = None,
     ) -> list[dict[str, Any]]:
         from libref.mining.scoring import pattern_contains_all
+        from libref.services.code.mining_read.common import is_subsequence
 
         vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
         if not vids:
@@ -64,7 +66,13 @@ class PatternReader:
                 names = json.loads(raw)
             except ValueError:
                 continue
-            if containing and not pattern_contains_all(names, containing):
+            if (
+                containing
+                and not ordered
+                and not pattern_contains_all(names, containing)
+            ):
+                continue
+            if containing and ordered and not is_subsequence(containing, names):
                 continue
             out.append({"pattern": names, "support": support})
             if len(out) >= limit:

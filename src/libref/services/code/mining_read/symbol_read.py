@@ -144,6 +144,95 @@ class SymbolReader:
         )
         return out[: max(1, int(limit))]
 
+    def resolve_symbols(
+        self,
+        query: str,
+        library: str | None = None,
+        version: str | None = None,
+        ecosystem: str | None = None,
+        tenant_id: str | None = None,
+        limit: int = 20,
+        profile: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Lexical symbol resolution without vector search."""
+        from libref.text.ident import ident_snake_form
+
+        text = str(query or "").strip()
+        vids = mining_version_ids(self._conn, library, version, ecosystem, tenant_id)
+        if not vids or not text:
+            return []
+        ok, _sources = _require_profile(self._conn, vids, profile)
+        if not ok:
+            return []
+        short = text.rsplit(".", 1)[-1].strip() or text
+        snake = ident_snake_form(short)
+        snake_norm = str(snake or "").lower()
+        short_norm = short.lower()
+
+        def _escape_like(value: str) -> str:
+            return (
+                str(value or "")
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+
+        placeholders = ",".join("?" for _ in vids)
+        like_sub = f"%{_escape_like(short)}%"
+        like_snake = (
+            f"%{_escape_like(snake_norm)}%"
+            if snake_norm and snake_norm != short_norm
+            else None
+        )
+        if like_snake is None:
+            rows = self._conn.execute(
+                "SELECT qualified_name, kind, file"
+                " FROM api_entities"
+                f" WHERE version_id IN ({placeholders})"
+                " AND (qualified_name = ? OR qualified_name LIKE ? ESCAPE '\\')"
+                " ORDER BY qualified_name LIMIT 300",
+                (*vids, text, like_sub),
+            ).fetchall()
+        else:
+            rows = self._conn.execute(
+                "SELECT qualified_name, kind, file"
+                " FROM api_entities"
+                f" WHERE version_id IN ({placeholders})"
+                " AND (qualified_name = ? OR qualified_name LIKE ? ESCAPE '\\'"
+                " OR qualified_name LIKE ? ESCAPE '\\')"
+                " ORDER BY qualified_name LIMIT 300",
+                (*vids, text, like_sub, like_snake),
+            ).fetchall()
+        ranked: list[tuple[int, str, str, str, str]] = []
+        for name, kind, file in rows:
+            qualified = str(name or "")
+            lowered = qualified.lower()
+            if qualified == text:
+                grade = 0
+                match = "exact"
+            elif qualified.endswith(f".{short}"):
+                grade = 1
+                match = "suffix"
+            elif snake_norm and snake_norm != short_norm and snake_norm in lowered:
+                grade = 2
+                match = "snake"
+            elif short_norm and short_norm in lowered:
+                grade = 3
+                match = "substring"
+            else:
+                continue
+            ranked.append((grade, qualified, str(kind or ""), str(file or ""), match))
+        ranked.sort(key=lambda item: (item[0], item[1], item[2]))
+        return [
+            {
+                "qualified_name": qualified,
+                "kind": kind,
+                "file": file,
+                "match": match,
+            }
+            for _, qualified, kind, file, match in ranked[: max(1, int(limit))]
+        ]
+
     def symbols_in_file(
         self,
         importer_file: str,

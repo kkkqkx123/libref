@@ -141,6 +141,7 @@ class PatternInsightQuery(BaseModel):
     ]
     pattern: list[str] | None = None
     containing: list[str] | None = None
+    ordered: bool | None = None
     prefix: str | None = None
     api: str | None = None
     value: str | None = None
@@ -171,7 +172,7 @@ class DocInsightQuery(BaseModel):
 
 
 class SymbolInsightQuery(BaseModel):
-    view: Literal["detail", "file", "children", "signature"]
+    view: Literal["detail", "file", "children", "signature", "resolve"]
     api: str | None = None
     apis: list[str] | None = None
     library: str | None = None
