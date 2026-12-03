@@ -24,6 +24,12 @@
         <el-form-item :label="messages.common.version">
           <el-input v-model="form.version" :placeholder="messages.ingest.versionPlaceholder" class="libref-w-200"/>
         </el-form-item>
+        <el-form-item :label="messages.ingest.target">
+          <el-radio-group v-model="resolveTarget">
+            <el-radio-button value="docs">{{ messages.common.docs }}</el-radio-button>
+            <el-radio-button value="repo">{{ messages.common.repo }}</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
         <el-form-item>
           <el-checkbox v-model="scopeStore.includePrerelease">{{ messages.common.includePrerelease }}</el-checkbox>
         </el-form-item>
@@ -83,6 +89,12 @@
         <el-form-item :label="messages.ingest.probeDocPages">
           <el-input-number v-model="docMaxPages" :min="1" />
         </el-form-item>
+        <el-form-item :label="messages.ingest.probeFetchSamples">
+          <el-input-number v-model="docFetchSampleLimit" :min="0" :max="100" />
+        </el-form-item>
+        <el-form-item :label="messages.ingest.probeScope">
+          <el-input v-model="docScope" type="textarea" :rows="3" :placeholder="messages.ingest.probeScopePlaceholder" class="libref-w-420" />
+        </el-form-item>
         <el-form-item :label="messages.ingest.probePrefilter">
           <el-checkbox v-model="docPrefilter">{{ messages.ingest.probePrefilterHint }}</el-checkbox>
         </el-form-item>
@@ -124,11 +136,11 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber, ElStep, ElSteps, ElTable, ElTableColumn } from 'element-plus';
+import { ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber, ElRadioButton, ElRadioGroup, ElStep, ElSteps, ElTable, ElTableColumn } from 'element-plus';
 import { computed, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';
-import type { ColumnKey, DiscoveryCandidate, DocProbeResponse, ResolutionResponse } from '../api/types';
+import type { ColumnKey, DiscoveryCandidate, DocProbeResponse, JsonValue, ResolutionResponse } from '../api/types';
 import EmptyState from '../components/common/EmptyState.vue';
 import ErrorState from '../components/common/ErrorState.vue';
 import KeyValue, { type KeyValueEntry } from '../components/common/KeyValue.vue';
@@ -152,6 +164,9 @@ const PROBE_COLUMNS: readonly ColumnKey<DocProbeResponse>[] = [
   'truncated',
   'failed',
   'max_pages',
+  'language_distribution',
+  'usage_marked_pages',
+  'code_budget_hint',
 ];
 
 const step = ref(0);
@@ -163,12 +178,15 @@ const form = reactive({ ecosystem: '', name: '', version: '' });
 const resolution = ref<ResolutionResponse | null>(null);
 const probeResult = ref<DocProbeResponse | null>(null);
 const repoRedirect = ref(false);
+const resolveTarget = ref<'docs' | 'repo'>('docs');
 const submitVersion = ref('');
 const submitUrl = ref('');
 const maxPages = ref<number | undefined>(undefined);
 const docSampleLimit = ref<number | undefined>(undefined);
 const docMaxPages = ref<number | undefined>(undefined);
 const docPrefilter = ref(false);
+const docFetchSampleLimit = ref<number | undefined>(undefined);
+const docScope = ref('');
 const discovery = ref<DiscoveryCandidate[]>([]);
 const discoverySource = ref('');
 const discovered = ref(false);
@@ -182,19 +200,23 @@ const resolutionEntries = computed<KeyValueEntry[]>(() => {
 
 const probeAddress = computed(() => {
   if (!resolution.value) return '';
-  const value = resolution.value.repo_url ?? resolution.value.docs_url ?? '';
+  const value = resolveTarget.value === 'repo'
+    ? resolution.value.repo_url
+    : resolution.value.docs_url ?? resolution.value.repo_url;
   return typeof value === 'string' ? value : '';
 });
 
-// A resolved source address that is a code repository belongs on the request path,
-// where approval is enforced. Detecting it here prevents a repo from being scraped as docs.
-function isRepoAddress(value: string): boolean {
-  if (!value) return false;
-  if (/(^|\/)github\.com\//i.test(value) || /(^|\/)gitlab\.com\//i.test(value)) {
-    const path = value.replace(/^https?:\/\//i, '').replace(/^[^/]+\//, '');
-    return path.split('/').filter(Boolean).length >= 2;
+function parseScope(): Record<string, JsonValue> | null | undefined {
+  const text = docScope.value.trim();
+  if (!text) return null;
+  try {
+    const value = JSON.parse(text) as unknown;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
+    return value as Record<string, JsonValue>;
+  } catch {
+    fail(new Error(messages.value.ingest.invalidScope), messages.value.common.paramError);
+    return undefined;
   }
-  return false;
 }
 
 // 429 is a quota refusal, not a failure: the submit path shows the reset time and
@@ -272,18 +294,20 @@ async function resolve(): Promise<void> {
         ecosystem: form.ecosystem || undefined,
         name: form.name.trim(),
         version: form.version || undefined,
-        target: 'docs',
+        target: resolveTarget.value,
         include_prerelease: scopeStore.includePrerelease,
       },
     });
     resolution.value = data;
-    const address = data.repo_url ?? data.docs_url;
-    const value = address || '';
-    if (isRepoAddress(value)) {
+    if (resolveTarget.value === 'repo') {
       repoRedirect.value = true;
-    } else if (!submitUrl.value && value) {
-      submitUrl.value = value;
+      return;
     }
+    if (data.docs_url) {
+      if (!submitUrl.value) submitUrl.value = data.docs_url;
+      return;
+    }
+    repoRedirect.value = Boolean(data.repo_url);
   } catch (err) {
     fail(err, messages.value.ingest.resolveFailed);
   } finally {
@@ -305,6 +329,8 @@ function goRequests(): void {
 }
 
 async function probe(): Promise<void> {
+  const scope = parseScope();
+  if (scope === undefined) return;
   busy.value = true;
   error.value = '';
   probeResult.value = null;
@@ -313,7 +339,9 @@ async function probe(): Promise<void> {
       method: 'POST',
       body: {
         start_url: probeAddress.value || submitUrl.value,
+        scope,
         sample_limit: docSampleLimit.value,
+        fetch_sample_limit: docFetchSampleLimit.value,
         max_pages: docMaxPages.value,
         prefilter: docPrefilter.value,
       },

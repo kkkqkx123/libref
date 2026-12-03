@@ -30,6 +30,13 @@ export function readBool(value: RawQueryValue, fallback: boolean): boolean {
   return fallback;
 }
 
+export function readOptionalBool(value: RawQueryValue): boolean | null {
+  const raw = single(value).toLowerCase();
+  if (raw === '1' || raw === 'true') return true;
+  if (raw === '0' || raw === 'false') return false;
+  return null;
+}
+
 export function readList(value: RawQueryValue): string[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -80,6 +87,8 @@ export function applyScopeFromQuery(query: LocationQuery): void {
   if (library) scopeStore.library = library;
   if (version) scopeStore.version = version;
   if (ecosystem) scopeStore.ecosystem = ecosystem;
+  const profile = readString(query.profile);
+  if (profile) scopeStore.profile = profile;
   if (query.limit !== undefined) {
     const parsed = readNumber(query.limit, scopeStore.resultLimit);
     scopeStore.resultLimit = Math.min(RESULT_LIMIT_MAX, Math.max(RESULT_LIMIT_MIN, parsed));
@@ -91,5 +100,6 @@ export function scopeSnapshot(): QuerySnapshot {
     library: scopeStore.library || undefined,
     version: scopeStore.version || undefined,
     ecosystem: scopeStore.ecosystem || undefined,
+    profile: scopeStore.profile || undefined,
   };
 }

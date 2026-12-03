@@ -8,36 +8,106 @@
         <KeyValue :entries="healthEntries" />
       </div>
       <p v-else class="libref-muted">{{ messages.patternInsight.healthUnavailable }}</p>
+      <el-button size="small" @click="toggleDiagnostics">
+        {{ diagnosticsOpen ? messages.patternInsight.hideDiagnostics : messages.patternInsight.showDiagnostics }}
+      </el-button>
+      <LoadingPanel v-if="diagnosticsLoading" :rows="2" />
+      <KeyValue v-else-if="diagnosticsOpen && diagnosticsEntry" :entries="[diagnosticsEntry]" />
     </div>
     <div class="libref-card">
       <el-form @submit.prevent="load">
         <el-form-item :label="messages.common.view">
-          <el-radio-group v-model="view">
-            <el-radio-button value="patterns">{{ messages.patternInsight.patterns }}</el-radio-button>
-            <el-radio-button value="evidence">{{ messages.patternInsight.evidence }}</el-radio-button>
-            <el-radio-button value="tree">{{ messages.patternInsight.tree }}</el-radio-button>
-            <el-radio-button value="clusters">{{ messages.patternInsight.clusters }}</el-radio-button>
-            <el-radio-button value="health">{{ messages.patternInsight.health }}</el-radio-button>
-            <el-radio-button value="labels">{{ messages.common.labels }}</el-radio-button>
-            <el-radio-button value="snippets">{{ messages.patternInsight.snippets }}</el-radio-button>
-          </el-radio-group>
+          <el-select v-model="view" class="libref-w-220">
+            <el-option v-for="item in VIEWS" :key="item" :label="messages.patternInsight.views[item]" :value="item" />
+          </el-select>
         </el-form-item>
         <el-form-item :label="messages.patternInsight.pattern">
-          <TagInput v-model="pattern"  :placeholder="messages.patternInsight.patternPlaceholder" />
+          <TagInput v-model="pattern" :placeholder="messages.patternInsight.patternPlaceholder" />
         </el-form-item>
         <el-form-item :label="messages.common.containing">
-          <TagInput v-model="containing"  :placeholder="messages.patternInsight.containingPlaceholder" />
+          <TagInput v-model="containing" :placeholder="messages.patternInsight.containingPlaceholder" />
         </el-form-item>
         <el-form-item :label="messages.patternInsight.prefix">
-          <el-input v-model="prefix" clearable class="libref-w-220"/>
+          <el-input v-model="prefix" clearable class="libref-w-220" />
         </el-form-item>
-        <el-form-item :label="messages.common.dedup">
-          <el-checkbox v-model="dedup">{{ messages.patternInsight.dedupByFile }}</el-checkbox>
+        <ScopeFilter show-limit show-profile />
+        <el-form-item>
+          <el-checkbox v-model="advanced">{{ messages.common.advancedFilters }}</el-checkbox>
         </el-form-item>
-        <el-form-item :label="messages.patternInsight.perFileLimit">
-          <el-input-number v-model="perFileLimit" :min="1" :max="20" />
-        </el-form-item>
-        <ScopeFilter show-limit />
+        <template v-if="advanced">
+          <el-form-item :label="messages.patternInsight.ordered">
+            <el-select v-model="ordered" class="libref-w-160">
+              <el-option :label="messages.patternInsight.followConfig" value="default" />
+              <el-option :label="messages.common.yes" value="true" />
+              <el-option :label="messages.common.no" value="false" />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="messages.common.dedup">
+            <el-select v-model="dedup" class="libref-w-160">
+              <el-option :label="messages.patternInsight.followConfig" value="default" />
+              <el-option :label="messages.common.yes" value="true" />
+              <el-option :label="messages.common.no" value="false" />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.perFileLimit">
+            <el-input-number v-model="perFileLimit" :min="1" :max="20" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.api">
+            <el-input v-model="apiName" clearable class="libref-w-220" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.facet">
+            <el-input v-model="facet" clearable class="libref-w-180" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.value">
+            <el-input v-model="value" clearable class="libref-w-180" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.compareProfile">
+            <el-input v-model="compareProfile" clearable class="libref-w-180" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.file">
+            <el-input v-model="file" clearable class="libref-w-260" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.confidence">
+            <TagInput v-model="confidence" :placeholder="messages.common.tagPlaceholder" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.exclude">
+            <TagInput v-model="exclude" :placeholder="messages.common.tagPlaceholder" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.category">
+            <el-input v-model="category" clearable class="libref-w-180" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.workflow">
+            <el-input v-model="workflow" clearable class="libref-w-180" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.orderBySupport">
+            <el-select v-model="orderBySupport" class="libref-w-160">
+              <el-option :label="messages.patternInsight.followConfig" value="default" />
+              <el-option :label="messages.common.yes" value="true" />
+              <el-option :label="messages.common.no" value="false" />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.minSupport">
+            <el-input-number v-model="minSupport" :min="0" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.maxSupport">
+            <el-input-number v-model="maxSupport" :min="0" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.minLength">
+            <el-input-number v-model="minLen" :min="0" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.maxLength">
+            <el-input-number v-model="maxLen" :min="0" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.minHits">
+            <el-input-number v-model="minHits" :min="0" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.minCalls">
+            <el-input-number v-model="minCalls" :min="0" />
+          </el-form-item>
+          <el-form-item :label="messages.patternInsight.minScopes">
+            <el-input-number v-model="minScopes" :min="0" />
+          </el-form-item>
+        </template>
         <el-form-item>
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
@@ -47,22 +117,22 @@
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="load" />
     <template v-else-if="loaded">
       <EmptyState v-if="rows.length === 0" :description="messages.patternInsight.empty" />
-      <template v-else>
-        <EvidenceList
-          v-if="view === 'evidence'"
-          :rows="rows"
-          :inspect-label="messages.common.verifyCalls"
-          @inspect="forwardCalls"
-          @feedback="forwardFeedback"
-        />
-        <RowTable v-else :rows="rows" :columns="columns" />
-      </template>
+      <EvidenceList
+        v-else-if="view === 'evidence'"
+        :rows="rows"
+        :inspect-label="messages.common.verifyCalls"
+        @inspect="forwardCalls"
+        @feedback="forwardFeedback"
+      />
+      <RowTable v-else :rows="rows" :columns="columns" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber, ElRadioButton, ElRadioGroup } from 'element-plus';
+import {
+  ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElSelect,
+} from 'element-plus';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';
@@ -70,6 +140,7 @@ import {
   field,
   type ColumnKey,
   type JsonRow,
+  type MiningDiagnosticsRow,
   type MiningHealthResponse,
   type PatternInsightRow,
   type Row,
@@ -78,53 +149,90 @@ import ScopeFilter from '../components/business/ScopeFilter.vue';
 import EvidenceList from '../components/business/EvidenceList.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import ErrorState from '../components/common/ErrorState.vue';
+import KeyValue, { type KeyValueEntry } from '../components/common/KeyValue.vue';
 import LoadingPanel from '../components/common/LoadingPanel.vue';
 import PageHeader from '../components/common/PageHeader.vue';
-import { messages } from '../i18n';
-import KeyValue, { type KeyValueEntry } from '../components/common/KeyValue.vue';
 import RowTable from '../components/common/RowTable.vue';
 import TagInput from '../components/common/TagInput.vue';
-import { scopeParams, scopeStore } from '../stores/scope';
+import { messages } from '../i18n';
+import { notifyError } from '../stores/notify';
+import { profileParams, scopeParams, scopeStore } from '../stores/scope';
 import {
   applyScopeFromQuery,
-  readBool,
   readList,
   readNumber,
+  readOptionalBool,
   readString,
   scopeSnapshot,
   useQuerySync,
 } from '../utils/query';
 
-const route = useRoute();
-const { sync } = useQuerySync();
+type TriState = 'default' | 'true' | 'false';
+type View =
+  | 'patterns' | 'evidence' | 'tree' | 'clusters' | 'health' | 'diagnostics'
+  | 'labels' | 'snippets' | 'facets' | 'facet_metrics' | 'feature_summary'
+  | 'cluster_labels' | 'drift';
+const VIEWS: View[] = [
+  'patterns', 'evidence', 'tree', 'clusters', 'health', 'diagnostics',
+  'labels', 'snippets', 'facets', 'facet_metrics', 'feature_summary',
+  'cluster_labels', 'drift',
+];
 
-applyScopeFromQuery(route.query);
-
-const router = useRouter();
-type View = 'patterns' | 'evidence' | 'tree' | 'clusters' | 'health' | 'labels' | 'snippets';
-const VIEWS: View[] = ['patterns', 'evidence', 'tree', 'clusters', 'health', 'labels', 'snippets'];
-
-// One row shape per view; the column list is the view's declared consumption of
-// that shape. `evidence` renders through EvidenceList, hence no columns.
 const COLUMNS: Record<View, readonly ColumnKey<PatternInsightRow>[]> = {
-  patterns: ['pattern', 'support'],
+  patterns: ['pattern', 'support', 'weighted_support'],
   evidence: [],
   tree: ['path', 'kind', 'calls', 'scopes'],
   clusters: ['representative', 'size', 'members'],
   health: ['patterns', 'total_support', 'reusability', 'diversity', 'clusters', 'unresolved_rate'],
-  labels: ['pattern', 'name', 'summary', 'category_path', 'model'],
+  diagnostics: ['resolve_kinds', 'confidence', 'target_status', 'prefix_candidate_rate', 'relations', 'macro_coverage', 'parse_rates', 'facet_counts', 'mining_input'],
+  labels: ['pattern', 'name', 'summary', 'category_path', 'workflow', 'model'],
   snippets: ['caller_file', 'caller', 'rendered'],
+  facets: ['facet', 'value', 'calls', 'scopes'],
+  facet_metrics: ['facet', 'value', 'calls', 'scopes', 'coverage', 'concentration', 'lift'],
+  feature_summary: ['facets', 'patterns', 'total_support', 'reusability', 'diversity'],
+  cluster_labels: ['cluster_key', 'members', 'name', 'summary', 'category_path', 'workflow', 'model'],
+  drift: ['kind', 'pattern', 'facet', 'value', 'support_before', 'support_after', 'calls_before', 'calls_after', 'delta'],
 };
+
+const route = useRoute();
+const router = useRouter();
+const { sync } = useQuerySync();
+applyScopeFromQuery(route.query);
+
 const requested = readString(route.query.view) as View;
 const view = ref<View>(VIEWS.includes(requested) ? requested : 'patterns');
 const columns = computed(() => COLUMNS[view.value]);
 const pattern = ref<string[]>(readList(route.query.pattern));
 const containing = ref<string[]>(readList(route.query.containing));
 const prefix = ref(readString(route.query.prefix));
-const dedup = ref(readBool(route.query.dedup, false));
+const advanced = ref(
+  Boolean(
+    route.query.ordered || route.query.dedup || route.query.profile || route.query.facet ||
+    route.query.confidence || route.query.min_support || route.query.compare_profile,
+  ),
+);
+const ordered = ref<TriState>(readTri(route.query.ordered));
+const dedup = ref<TriState>(readTri(route.query.dedup));
+const orderBySupport = ref<TriState>(readTri(route.query.order_by_support));
 const perFileLimit = ref<number | undefined>(
   route.query.per_file_limit ? readNumber(route.query.per_file_limit, 1) : undefined,
 );
+const apiName = ref(readString(route.query.api));
+const facet = ref(readString(route.query.facet));
+const value = ref(readString(route.query.value));
+const compareProfile = ref(readString(route.query.compare_profile));
+const file = ref(readString(route.query.file));
+const confidence = ref<string[]>(readList(route.query.confidence));
+const exclude = ref<string[]>(readList(route.query.exclude));
+const category = ref(readString(route.query.category));
+const workflow = ref(readString(route.query.workflow));
+const minSupport = ref<number | undefined>(readOptionalNumber(route.query.min_support));
+const maxSupport = ref<number | undefined>(readOptionalNumber(route.query.max_support));
+const minLen = ref<number | undefined>(readOptionalNumber(route.query.min_len));
+const maxLen = ref<number | undefined>(readOptionalNumber(route.query.max_len));
+const minHits = ref<number | undefined>(readOptionalNumber(route.query.min_hits));
+const minCalls = ref<number | undefined>(readOptionalNumber(route.query.min_calls));
+const minScopes = ref<number | undefined>(readOptionalNumber(route.query.min_scopes));
 const loading = ref(false);
 const loaded = ref(false);
 const error = ref('');
@@ -132,6 +240,16 @@ const requestId = ref('');
 const rows = ref<PatternInsightRow[]>([]);
 const health = ref<MiningHealthResponse | null>(null);
 const healthLoading = ref(false);
+const diagnostics = ref<MiningDiagnosticsRow | null>(null);
+const diagnosticsOpen = ref(false);
+const diagnosticsLoading = ref(false);
+const diagnosticsEntry = computed<KeyValueEntry | null>(() => {
+  if (!diagnostics.value) return null;
+  return {
+    label: messages.value.patternInsight.diagnosticsTitle,
+    value: JSON.stringify(diagnostics.value, null, 2),
+  };
+});
 
 const healthEntries = computed<KeyValueEntry[]>(() => {
   if (!health.value) return [];
@@ -141,10 +259,43 @@ const healthEntries = computed<KeyValueEntry[]>(() => {
   }));
 });
 
+function readTri(value: unknown): TriState {
+  const parsed = readOptionalBool(value as string | string[] | null | undefined);
+  return parsed === null ? 'default' : parsed ? 'true' : 'false';
+}
+
+function readOptionalNumber(value: unknown): number | undefined {
+  const raw = readString(value as string | string[] | null | undefined);
+  return raw ? readNumber(raw, 0) : undefined;
+}
+
+function triParam(value: TriState): boolean | undefined {
+  if (value === 'default') return undefined;
+  return value === 'true';
+}
+
+async function toggleDiagnostics(): Promise<void> {
+  diagnosticsOpen.value = !diagnosticsOpen.value;
+  if (!diagnosticsOpen.value || diagnostics.value) return;
+  diagnosticsLoading.value = true;
+  try {
+    const { data } = await api('/mining-diagnostics', {
+      params: { ...scopeParams(), ...profileParams() },
+    });
+    diagnostics.value = data;
+  } catch {
+    diagnostics.value = null;
+  } finally {
+    diagnosticsLoading.value = false;
+  }
+}
+
 async function loadHealth(): Promise<void> {
   healthLoading.value = true;
   try {
-    const { data } = await api('/mining-health', { params: { ...scopeParams() } });
+    const { data } = await api('/mining-health', {
+      params: { ...scopeParams(), ...profileParams() },
+    });
     health.value = data;
   } catch {
     health.value = null;
@@ -153,14 +304,49 @@ async function loadHealth(): Promise<void> {
   }
 }
 
+function validate(): boolean {
+  if ((view.value === 'evidence' || view.value === 'snippets') && pattern.value.length === 0) {
+    notifyError(new Error(messages.value.patternInsight.patternRequired), messages.value.common.missingParam);
+    return false;
+  }
+  if (view.value === 'facet_metrics' && (!facet.value.trim() || !value.value.trim())) {
+    notifyError(new Error(messages.value.patternInsight.facetValueRequired), messages.value.common.missingParam);
+    return false;
+  }
+  if (view.value === 'drift' && !compareProfile.value.trim()) {
+    notifyError(new Error(messages.value.patternInsight.compareProfileRequired), messages.value.common.missingParam);
+    return false;
+  }
+  return true;
+}
+
 async function load(): Promise<void> {
+  if (!validate()) return;
   sync({
     view: view.value,
     pattern: pattern.value,
     containing: containing.value,
     prefix: prefix.value,
-    dedup: dedup.value,
+    ordered: triParam(ordered.value),
+    dedup: triParam(dedup.value),
+    order_by_support: triParam(orderBySupport.value),
     per_file_limit: perFileLimit.value,
+    api: apiName.value,
+    facet: facet.value,
+    value: value.value,
+    compare_profile: compareProfile.value,
+    file: file.value,
+    confidence: confidence.value,
+    exclude: exclude.value,
+    category: category.value,
+    workflow: workflow.value,
+    min_support: minSupport.value,
+    max_support: maxSupport.value,
+    min_len: minLen.value,
+    max_len: maxLen.value,
+    min_hits: minHits.value,
+    min_calls: minCalls.value,
+    min_scopes: minScopes.value,
     limit: scopeStore.resultLimit,
     ...scopeSnapshot(),
   });
@@ -173,10 +359,29 @@ async function load(): Promise<void> {
         pattern: pattern.value,
         containing: containing.value,
         prefix: prefix.value || undefined,
-        ...scopeParams(),
-        limit: scopeStore.resultLimit,
+        ordered: triParam(ordered.value),
+        dedup: triParam(dedup.value),
+        order_by_support: triParam(orderBySupport.value),
         per_file_limit: perFileLimit.value,
-        dedup: dedup.value,
+        api: apiName.value || undefined,
+        facet: facet.value || undefined,
+        value: value.value || undefined,
+        compare_profile: compareProfile.value || undefined,
+        file: file.value || undefined,
+        confidence: confidence.value,
+        exclude: exclude.value,
+        category: category.value || undefined,
+        workflow: workflow.value || undefined,
+        min_support: minSupport.value,
+        max_support: maxSupport.value,
+        min_len: minLen.value,
+        max_len: maxLen.value,
+        min_hits: minHits.value,
+        min_calls: minCalls.value,
+        min_scopes: minScopes.value,
+        limit: scopeStore.resultLimit,
+        ...scopeParams(),
+        ...profileParams(),
       },
     });
     rows.value = data.items as PatternInsightRow[];
@@ -213,6 +418,7 @@ function forwardFeedback(row: Row): void {
 }
 
 void loadHealth();
+if (route.query.view || route.query.pattern || route.query.facet) void load();
 </script>
 
 <style scoped>

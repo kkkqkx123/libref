@@ -17,6 +17,8 @@ interface ScopeState {
   resultLimit: number;
   // Whether resolution and search may surface pre-release library versions.
   includePrerelease: boolean;
+  // Mining profile shared by the read-only insight pages.
+  profile: string;
 }
 
 export const RESULT_LIMIT_MIN = 1;
@@ -25,13 +27,14 @@ export const RESULT_LIMIT_MAX = 500;
 function initial(): ScopeState {
   const defaults: ScopeState = {
     library: '', version: '', ecosystem: '', preset: 'balanced', limit: 8, resultLimit: 50,
-    includePrerelease: false,
+    includePrerelease: false, profile: '',
   };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const merged = { ...defaults, ...JSON.parse(raw) };
       merged.resultLimit = Math.min(RESULT_LIMIT_MAX, Math.max(RESULT_LIMIT_MIN, Number(merged.resultLimit) || 50));
+      merged.profile = typeof merged.profile === 'string' ? merged.profile : '';
       return merged;
     }
   } catch {
@@ -65,4 +68,8 @@ export function scopeParams(): Record<string, string | number | undefined> {
     version: scopeStore.version || undefined,
     ecosystem: scopeStore.ecosystem || undefined,
   };
+}
+
+export function profileParams(): { profile?: string } {
+  return { profile: scopeStore.profile || undefined };
 }

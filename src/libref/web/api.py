@@ -747,6 +747,25 @@ class PatternHealthRow(ContractModel):
     facet_counts: dict[str, int] | None = None
 
 
+class MiningDiagnosticsRow(ContractModel):
+    """Mining quality diagnostics shared by the health and pattern views."""
+
+    resolve_kinds: dict[str, int] = Field(default_factory=dict)
+    confidence: dict[str, int] = Field(default_factory=dict)
+    unresolved_rate: float = 0.0
+    caller_link_rate: float = 0.0
+    signature_missing_rate: float = 0.0
+    caller_edges: dict[str, JsonValue] | None = None
+    target_status: dict[str, int] = Field(default_factory=dict)
+    prefix_candidate_rate: float = 0.0
+    relations: dict[str, int] | None = None
+    macro_coverage: dict[str, JsonValue] = Field(default_factory=dict)
+    parse_rates: dict[str, JsonValue] = Field(default_factory=dict)
+    probe_consistency: dict[str, JsonValue] = Field(default_factory=dict)
+    facet_counts: dict[str, int] = Field(default_factory=dict)
+    mining_input: dict[str, JsonValue] = Field(default_factory=dict)
+
+
 class PatternLabelRow(ContractModel):
     pattern: list[str]
     pattern_hash: str
@@ -894,6 +913,10 @@ class PatternHealthInsightResponse(InsightEnvelope[PatternHealthRow]):
     view: Literal["health"]
 
 
+class PatternDiagnosticsInsightResponse(InsightEnvelope[MiningDiagnosticsRow]):
+    view: Literal["diagnostics"]
+
+
 class PatternLabelInsightResponse(InsightEnvelope[PatternLabelRow]):
     view: Literal["labels"]
 
@@ -949,6 +972,7 @@ PatternInsightResult = (
     | PatternTreeInsightResponse
     | PatternClusterInsightResponse
     | PatternHealthInsightResponse
+    | PatternDiagnosticsInsightResponse
     | PatternLabelInsightResponse
     | PatternSnippetInsightResponse
     | PatternFacetInsightResponse

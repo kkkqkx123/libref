@@ -9,6 +9,11 @@
 
     <el-tabs v-model="tab">
       <el-tab-pane v-if="canKeys"  :label="messages.admin.keysTab" name="keys">
+        <el-form :inline="true" @submit.prevent="reloadTenantScoped">
+          <el-form-item :label="messages.admin.tenant">
+            <el-input v-model="tenantFilter" clearable @change="reloadTenantScoped" class="libref-w-200" />
+          </el-form-item>
+        </el-form>
         <el-table :data="keys" stripe class="libref-w-full">
           <el-table-column prop="id" :label="messages.jobs.id" width="80" />
           <el-table-column prop="principal_id" :label="messages.admin.principal" width="90" />
@@ -50,6 +55,11 @@
       </el-tab-pane>
 
       <el-tab-pane v-if="canKeys" :label="messages.admin.principalsTab" name="principals">
+        <el-form :inline="true" @submit.prevent="reloadTenantScoped">
+          <el-form-item :label="messages.admin.tenant">
+            <el-input v-model="tenantFilter" clearable @change="reloadTenantScoped" class="libref-w-200" />
+          </el-form-item>
+        </el-form>
         <el-alert
           v-if="conflictCount > 0"
           type="warning"
@@ -63,6 +73,7 @@
           <el-table-column prop="tenant_id" :label="messages.admin.tenant" width="110" />
           <el-table-column prop="name" :label="messages.admin.principal" width="170" />
           <el-table-column prop="kind" :label="messages.admin.kind" width="90" />
+          <el-table-column prop="status" :label="messages.common.status" width="100" />
           <el-table-column :label="messages.admin.roles" width="220">
             <template #default="scope">
               <el-tag
@@ -85,6 +96,16 @@
                 {{ scope.row.conflicting.map(groupLabel).join(' | ') }}
               </el-tag>
               <span v-else class="libref-separation-ok">{{ messages.admin.separationOk }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="messages.common.actions" width="220">
+            <template #default="scope">
+              <el-button link type="primary" size="small" @click="openAttach(scope.row)">
+                {{ messages.admin.attachKey }}
+              </el-button>
+              <el-button link type="danger" size="small" @click="revokePrincipal(scope.row)">
+                {{ messages.admin.revokeAllKeys }}
+              </el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -169,6 +190,12 @@
     </el-dialog>
 
     <KeyIssueDialog v-model="issueOpen" @created="onKeyCreated" />
+    <AttachKeyDialog
+      v-model="attachOpen"
+      :principal-id="attachTarget?.id || 0"
+      :principal-name="attachTarget?.name || ''"
+      @created="onKeyCreated"
+    />
   </div>
 </template>
 
@@ -187,6 +214,7 @@ import type {
   QuotaPolicy,
   ReadyResponse,
 } from '../api/types';
+import AttachKeyDialog from '../components/business/AttachKeyDialog.vue';
 import KeyIssueDialog from '../components/business/KeyIssueDialog.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import LoadingPanel from '../components/common/LoadingPanel.vue';
@@ -203,6 +231,7 @@ const canConfig = computed(() => hasScope('admin:config'));
 const tab = ref(canKeys.value ? 'keys' : 'status');
 let metricsTimer: number | null = null;
 
+const tenantFilter = ref('');
 const keys = ref<ApiKeyRow[]>([]);
 const principals = ref<PrincipalSummary[]>([]);
 const conflictCount = computed(
@@ -210,6 +239,8 @@ const conflictCount = computed(
 );
 const newKey = ref('');
 const issueOpen = ref(false);
+const attachOpen = ref(false);
+const attachTarget = ref<PrincipalSummary | null>(null);
 const readyLoading = ref(false);
 const metricsLoading = ref(false);
 const metricsLoaded = ref(false);
@@ -257,17 +288,25 @@ const metricEntries = computed<KeyValueEntry[]>(() => {
 async function loadKeys(): Promise<void> {
   if (!canKeys.value) return;
   try {
-    const { data } = await api('/admin/keys', {});
+    const { data } = await api('/admin/keys', {
+      params: { tenant_id: tenantFilter.value.trim() || undefined },
+    });
     keys.value = data.items;
   } catch (err) {
     notifyError(err, messages.value.admin.loadKeysFailed);
   }
 }
 
+async function reloadTenantScoped(): Promise<void> {
+  await Promise.all([loadKeys(), loadPrincipals()]);
+}
+
 async function loadPrincipals(): Promise<void> {
   if (!canKeys.value) return;
   try {
-    const { data } = await api('/admin/principals', {});
+    const { data } = await api('/admin/principals', {
+      params: { tenant_id: tenantFilter.value.trim() || undefined },
+    });
     principals.value = data.items;
   } catch (err) {
     notifyError(err, messages.value.admin.loadPrincipalsFailed);
@@ -291,6 +330,34 @@ async function revoke(id: number): Promise<void> {
   try {
     await api('/admin/keys/{key_id}', { method: 'DELETE', pathParams: { key_id: id } });
     notifySuccess(messages.value.admin.revokedDone);
+    await loadKeys();
+  } catch (err) {
+    notifyError(err, messages.value.admin.revokeFailed);
+  }
+}
+
+function openAttach(row: unknown): void {
+  attachTarget.value = row as PrincipalSummary;
+  attachOpen.value = true;
+}
+
+async function revokePrincipal(row: unknown): Promise<void> {
+  const principal = row as PrincipalSummary;
+  try {
+    await ElMessageBox.confirm(
+      messages.value.admin.revokeAllConfirm(principal.name),
+      messages.value.admin.revokeAllKeys,
+      { type: 'warning' },
+    );
+  } catch {
+    return;
+  }
+  try {
+    const { data } = await api('/admin/principals/{principal_id}/keys', {
+      method: 'DELETE',
+      pathParams: { principal_id: principal.id },
+    });
+    notifySuccess(messages.value.admin.revokedAll(data.revoked));
     await loadKeys();
   } catch (err) {
     notifyError(err, messages.value.admin.revokeFailed);

@@ -32,6 +32,7 @@
         :answerable="result?.answerable"
         :answerability="result?.answerability"
       />
+      <p v-if="result?.cross_lingual" class="libref-muted">{{ messages.search.crossLingual }}</p>
       <EmptyState v-if="(result?.items.length || 0) === 0" :description="messages.search.empty" />
       <SearchResultList v-else :items="result?.items || []" @open-read="openRead" @open-answer="openAnswer" />
       <div v-if="(result?.suggestions?.length || 0) > 0" class="libref-card">

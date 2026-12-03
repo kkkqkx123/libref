@@ -267,3 +267,40 @@ def test_response_contract_is_strict(tmp_path, monkeypatch) -> None:
                 assert schema["$ref"].endswith("/ErrorResponse"), (method, operation)
     finally:
         conn.close()
+
+
+def test_mining_diagnostics_routes_share_a_named_row(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    conn = _open(tmp_path)
+    try:
+        document = _client(conn, monkeypatch, tmp_path).get("/openapi.json").json()
+        components = document["components"]["schemas"]
+        assert components["MiningDiagnosticsRow"]["properties"]
+        pattern_refs = _schema_refs(
+            document["paths"]["/pattern-insight"]["get"]["responses"]["200"]["content"][
+                "application/json"
+            ]["schema"]
+        )
+        assert "#/components/schemas/PatternDiagnosticsInsightResponse" in pattern_refs
+        diagnostics = document["paths"]["/mining-diagnostics"]["get"]["responses"][
+            "200"
+        ]["content"]["application/json"]["schema"]
+        assert diagnostics["$ref"] == "#/components/schemas/MiningDiagnosticsRow"
+    finally:
+        conn.close()
+
+
+def test_mining_diagnostics_returns_the_documented_fields(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    conn = _open(tmp_path)
+    try:
+        response = _client(conn, monkeypatch, tmp_path).get("/mining-diagnostics")
+        assert response.status_code == 200
+        body = response.json()
+        assert "macro_coverage" in body
+        assert "parse_rates" in body
+        assert "mining_input" in body
+    finally:
+        conn.close()

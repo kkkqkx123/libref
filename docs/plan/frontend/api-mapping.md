@@ -17,14 +17,18 @@
 | `GET /web-search`、`GET /github-search` | 入库向导辅助 | limit 范围 1 到 100；空查询前端拦截 |
 | `GET /repo-deps` | 目录页版本详情的依赖对话框 | library 与 version 必填；租户不可见按 404 处理；返回 ecosystem/name/req/source_file |
 | `GET /mining-health` | 模式页健康区 | 库版本生态全可选，无参返回全局健康 |
+| `GET /mining-diagnostics` | 模式页高级诊断区 | 库版本生态档案全可选，返回解析来源、目标命中、关系形态与宏覆盖 |
+| `GET /graph` | 关系图页 | entity 与 library/version 必填；path 模式需 target；community/usage 固定双向，impact 固定反向 |
+| `GET /doc-insight` | 文档洞察页与阅读器派生区 | library/version 必填；支持块级 document_id、对齐、覆盖与一致性视图 |
+| `GET /index-requests` | 索引申请页 | 列表可按状态过滤；详情读取单条规范化参数 |
 
 ## 源码洞察（scope: read）
 
 | 端点 | 视图参数 | 前端注意 |
 |---|---|---|
 | `GET /api-insight` | view 取 usage/related/args/common | related 与 args 必填 api；common 填 api 或 apis（重复查询参数）；limit 上限 500 |
-| `GET /pattern-insight` | view 取 patterns/evidence/tree/clusters/health/labels/snippets | pattern 与 containing 为重复查询参数序列；prefix 为单前缀；dedup 与 per_file_limit 只在部分视图有效 |
-| `GET /symbol-insight` | view 取 detail/file/children/signature | 支持 offset 分页；apis 为重复查询参数 |
+| `GET /pattern-insight` | view 取 patterns/evidence/tree/clusters/health/diagnostics/labels/snippets/facets/facet_metrics/feature_summary/cluster_labels/drift | pattern 与 containing 为重复查询参数序列；prefix 为单前缀；ordered/dedup 为三态；facet_metrics 需 facet 与 value，drift 需 compare_profile |
+| `GET /symbol-insight` | view 取 detail/file/children/signature/resolve | 支持 offset 分页；apis 为重复查询参数；resolve 为调试解析 |
 | `GET /call-insight` | view 取 callee/caller/file | resolve_kinds 为重复查询参数多选；min_args/max_args 为非负整数；offset 分页 |
 | `GET /import-insight` | view 取 importers/imports | offset 分页 |
 
@@ -32,8 +36,9 @@
 
 | 端点 | 权限 | 前端注意 |
 |---|---|---|
-| `POST /doc-probe` | read | scope 为对象；fetch_sample_limit 上限 100；max_pages 上限由后端校验；地址不合规 400 |
-| `POST /repo-probe` | read | only_files 与 exclude_patterns 非空即合法由前端先验；tree_depth 上限 10 |
+| `POST /doc-probe` | read | scope 为对象；fetch_sample_limit 上限 100；max_pages 上限由后端校验；返回代码块统计与语言分布；地址不合规 400 |
+| `POST /repo-probe` | read | only_files 与 exclude_patterns 非空即合法由前端先验；tree_depth 上限 10；返回候选目录/语言/文件与角色候选 |
+| `POST /repo-source-register`、`POST /doc-source-register` | ingest:write | 将探查选择固化为语料源；仓库需远端地址与 commit SHA，文档需 HTTP(S) 起始地址 |
 | `POST /scrape` | ingest:write | 配额拒绝为 429（含 reset_at）；成功返回任务 id 即跳转任务中心 |
 | `GET /jobs`、`GET /jobs/{id}` | read | 详情 404 表示任务不存在或跨租户不可见；详情含 `params` 供失败任务原样重提 |
 | `POST /jobs` | jobs:write | kind 加 params 对象；429 同上 |
@@ -77,5 +82,5 @@
 
 | 端点 | 现状 | 后续接入点 |
 |---|---|---|
-| `GET /link-stats` | 前端未调用，无词条无入口；有 url 返回单页统计，否则返回版本汇总加热门引用，limit 上限 500 | 阅读器附属信息区，作为独立低优先级项排期 |
+| `GET /link-stats` | 已接入目录版本行的引用统计对话框；有 url 返回单页统计，否则返回版本汇总加热门引用，limit 上限 500 | 后续可扩展到阅读器单页统计 |
 

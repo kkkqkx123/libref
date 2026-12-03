@@ -19,12 +19,15 @@
         <el-form-item :label="messages.callInsight.resolveKinds">
           <TagInput v-model="resolveKinds"  :placeholder="messages.callInsight.resolveKindsPlaceholder" />
         </el-form-item>
+        <el-form-item :label="messages.callInsight.relationKinds">
+          <TagInput v-model="relationKinds" :placeholder="messages.common.tagPlaceholder" />
+        </el-form-item>
         <el-form-item :label="messages.callInsight.argCount">
           <el-input-number v-model="minArgs" :min="0"  :placeholder="messages.common.min" class="libref-w-110"/>
           <span class="libref-muted">—</span>
           <el-input-number v-model="maxArgs" :min="0"  :placeholder="messages.common.max" class="libref-w-110"/>
         </el-form-item>
-        <ScopeFilter show-limit />
+        <ScopeFilter show-limit show-profile />
         <el-form-item>
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
@@ -65,7 +68,7 @@ import LoadingPanel from '../components/common/LoadingPanel.vue';
 import PageHeader from '../components/common/PageHeader.vue';
 import { messages } from '../i18n';
 import TagInput from '../components/common/TagInput.vue';
-import { scopeParams, scopeStore } from '../stores/scope';
+import { profileParams, scopeParams, scopeStore } from '../stores/scope';
 import {
   applyScopeFromQuery,
   readBool,
@@ -89,6 +92,7 @@ const view = ref<View>(VIEWS.includes(requested) ? requested : 'callee');
 const apiName = ref(readString(route.query.api));
 const includeAmbiguous = ref(readBool(route.query.include_ambiguous, false));
 const resolveKinds = ref<string[]>(readList(route.query.resolve_kinds));
+const relationKinds = ref<string[]>(readList(route.query.relation_kinds));
 const minArgs = ref<number | undefined>(
   route.query.min_args ? readNumber(route.query.min_args, 0) : undefined,
 );
@@ -108,6 +112,7 @@ async function load(): Promise<void> {
     api: apiName.value.trim(),
     include_ambiguous: includeAmbiguous.value,
     resolve_kinds: resolveKinds.value,
+    relation_kinds: relationKinds.value,
     min_args: minArgs.value,
     max_args: maxArgs.value,
     limit: scopeStore.resultLimit,
@@ -122,10 +127,12 @@ async function load(): Promise<void> {
         view: view.value,
         api: apiName.value.trim() || undefined,
         ...scopeParams(),
+        ...profileParams(),
         limit: scopeStore.resultLimit,
         offset: offset.value,
         include_ambiguous: includeAmbiguous.value,
         resolve_kinds: resolveKinds.value,
+        relation_kinds: relationKinds.value,
         min_args: minArgs.value,
         max_args: maxArgs.value,
       },

@@ -21,6 +21,7 @@ from libref.web.api import (
     DocInsightResult,
     ImportInsightQuery,
     ImportInsightResult,
+    MiningDiagnosticsRow,
     MiningHealthResponse,
     PatternInsightQuery,
     PatternInsightResult,
@@ -470,7 +471,7 @@ def register(app, ctx) -> None:
         finally:
             close_rc(rc, should_close)
 
-    @app.get("/mining-diagnostics", response_model=MiningHealthResponse)
+    @app.get("/mining-diagnostics", response_model=MiningDiagnosticsRow)
     def mining_diagnostics(
         request: Request,
         library: str | None = None,

@@ -11,13 +11,32 @@
             <el-radio-button value="common">{{ messages.apiInsight.common }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item v-if="needsApi" label="API">
-          <el-input v-model="apiName" clearable  :placeholder="messages.apiInsight.apiPlaceholder" class="libref-w-280"/>
+        <el-form-item label="API">
+          <el-input v-model="apiName" clearable :placeholder="messages.apiInsight.apiPlaceholder" class="libref-w-280" />
         </el-form-item>
         <el-form-item v-if="view === 'common'" :label="messages.apiInsight.multipleApis">
-          <TagInput v-model="apis"  :placeholder="messages.common.tagPlaceholder" />
+          <TagInput v-model="apis" :placeholder="messages.common.tagPlaceholder" />
         </el-form-item>
-        <ScopeFilter show-limit />
+        <ScopeFilter show-limit show-profile />
+        <el-form-item>
+          <el-checkbox v-model="advanced">{{ messages.common.advancedFilters }}</el-checkbox>
+        </el-form-item>
+        <template v-if="advanced">
+          <el-form-item :label="messages.callInsight.filter">
+            <el-checkbox v-model="includeAmbiguous">{{ messages.apiInsight.includeAmbiguous }}</el-checkbox>
+          </el-form-item>
+          <el-form-item :label="messages.callInsight.resolveKinds">
+            <TagInput v-model="resolveKinds" :placeholder="messages.callInsight.resolveKindsPlaceholder" />
+          </el-form-item>
+          <el-form-item :label="messages.callInsight.relationKinds">
+            <TagInput v-model="relationKinds" :placeholder="messages.common.tagPlaceholder" />
+          </el-form-item>
+          <el-form-item :label="messages.callInsight.argCount">
+            <el-input-number v-model="minArgs" :min="0" :placeholder="messages.common.min" class="libref-w-110" />
+            <span class="libref-muted">—</span>
+            <el-input-number v-model="maxArgs" :min="0" :placeholder="messages.common.max" class="libref-w-110" />
+          </el-form-item>
+        </template>
         <el-form-item>
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
@@ -33,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElForm, ElFormItem, ElInput, ElRadioButton, ElRadioGroup } from 'element-plus';
+import { ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber, ElRadioButton, ElRadioGroup } from 'element-plus';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';
@@ -44,30 +63,46 @@ import EmptyState from '../components/common/EmptyState.vue';
 import ErrorState from '../components/common/ErrorState.vue';
 import LoadingPanel from '../components/common/LoadingPanel.vue';
 import PageHeader from '../components/common/PageHeader.vue';
-import { messages } from '../i18n';
 import TagInput from '../components/common/TagInput.vue';
+import { messages } from '../i18n';
 import { notifyError } from '../stores/notify';
-import { scopeParams, scopeStore } from '../stores/scope';
+import { profileParams, scopeParams, scopeStore } from '../stores/scope';
 import {
   applyScopeFromQuery,
+  readBool,
   readList,
+  readNumber,
   readString,
   scopeSnapshot,
   useQuerySync,
 } from '../utils/query';
 
 const route = useRoute();
+const router = useRouter();
 const { sync } = useQuerySync();
-
 applyScopeFromQuery(route.query);
 
-const router = useRouter();
 type View = 'usage' | 'related' | 'args' | 'common';
 const VIEWS: View[] = ['usage', 'related', 'args', 'common'];
 const requested = readString(route.query.view) as View;
 const view = ref<View>(VIEWS.includes(requested) ? requested : 'usage');
 const apiName = ref(readString(route.query.api));
 const apis = ref<string[]>(readList(route.query.apis));
+const includeAmbiguous = ref(readBool(route.query.include_ambiguous, false));
+const resolveKinds = ref<string[]>(readList(route.query.resolve_kinds));
+const relationKinds = ref<string[]>(readList(route.query.relation_kinds));
+const minArgs = ref<number | undefined>(
+  route.query.min_args ? readNumber(route.query.min_args, 0) : undefined,
+);
+const maxArgs = ref<number | undefined>(
+  route.query.max_args ? readNumber(route.query.max_args, 0) : undefined,
+);
+const advanced = ref(
+  Boolean(
+    route.query.include_ambiguous || route.query.resolve_kinds ||
+    route.query.relation_kinds || route.query.min_args || route.query.max_args,
+  ),
+);
 const loading = ref(false);
 const loaded = ref(false);
 const error = ref('');
@@ -81,8 +116,6 @@ async function load(): Promise<void> {
     notifyError(new Error(messages.value.apiInsight.apiRequired), messages.value.common.missingParam);
     return;
   }
-  // The common view accepts either a single API or a tag list; both empty is a
-  // guaranteed 400, so stop before issuing the request.
   if (view.value === 'common' && !apiName.value.trim() && apis.value.length === 0) {
     notifyError(new Error(messages.value.apiInsight.apiRequired), messages.value.common.missingParam);
     return;
@@ -91,6 +124,11 @@ async function load(): Promise<void> {
     view: view.value,
     api: apiName.value.trim(),
     apis: apis.value,
+    include_ambiguous: includeAmbiguous.value,
+    resolve_kinds: resolveKinds.value,
+    relation_kinds: relationKinds.value,
+    min_args: minArgs.value,
+    max_args: maxArgs.value,
     limit: scopeStore.resultLimit,
     ...scopeSnapshot(),
   });
@@ -102,8 +140,14 @@ async function load(): Promise<void> {
         view: view.value,
         api: apiName.value.trim() || undefined,
         apis: apis.value,
-        ...scopeParams(),
+        include_ambiguous: includeAmbiguous.value,
+        resolve_kinds: resolveKinds.value,
+        relation_kinds: relationKinds.value,
+        min_args: minArgs.value,
+        max_args: maxArgs.value,
         limit: scopeStore.resultLimit,
+        ...scopeParams(),
+        ...profileParams(),
       },
     });
     rows.value = data.items;

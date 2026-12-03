@@ -21,11 +21,11 @@ FastAPI REST API 与 SPA 壳的挂载：检索、发现、文档阅读、挖掘�
 ### 端点总览（约 35 个）
 
 - **diagnostics**：`GET /health`（公开，ok + 配置指纹）、`GET /me`（当前主体）、`GET /metrics`（进程计数器：请求数、配额拒绝、token 用量、延迟）、`GET /readyz`。
-- **docs**：`GET /catalog`（列库/列版本）、`GET /search`（preset 三档）、`GET /answer`（检索 + 接地生成）、`GET /read`（page/window/section 三模式）、`GET /pages`、`GET /library-search`。
-- **mining**：`GET /api-insight`、`/pattern-insight`、`/doc-insight`、`/symbol-insight`、`/call-insight`、`/import-insight`、`/mining-health`——视图枚举与 MCP 工具一一对应。
+- **docs**：`GET /catalog`（列库/列版本）、`GET /search`（preset 三档）、`GET /graph`（独立图查询）、`GET /answer`（检索 + 接地生成）、`GET /read`（page/window/section 三模式）、`GET /pages`、`GET /library-search`。
+- **mining**：`GET /api-insight`、`/pattern-insight`、`/doc-insight`、`/symbol-insight`、`/call-insight`、`/import-insight`、`/mining-health`、`/mining-diagnostics`——视图枚举与 MCP 工具一一对应。
 - **review**：`GET/POST /review`（list/approve/conflict/reopen）。
 - **index_requests**：`POST/GET /index-requests`、`GET /index-requests/pending`、`GET /{id}`、`POST /{id}/cancel|approve|reject`。
-- **discovery**：`POST /scrape`（提交文档抓取作业）、`POST /doc-probe`、`POST /repo-probe`、`GET /jobs`、`GET /resolve`、`GET /web-search`、`GET /github-search`、`GET /repo-deps`、`GET /link-stats`。
+- **discovery**：`POST /scrape`（提交文档抓取作业）、`POST /doc-probe`、`POST /repo-probe`、`POST /repo-source-register`、`POST /doc-source-register`、`GET /jobs`、`GET /resolve`、`GET /web-search`、`GET /github-search`、`GET /repo-deps`、`GET /link-stats`。
 - **jobs**：`POST /jobs`（kind=mine_patterns|induce_labels）、`POST /jobs/{id}/cancel`。
 - **feedback**：`POST/GET /feedback`、`POST /feedback/{id}/resolve`。
 - **admin**（需 admin 权限）：principals/keys 的列发吊销、配额策略读写、配置刷新。

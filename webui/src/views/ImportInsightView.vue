@@ -12,7 +12,7 @@
         <el-form-item label="API">
           <el-input v-model="apiName" clearable  :placeholder="messages.importInsight.placeholder" class="libref-w-280"/>
         </el-form-item>
-        <ScopeFilter show-limit />
+        <ScopeFilter show-limit show-profile />
         <el-form-item>
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
@@ -47,7 +47,7 @@ import LoadingPanel from '../components/common/LoadingPanel.vue';
 import PageHeader from '../components/common/PageHeader.vue';
 import { messages } from '../i18n';
 import RowTable from '../components/common/RowTable.vue';
-import { scopeParams, scopeStore } from '../stores/scope';
+import { profileParams, scopeParams, scopeStore } from '../stores/scope';
 import {
   applyScopeFromQuery,
   readNumber,
@@ -96,6 +96,7 @@ async function load(): Promise<void> {
         view: view.value,
         api: apiName.value.trim() || undefined,
         ...scopeParams(),
+        ...profileParams(),
         limit: scopeStore.resultLimit,
         offset: offset.value,
       },

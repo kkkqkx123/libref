@@ -13,6 +13,9 @@
           <el-option :label="messages.common.machine" value="machine" />
         </el-select>
       </el-form-item>
+      <el-form-item :label="messages.admin.keyScopes">
+        <TagInput v-model="form.scopes" :placeholder="messages.admin.keyScopesHint" />
+      </el-form-item>
       <el-form-item :label="messages.admin.roles">
         <el-select
           v-model="form.roles"
@@ -52,12 +55,19 @@ import { api } from '../../api/client';
 import { notifyError, notifySuccess } from '../../stores/notify';
 import { authStore } from '../../stores/auth';
 import { canIssueKey, grantableRoles, roleConflicts } from '../../utils/roles';
+import TagInput from '../common/TagInput.vue';
 import { messages } from '../../i18n';
 
 const visible = defineModel<boolean>({ default: false });
 const emit = defineEmits<{ created: [key: string] }>();
 
-const form = reactive({ name: '', tenant_id: 'default', kind: 'human', roles: [] as string[] });
+const form = reactive({
+  name: '',
+  tenant_id: 'default',
+  kind: 'human',
+  roles: [] as string[],
+  scopes: [] as string[],
+});
 const expiresDate = ref<Date | null>(null);
 
 // Offer only what this caller can actually grant; the server re-checks it.
@@ -74,7 +84,7 @@ async function submit(): Promise<void> {
         tenant_id: form.tenant_id || 'default',
         kind: form.kind,
         roles: form.roles,
-        scopes: [],
+        scopes: form.scopes,
         expires_at: expiresDate.value ? expiresDate.value.toISOString() : null,
       },
     });
@@ -83,6 +93,7 @@ async function submit(): Promise<void> {
     visible.value = false;
     form.name = '';
     form.roles = [];
+    form.scopes = [];
     expiresDate.value = null;
   } catch (error) {
     notifyError(error, messages.value.admin.issueFailed);

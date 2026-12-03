@@ -100,6 +100,15 @@ export const NAV_ROUTES: NavRoute[] = [
   },
   {
     route: {
+      path: '/insights/graph',
+      component: () => import('../views/GraphView.vue'),
+    },
+    titleKey: 'graph',
+    scopes: ['read'],
+    group: 'insights',
+  },
+  {
+    route: {
       path: '/insights/doc',
       component: () => import('../views/DocInsightView.vue'),
     },

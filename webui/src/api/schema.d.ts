@@ -316,6 +316,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mining-diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mining Diagnostics */
+        get: operations["mining_diagnostics_mining_diagnostics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review": {
         parameters: {
             query?: never;
@@ -482,6 +499,40 @@ export interface paths {
         put?: never;
         /** Repo Probe */
         post: operations["repo_probe_repo_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/repo-source-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repo Source Register */
+        post: operations["repo_source_register_repo_source_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/doc-source-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Doc Source Register */
+        post: operations["doc_source_register_doc_source_register_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -818,6 +869,10 @@ export interface components {
             confidence: "high" | "low";
             /** Cited Ids */
             cited_ids: number[];
+            /** Debug */
+            debug?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ApiArgInsightResponse */
         ApiArgInsightResponse: {
@@ -1146,6 +1201,28 @@ export interface components {
             errors: {
                 [key: string]: string;
             };
+            /**
+             * Code Stats
+             * @default []
+             */
+            code_stats: components["schemas"]["PageCodeStats"][];
+            /**
+             * Language Distribution
+             * @default {}
+             */
+            language_distribution: {
+                [key: string]: number;
+            };
+            /**
+             * Usage Marked Pages
+             * @default []
+             */
+            usage_marked_pages: string[];
+            /**
+             * Code Budget Hint
+             * @default
+             */
+            code_budget_hint: string;
         };
         /** DriftRow */
         DriftRow: {
@@ -1209,6 +1286,23 @@ export interface components {
             caller_signature?: string | null;
             /** Caller Params */
             caller_params?: components["schemas"]["JsonValue-Output"][] | null;
+        };
+        /** FacetMetricsRow */
+        FacetMetricsRow: {
+            /** Facet */
+            facet: string;
+            /** Value */
+            value: string;
+            /** Calls */
+            calls: number;
+            /** Scopes */
+            scopes: number;
+            /** Coverage */
+            coverage?: number | null;
+            /** Concentration */
+            concentration?: number | null;
+            /** Lift */
+            lift?: number | null;
         };
         /** FacetRow */
         FacetRow: {
@@ -1437,6 +1531,10 @@ export interface components {
             } | null;
             /** Documents */
             documents?: components["schemas"]["GraphNode"][];
+            /** Debug */
+            debug?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ApiValidationError */
         HTTPValidationError: {
@@ -1732,6 +1830,8 @@ export interface components {
             include_ambiguous: boolean;
             /** Profile */
             profile?: string | null;
+            /** Macro Policy */
+            macro_policy?: string | null;
         };
         /** IssuedKey */
         IssuedKey: {
@@ -1922,6 +2022,76 @@ export interface components {
             max_args?: number | null;
             /** Profile */
             profile?: string | null;
+            /** Source Roles */
+            source_roles?: string[] | null;
+            /** Macro Policy */
+            macro_policy?: string | null;
+        };
+        /**
+         * MiningDiagnosticsRow
+         * @description Mining quality diagnostics shared by the health and pattern views.
+         */
+        MiningDiagnosticsRow: {
+            /** Resolve Kinds */
+            resolve_kinds?: {
+                [key: string]: number;
+            };
+            /** Confidence */
+            confidence?: {
+                [key: string]: number;
+            };
+            /**
+             * Unresolved Rate
+             * @default 0
+             */
+            unresolved_rate: number;
+            /**
+             * Caller Link Rate
+             * @default 0
+             */
+            caller_link_rate: number;
+            /**
+             * Signature Missing Rate
+             * @default 0
+             */
+            signature_missing_rate: number;
+            /** Caller Edges */
+            caller_edges?: {
+                [key: string]: components["schemas"]["JsonValue-Output"];
+            } | null;
+            /** Target Status */
+            target_status?: {
+                [key: string]: number;
+            };
+            /**
+             * Prefix Candidate Rate
+             * @default 0
+             */
+            prefix_candidate_rate: number;
+            /** Relations */
+            relations?: {
+                [key: string]: number;
+            } | null;
+            /** Macro Coverage */
+            macro_coverage?: {
+                [key: string]: components["schemas"]["JsonValue-Output"];
+            };
+            /** Parse Rates */
+            parse_rates?: {
+                [key: string]: components["schemas"]["JsonValue-Output"];
+            };
+            /** Probe Consistency */
+            probe_consistency?: {
+                [key: string]: components["schemas"]["JsonValue-Output"];
+            };
+            /** Facet Counts */
+            facet_counts?: {
+                [key: string]: number;
+            };
+            /** Mining Input */
+            mining_input?: {
+                [key: string]: components["schemas"]["JsonValue-Output"];
+            };
         };
         /** MiningHealthResponse */
         MiningHealthResponse: {
@@ -1947,6 +2117,38 @@ export interface components {
         OkResponse: {
             /** Ok */
             ok: boolean;
+        };
+        /** PageCodeStats */
+        PageCodeStats: {
+            /** Url */
+            url: string;
+            /**
+             * Blocks
+             * @default 0
+             */
+            blocks: number;
+            /**
+             * Languages
+             * @default {}
+             */
+            languages: {
+                [key: string]: number;
+            };
+            /**
+             * Parsable
+             * @default false
+             */
+            parsable: boolean;
+            /**
+             * Usage Marked
+             * @default false
+             */
+            usage_marked: boolean;
+            /**
+             * Over Budget
+             * @default false
+             */
+            over_budget: boolean;
         };
         /** PageLinkStats */
         PageLinkStats: {
@@ -2026,6 +2228,20 @@ export interface components {
              */
             view: "cluster_labels";
         };
+        /** PatternDiagnosticsInsightResponse */
+        PatternDiagnosticsInsightResponse: {
+            /** Items */
+            items: components["schemas"]["MiningDiagnosticsRow"][];
+            /** Degraded */
+            degraded: boolean;
+            /** Count */
+            count: number;
+            /**
+             * View
+             * @constant
+             */
+            view: "diagnostics";
+        };
         /** PatternDriftInsightResponse */
         PatternDriftInsightResponse: {
             /** Items */
@@ -2067,6 +2283,20 @@ export interface components {
              * @constant
              */
             view: "facets";
+        };
+        /** PatternFacetMetricsInsightResponse */
+        PatternFacetMetricsInsightResponse: {
+            /** Items */
+            items: components["schemas"]["FacetMetricsRow"][];
+            /** Degraded */
+            degraded: boolean;
+            /** Count */
+            count: number;
+            /**
+             * View
+             * @constant
+             */
+            view: "facet_metrics";
         };
         /** PatternFeatureSummaryInsightResponse */
         PatternFeatureSummaryInsightResponse: {
@@ -2182,6 +2412,8 @@ export interface components {
             pattern: string[];
             /** Support */
             support: number;
+            /** Weighted Support */
+            weighted_support?: number | null;
         };
         /** PatternSnippetInsightResponse */
         PatternSnippetInsightResponse: {
@@ -2270,6 +2502,104 @@ export interface components {
             scopes: string[];
             /** Conflicting */
             conflicting: string[][];
+        };
+        /** ProbeRegisterDocRequest */
+        ProbeRegisterDocRequest: {
+            /** Library */
+            library: string;
+            /** Version */
+            version: string;
+            /** Start Url */
+            start_url: string;
+            /** Ecosystem */
+            ecosystem?: string | null;
+            /** Pages */
+            pages?: string[] | null;
+            /** Max Pages */
+            max_pages?: number | null;
+            /** Scope */
+            scope?: {
+                [key: string]: components["schemas"]["JsonValue-Input"];
+            } | null;
+            /** Code Rules */
+            code_rules?: {
+                [key: string]: components["schemas"]["JsonValue-Input"];
+            } | null;
+            /**
+             * Source Role
+             * @default doc_snippet
+             */
+            source_role: string;
+            /** Target Prefixes */
+            target_prefixes?: string[] | null;
+            /** Target Names */
+            target_names?: string[] | null;
+            /** Limits */
+            limits?: {
+                [key: string]: components["schemas"]["JsonValue-Input"];
+            } | null;
+            /** Weight */
+            weight?: number | null;
+        };
+        /** ProbeRegisterRepoRequest */
+        ProbeRegisterRepoRequest: {
+            /** Library */
+            library: string;
+            /** Version */
+            version: string;
+            /** Source */
+            source: string;
+            /**
+             * Commit Sha
+             * @default
+             */
+            commit_sha: string;
+            /** Ecosystem */
+            ecosystem?: string | null;
+            /** Subdir */
+            subdir?: string | null;
+            /** Only Files */
+            only_files?: string[] | null;
+            /** Exclude Patterns */
+            exclude_patterns?: string[] | null;
+            /**
+             * Source Role
+             * @default reference_project
+             */
+            source_role: string;
+            /** Target Prefixes */
+            target_prefixes?: string[] | null;
+            /** Target Names */
+            target_names?: string[] | null;
+            /** Declared Library Version */
+            declared_library_version?: string | null;
+            /**
+             * Version Required
+             * @default false
+             */
+            version_required: boolean;
+            /** Limits */
+            limits?: {
+                [key: string]: components["schemas"]["JsonValue-Input"];
+            } | null;
+            /** Weight */
+            weight?: number | null;
+        };
+        /** ProbeRegisterResponse */
+        ProbeRegisterResponse: {
+            /** Source Id */
+            source_id: number;
+            /** Source Key */
+            source_key: string;
+            /** Version Id */
+            version_id: number;
+            /** Source Url */
+            source_url: string;
+            /**
+             * Commit Sha
+             * @default
+             */
+            commit_sha: string;
         };
         /** QuotaPolicy */
         QuotaPolicy: {
@@ -2370,12 +2700,62 @@ export interface components {
             /** Generation */
             generation: number;
         };
+        /** RepoProbeCandidateFile */
+        RepoProbeCandidateFile: {
+            /** Path */
+            path: string;
+            /**
+             * Language
+             * @default unknown
+             */
+            language: string;
+            /**
+             * Role
+             * @default
+             */
+            role: string;
+        };
+        /** RepoProbeCandidateLanguage */
+        RepoProbeCandidateLanguage: {
+            /** Language */
+            language: string;
+            /**
+             * Files
+             * @default 0
+             */
+            files: number;
+        };
         /** RepoProbeDir */
         RepoProbeDir: {
             /** Directory */
             directory: string;
             /** Files */
             files: number;
+        };
+        /** RepoProbeDocRef */
+        RepoProbeDocRef: {
+            /** Doc */
+            doc: string;
+            /**
+             * Refs
+             * @default []
+             */
+            refs: string[];
+        };
+        /** RepoProbeExampleDir */
+        RepoProbeExampleDir: {
+            /** Directory */
+            directory: string;
+            /**
+             * Files
+             * @default 0
+             */
+            files: number;
+            /**
+             * Rule
+             * @default
+             */
+            rule: string;
         };
         /** RepoProbeRequest */
         RepoProbeRequest: {
@@ -2395,6 +2775,8 @@ export interface components {
             tree_depth?: number | null;
             /** Samples Per Dir */
             samples_per_dir?: number | null;
+            /** Target Symbols */
+            target_symbols?: string[] | null;
         };
         /** RepoProbeResponse */
         RepoProbeResponse: {
@@ -2442,6 +2824,77 @@ export interface components {
             samples: string[];
             /** Manifest Deps */
             manifest_deps: components["schemas"]["ManifestDependency"][];
+            /**
+             * Candidate Dirs
+             * @default []
+             */
+            candidate_dirs: components["schemas"]["RepoProbeDir"][];
+            /**
+             * Candidate Languages
+             * @default []
+             */
+            candidate_languages: components["schemas"]["RepoProbeCandidateLanguage"][];
+            /**
+             * Candidate Files
+             * @default []
+             */
+            candidate_files: components["schemas"]["RepoProbeCandidateFile"][];
+            /**
+             * Example Candidate Dirs
+             * @default []
+             */
+            example_candidate_dirs: components["schemas"]["RepoProbeExampleDir"][];
+            /**
+             * Doc References
+             * @default []
+             */
+            doc_references: components["schemas"]["RepoProbeDocRef"][];
+            /**
+             * Target File Hits
+             * @default {}
+             */
+            target_file_hits: {
+                [key: string]: number;
+            };
+            /**
+             * Target Call Hits
+             * @default {}
+             */
+            target_call_hits: {
+                [key: string]: number;
+            };
+            /**
+             * Test Fixture Markers
+             * @default []
+             */
+            test_fixture_markers: string[];
+            /**
+             * Generated File Markers
+             * @default []
+             */
+            generated_file_markers: string[];
+            /**
+             * Role Candidates
+             * @default []
+             */
+            role_candidates: components["schemas"]["RepoProbeRoleCandidate"][];
+        };
+        /** RepoProbeRoleCandidate */
+        RepoProbeRoleCandidate: {
+            /** File */
+            file: string;
+            /** Role */
+            role: string;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: string[];
+            /**
+             * Evidence
+             * @default []
+             */
+            evidence: string[];
         };
         /** RepoProbeSamples */
         RepoProbeSamples: {
@@ -2629,6 +3082,10 @@ export interface components {
             suggestions?: components["schemas"]["DiscoveryCandidate"][];
             /** Suggest Error */
             suggest_error?: string | null;
+            /** Debug */
+            debug?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** SignatureInsightResponse */
         SignatureInsightResponse: {
@@ -3005,6 +3462,7 @@ export interface operations {
                 block_type?: string | null;
                 exclude_deprecated?: boolean;
                 aligned_only?: boolean;
+                debug?: boolean;
             };
             header?: never;
             path?: never;
@@ -3055,6 +3513,7 @@ export interface operations {
                 depth?: number | null;
                 relation_types?: string[] | null;
                 include_ambiguous?: boolean;
+                debug?: boolean;
             };
             header?: never;
             path?: never;
@@ -3143,6 +3602,7 @@ export interface operations {
                 ecosystem?: string | null;
                 limit?: number;
                 preset?: "precise" | "balanced" | "thorough";
+                debug?: boolean;
             };
             header?: never;
             path?: never;
@@ -3280,6 +3740,12 @@ export interface operations {
                 version?: string | null;
                 ecosystem?: string | null;
                 limit?: number | null;
+                profile?: string | null;
+                include_ambiguous?: boolean;
+                resolve_kinds?: string[] | null;
+                relation_kinds?: string[] | null;
+                min_args?: number | null;
+                max_args?: number | null;
             };
             header?: never;
             path?: never;
@@ -3319,10 +3785,13 @@ export interface operations {
     pattern_insight_pattern_insight_get: {
         parameters: {
             query: {
-                view: "patterns" | "evidence" | "tree" | "clusters" | "health" | "labels" | "snippets" | "facets" | "feature_summary" | "cluster_labels" | "drift";
+                view: "patterns" | "evidence" | "tree" | "clusters" | "health" | "diagnostics" | "labels" | "snippets" | "facets" | "facet_metrics" | "feature_summary" | "cluster_labels" | "drift";
                 pattern?: string[] | null;
                 containing?: string[] | null;
+                ordered?: boolean | null;
                 prefix?: string | null;
+                api?: string | null;
+                value?: string | null;
                 library?: string | null;
                 version?: string | null;
                 ecosystem?: string | null;
@@ -3332,6 +3801,19 @@ export interface operations {
                 profile?: string | null;
                 facet?: string | null;
                 compare_profile?: string | null;
+                min_support?: number | null;
+                max_support?: number | null;
+                min_len?: number | null;
+                max_len?: number | null;
+                exclude?: string[] | null;
+                file?: string | null;
+                confidence?: string[] | null;
+                min_hits?: number | null;
+                category?: string | null;
+                workflow?: string | null;
+                order_by_support?: boolean | null;
+                min_calls?: number | null;
+                min_scopes?: number | null;
             };
             header?: never;
             path?: never;
@@ -3345,7 +3827,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PatternListInsightResponse"] | components["schemas"]["PatternEvidenceInsightResponse"] | components["schemas"]["PatternTreeInsightResponse"] | components["schemas"]["PatternClusterInsightResponse"] | components["schemas"]["PatternHealthInsightResponse"] | components["schemas"]["PatternLabelInsightResponse"] | components["schemas"]["PatternSnippetInsightResponse"] | components["schemas"]["PatternFacetInsightResponse"] | components["schemas"]["PatternFeatureSummaryInsightResponse"] | components["schemas"]["PatternClusterLabelInsightResponse"] | components["schemas"]["PatternDriftInsightResponse"];
+                    "application/json": components["schemas"]["PatternListInsightResponse"] | components["schemas"]["PatternEvidenceInsightResponse"] | components["schemas"]["PatternTreeInsightResponse"] | components["schemas"]["PatternClusterInsightResponse"] | components["schemas"]["PatternHealthInsightResponse"] | components["schemas"]["PatternDiagnosticsInsightResponse"] | components["schemas"]["PatternLabelInsightResponse"] | components["schemas"]["PatternSnippetInsightResponse"] | components["schemas"]["PatternFacetInsightResponse"] | components["schemas"]["PatternFacetMetricsInsightResponse"] | components["schemas"]["PatternFeatureSummaryInsightResponse"] | components["schemas"]["PatternClusterLabelInsightResponse"] | components["schemas"]["PatternDriftInsightResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3422,7 +3904,7 @@ export interface operations {
     symbol_insight_symbol_insight_get: {
         parameters: {
             query: {
-                view: "detail" | "file" | "children" | "signature";
+                view: "detail" | "file" | "children" | "signature" | "resolve";
                 api?: string | null;
                 apis?: string[] | null;
                 library?: string | null;
@@ -3430,6 +3912,7 @@ export interface operations {
                 ecosystem?: string | null;
                 limit?: number | null;
                 offset?: number;
+                profile?: string | null;
             };
             header?: never;
             path?: never;
@@ -3481,6 +3964,7 @@ export interface operations {
                 relation_kinds?: string[] | null;
                 min_args?: number | null;
                 max_args?: number | null;
+                profile?: string | null;
             };
             header?: never;
             path?: never;
@@ -3527,6 +4011,7 @@ export interface operations {
                 ecosystem?: string | null;
                 limit?: number | null;
                 offset?: number;
+                profile?: string | null;
             };
             header?: never;
             path?: never;
@@ -3569,6 +4054,7 @@ export interface operations {
                 library?: string | null;
                 version?: string | null;
                 ecosystem?: string | null;
+                profile?: string | null;
             };
             header?: never;
             path?: never;
@@ -3583,6 +4069,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MiningHealthResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rejection */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mining_diagnostics_mining_diagnostics_get: {
+        parameters: {
+            query?: {
+                library?: string | null;
+                version?: string | null;
+                ecosystem?: string | null;
+                profile?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MiningDiagnosticsRow"];
                 };
             };
             /** @description Validation Error */
@@ -4079,6 +4608,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepoProbeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rejection */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    repo_source_register_repo_source_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeRegisterRepoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeRegisterResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rejection */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    doc_source_register_doc_source_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeRegisterDocRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeRegisterResponse"];
                 };
             };
             /** @description Validation Error */

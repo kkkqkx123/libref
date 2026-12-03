@@ -9,6 +9,7 @@
             <el-radio-button value="file">{{ messages.symbolInsight.file }}</el-radio-button>
             <el-radio-button value="children">{{ messages.symbolInsight.children }}</el-radio-button>
             <el-radio-button value="signature">{{ messages.symbolInsight.signature }}</el-radio-button>
+            <el-radio-button value="resolve">{{ messages.symbolInsight.resolve }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="API">
@@ -17,7 +18,7 @@
         <el-form-item :label="messages.apiInsight.multipleApis">
           <TagInput v-model="apis"  :placeholder="messages.common.tagPlaceholder" />
         </el-form-item>
-        <ScopeFilter show-limit />
+        <ScopeFilter show-limit show-profile />
         <el-form-item>
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
@@ -58,7 +59,7 @@ import PageHeader from '../components/common/PageHeader.vue';
 import { messages } from '../i18n';
 import RowTable from '../components/common/RowTable.vue';
 import TagInput from '../components/common/TagInput.vue';
-import { scopeParams, scopeStore } from '../stores/scope';
+import { profileParams, scopeParams, scopeStore } from '../stores/scope';
 import {
   applyScopeFromQuery,
   readList,
@@ -82,8 +83,8 @@ function forwardCalls(row: Row): void {
   });
 }
 
-type View = 'detail' | 'file' | 'children' | 'signature';
-const VIEWS: View[] = ['detail', 'file', 'children', 'signature'];
+type View = 'detail' | 'file' | 'children' | 'signature' | 'resolve';
+const VIEWS: View[] = ['detail', 'file', 'children', 'signature', 'resolve'];
 
 // Each view renders a different row shape; the column set names the fields the
 // table is allowed to show, and every name is checked against the row union.
@@ -92,6 +93,7 @@ const COLUMNS: Record<View, readonly ColumnKey<SymbolInsightRow>[]> = {
   file: ['qualified_name', 'kind', 'line_start', 'line_end'],
   children: ['qualified_name', 'kind', 'line_start', 'line_end'],
   signature: ['api', 'kind', 'signature', 'return_type'],
+  resolve: ['qualified_name', 'kind', 'file'],
 };
 const requested = readString(route.query.view) as View;
 const view = ref<View>(VIEWS.includes(requested) ? requested : 'detail');
@@ -123,6 +125,7 @@ async function load(): Promise<void> {
         api: apiName.value.trim() || undefined,
         apis: apis.value,
         ...scopeParams(),
+        ...profileParams(),
         limit: scopeStore.resultLimit,
         offset: offset.value,
       },

@@ -28,7 +28,6 @@
       <DegradedBanner
         :degraded="answer.degraded"
         :reasons="answer.reasons"
-        :answerable="answer.answer !== ''"
       />
       <EmptyState v-if="!answer.answer" :description="messages.answer.empty" />
       <div v-else class="libref-card">

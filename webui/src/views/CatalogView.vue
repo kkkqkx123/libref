@@ -61,7 +61,7 @@
           <el-table-column prop="registry_confirmed" :label="messages.catalog.registryConfirmed" width="140">
             <template #default="scope">{{ scope.row.registry_confirmed ? messages.common.yes : messages.common.no }}</template>
           </el-table-column>
-          <el-table-column :label="messages.common.actions" width="260">
+          <el-table-column :label="messages.common.actions" width="360">
             <template #default="scope">
               <el-button
                 link
@@ -80,6 +80,15 @@
                 @click.stop="openDeps(asVersion(scope.row))"
               >
                 {{ messages.catalog.viewDeps }}
+              </el-button>
+              <el-button
+                link
+                type="primary"
+                size="small"
+                class="libref-inline-action"
+                @click.stop="openLinkStats(asVersion(scope.row))"
+              >
+                {{ messages.catalog.viewLinkStats }}
               </el-button>
             </template>
           </el-table-column>
@@ -118,6 +127,11 @@
     </el-dialog>
 
     <el-dialog v-model="depsOpen" :title="depsTitle" width="720px" @closed="resetDeps">
+      <el-form :inline="true" @submit.prevent="loadDeps">
+        <el-form-item :label="messages.catalog.depEcosystem">
+          <el-input v-model="depEcosystem" clearable @change="loadDeps" class="libref-w-160" />
+        </el-form-item>
+      </el-form>
       <LoadingPanel v-if="depsLoading" />
       <ErrorState v-else-if="depsError" :message="depsError" :request-id="depsRequestId" @retry="loadDeps" />
       <template v-else>
@@ -130,6 +144,16 @@
         </el-table>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="linkStatsOpen" :title="linkStatsTitle" width="720px" @closed="resetLinkStats">
+      <LoadingPanel v-if="linkStatsLoading" />
+      <ErrorState v-else-if="linkStatsError" :message="linkStatsError" :request-id="linkStatsRequestId" @retry="loadLinkStats" />
+      <template v-else>
+        <KeyValue :entries="linkStatsSummary" />
+        <EmptyState v-if="linkStatsRows.length === 0" :description="messages.catalog.linkStatsEmpty" />
+        <RowTable v-else :rows="linkStatsRows" :columns="LINK_COLUMNS" />
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -138,11 +162,13 @@ import { ElButton, ElCheckbox, ElDialog, ElDropdown, ElDropdownItem, ElDropdownM
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';
-import type { DependencyRow, LibraryRow, PageRow, VersionRow } from '../api/types';
+import type { DependencyRow, LibraryRow, PageRow, TopLink, VersionRow } from '../api/types';
 import EmptyState from '../components/common/EmptyState.vue';
 import ErrorState from '../components/common/ErrorState.vue';
 import LoadingPanel from '../components/common/LoadingPanel.vue';
+import KeyValue, { type KeyValueEntry } from '../components/common/KeyValue.vue';
 import PageHeader from '../components/common/PageHeader.vue';
+import RowTable from '../components/common/RowTable.vue';
 import { messages } from '../i18n';
 import { notifyError } from '../stores/notify';
 import { scopeStore, setLibrary } from '../stores/scope';
@@ -176,6 +202,14 @@ const pageTotal = ref(0);
 const pageLimit = 50;
 const pageOffset = ref(0);
 const pageLibrary = ref<LibraryRow | null>(null);
+const linkStatsOpen = ref(false);
+const linkStatsLoading = ref(false);
+const linkStatsError = ref('');
+const linkStatsRequestId = ref('');
+const linkStatsRows = ref<TopLink[]>([]);
+const linkStatsSummary = ref<KeyValueEntry[]>([]);
+const linkStatsLibrary = ref<LibraryRow | null>(null);
+const linkStatsVersion = ref<VersionRow | null>(null);
 const pageVersion = ref<VersionRow | null>(null);
 
 // Dependency dialog: reads the repo_dependencies table, which only holds rows
@@ -186,13 +220,22 @@ const depsLoading = ref(false);
 const depsError = ref('');
 const depsRequestId = ref('');
 const depsRows = ref<DependencyRow[]>([]);
+const depEcosystem = ref('');
 const depsLibrary = ref<LibraryRow | null>(null);
 const depsVersion = ref<VersionRow | null>(null);
+
+const LINK_COLUMNS = ['url', 'inlinks'] as const;
 
 const depsTitle = computed(() => {
   const lib = depsLibrary.value?.name || '';
   const ver = depsVersion.value?.version || '';
   return messages.value.catalog.depsTitle(lib, ver);
+});
+
+const linkStatsTitle = computed(() => {
+  const lib = linkStatsLibrary.value?.name || '';
+  const ver = linkStatsVersion.value?.version || '';
+  return messages.value.catalog.linkStatsTitle(lib, ver);
 });
 
 const pagesTitle = computed(() => {
@@ -309,6 +352,56 @@ function resetPages(): void {
   pagesRequestId.value = '';
 }
 
+function openLinkStats(version: VersionRow): void {
+  linkStatsLibrary.value = expandedLibrary.value;
+  linkStatsVersion.value = version;
+  linkStatsRows.value = [];
+  linkStatsSummary.value = [];
+  linkStatsError.value = '';
+  linkStatsRequestId.value = '';
+  linkStatsOpen.value = true;
+  void loadLinkStats();
+}
+
+async function loadLinkStats(): Promise<void> {
+  const library = linkStatsLibrary.value;
+  const version = linkStatsVersion.value;
+  if (!library || !version) return;
+  linkStatsLoading.value = true;
+  linkStatsError.value = '';
+  linkStatsRequestId.value = '';
+  try {
+    const { data } = await api('/link-stats', {
+      params: {
+        library: library.name,
+        version: version.version,
+        ecosystem: library.ecosystem || undefined,
+        limit: 20,
+      },
+    });
+    if (data.kind === 'version') {
+      linkStatsRows.value = data.items;
+      linkStatsSummary.value = Object.entries(data.summary).map(([label, value]) => ({
+        label,
+        value: typeof value === 'object' ? JSON.stringify(value) : String(value ?? ''),
+      }));
+    }
+  } catch (err) {
+    linkStatsError.value = err instanceof ApiError ? err.message : messages.value.catalog.linkStatsFailed;
+    linkStatsRequestId.value = err instanceof ApiError ? err.requestId : '';
+  } finally {
+    linkStatsLoading.value = false;
+  }
+}
+
+function resetLinkStats(): void {
+  linkStatsRows.value = [];
+  linkStatsSummary.value = [];
+  linkStatsError.value = '';
+  linkStatsLibrary.value = null;
+  linkStatsVersion.value = null;
+}
+
 function openDeps(version: VersionRow): void {
   const library = expandedLibrary.value;
   depsLibrary.value = library;
@@ -333,6 +426,7 @@ async function loadDeps(): Promise<void> {
         library: library.name,
         version: version.version,
         ecosystem: library.ecosystem || undefined,
+        dep_ecosystem: depEcosystem.value || undefined,
       },
     });
     depsRows.value = data.items;
@@ -346,6 +440,7 @@ async function loadDeps(): Promise<void> {
 
 function resetDeps(): void {
   depsRows.value = [];
+  depEcosystem.value = '';
   depsError.value = '';
   depsRequestId.value = '';
   depsVersion.value = null;

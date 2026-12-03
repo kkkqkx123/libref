@@ -92,7 +92,7 @@ import PageHeader from '../components/common/PageHeader.vue';
 import { messages } from '../i18n';
 import RowTable from '../components/common/RowTable.vue';
 import { notifyError } from '../stores/notify';
-import { scopeParams } from '../stores/scope';
+import { profileParams, scopeParams } from '../stores/scope';
 import {
   applyScopeFromQuery,
   readNumber,
@@ -184,6 +184,7 @@ async function loadDocInsight(data: ReadResponse): Promise<void> {
               ecosystem: typeof scope.ecosystem === 'string' ? scope.ecosystem : undefined,
               document_id: documentId,
               limit: 50,
+              ...profileParams(),
             },
           }),
         ),

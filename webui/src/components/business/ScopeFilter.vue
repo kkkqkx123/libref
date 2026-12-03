@@ -31,6 +31,9 @@
     <el-form-item :label="messages.common.ecosystem">
       <el-input v-model="scopeStore.ecosystem" clearable placeholder="npm" class="libref-w-140"/>
     </el-form-item>
+    <el-form-item v-if="showProfile" :label="messages.common.profile">
+      <el-input v-model="scopeStore.profile" clearable placeholder="usage" class="libref-w-140" />
+    </el-form-item>
     <el-form-item v-if="showPreset" :label="messages.common.preset">
       <el-radio-group v-model="scopeStore.preset">
         <el-radio-button value="precise">{{ messages.common.precise }}</el-radio-button>
@@ -57,10 +60,10 @@ import { notifyError } from '../../stores/notify';
 import { RESULT_LIMIT_MAX, RESULT_LIMIT_MIN, scopeStore, setLibrary } from '../../stores/scope';
 import { messages } from '../../i18n';
 
-withDefaults(defineProps<{ showPreset?: boolean; showLimit?: boolean }>(), {
-  showPreset: false,
-  showLimit: false,
-});
+withDefaults(
+  defineProps<{ showPreset?: boolean; showLimit?: boolean; showProfile?: boolean }>(),
+  { showPreset: false, showLimit: false, showProfile: false },
+);
 
 const libraries = computed(() => catalogStore.libraries);
 const versions = computed<VersionRow[]>(() => catalogStore.versionsByLibrary[scopeStore.library] || []);

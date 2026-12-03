@@ -56,8 +56,8 @@
       </template>
     </el-drawer>
 
-    <el-dialog v-model="createOpen"  :title="messages.jobs.createTitle" width="520px">
-      <el-form :model="createForm" label-width="80px">
+    <el-dialog v-model="createOpen" :title="messages.jobs.createTitle" width="720px">
+      <el-form :model="createForm" label-width="120px">
         <el-form-item :label="messages.common.kind">
           <el-select v-model="createForm.kind">
             <el-option value="mine_patterns" :label="messages.jobs.minePatterns" />
@@ -70,6 +70,46 @@
         <el-form-item :label="messages.common.version">
           <el-input v-model="createForm.version" />
         </el-form-item>
+        <el-form-item :label="messages.common.profile">
+          <el-input v-model="createForm.profile" placeholder="usage" class="libref-w-200" />
+        </el-form-item>
+        <el-form-item :label="messages.jobs.includeAmbiguous">
+          <el-checkbox v-model="createForm.include_ambiguous" />
+        </el-form-item>
+        <el-form-item :label="messages.jobs.topn">
+          <el-input-number v-model="createForm.topn" :min="1" />
+        </el-form-item>
+        <template v-if="createForm.kind === 'mine_patterns'">
+          <el-form-item :label="messages.jobs.minsup">
+            <el-input-number v-model="createForm.minsup" :min="1" />
+          </el-form-item>
+          <el-form-item :label="messages.jobs.minlen">
+            <el-input-number v-model="createForm.minlen" :min="1" />
+          </el-form-item>
+          <el-form-item :label="messages.jobs.maxlen">
+            <el-input-number v-model="createForm.maxlen" :min="1" />
+          </el-form-item>
+          <el-form-item :label="messages.jobs.clusterThreshold">
+            <el-input-number v-model="createForm.cluster_threshold" :min="0" :max="1" :step="0.01" />
+          </el-form-item>
+          <el-form-item :label="messages.jobs.clusterMinSize">
+            <el-input-number v-model="createForm.cluster_min_size" :min="1" />
+          </el-form-item>
+          <el-form-item :label="messages.callInsight.resolveKinds">
+            <TagInput v-model="createForm.resolve_kinds" :placeholder="messages.common.tagPlaceholder" />
+          </el-form-item>
+          <el-form-item :label="messages.callInsight.argCount">
+            <el-input-number v-model="createForm.min_args" :min="0" />
+            <span class="libref-muted">—</span>
+            <el-input-number v-model="createForm.max_args" :min="0" />
+          </el-form-item>
+          <el-form-item :label="messages.jobs.sourceRoles">
+            <TagInput v-model="createForm.source_roles" :placeholder="messages.common.tagPlaceholder" />
+          </el-form-item>
+        </template>
+        <el-form-item :label="messages.jobs.macroPolicy">
+          <el-input v-model="createForm.macro_policy" clearable class="libref-w-220" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="createOpen = false">{{ messages.common.cancel }}</el-button>
@@ -80,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElDialog, ElDrawer, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElSelect, ElTable, ElTableColumn } from 'element-plus';
+import { ElButton, ElCheckbox, ElDialog, ElDrawer, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElSelect, ElTable, ElTableColumn } from 'element-plus';
 import { ElMessageBox } from 'element-plus';
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -92,6 +132,7 @@ import KeyValue, { type KeyValueEntry } from '../components/common/KeyValue.vue'
 import LoadingPanel from '../components/common/LoadingPanel.vue';
 import PageHeader from '../components/common/PageHeader.vue';
 import QuotaNotice from '../components/common/QuotaNotice.vue';
+import TagInput from '../components/common/TagInput.vue';
 import { messages } from '../i18n';
 import { useFormatters } from '../i18n/format';
 import StatusBadge from '../components/common/StatusBadge.vue';
@@ -116,6 +157,19 @@ const createForm = reactive({
   kind: 'mine_patterns' as 'mine_patterns' | 'induce_labels',
   library: '',
   version: '',
+  profile: '',
+  include_ambiguous: false,
+  topn: undefined as number | undefined,
+  minsup: undefined as number | undefined,
+  minlen: undefined as number | undefined,
+  maxlen: undefined as number | undefined,
+  cluster_threshold: undefined as number | undefined,
+  cluster_min_size: undefined as number | undefined,
+  resolve_kinds: [] as string[],
+  min_args: undefined as number | undefined,
+  max_args: undefined as number | undefined,
+  source_roles: [] as string[],
+  macro_policy: '',
 });
 // 429 is a quota refusal, not a failure: show the reset time plus a manual retry
 // instead of an error notification.
@@ -265,15 +319,10 @@ async function resubmit(): Promise<void> {
     notifyError(new Error(messages.value.jobs.indexJobHint), messages.value.common.paramError);
     return;
   }
-  const params = {
-    library: current.params.library,
-    version: current.params.version,
-    include_ambiguous: false,
-  };
   const body: JobCreate =
     current.kind === 'mine_patterns'
-      ? { kind: 'mine_patterns', params }
-      : { kind: 'induce_labels', params };
+      ? { kind: 'mine_patterns', params: current.params }
+      : { kind: 'induce_labels', params: current.params };
   try {
     const { data } = await api('/jobs', { method: 'POST', body });
     notifySuccess(messages.value.jobs.submitted(data.id));
@@ -301,19 +350,36 @@ async function cancel(id: number): Promise<void> {
 }
 
 async function create(): Promise<void> {
-  const params = {
-    library: createForm.library.trim(),
-    version: createForm.version.trim(),
-    include_ambiguous: false,
-  };
-  if (!params.library || !params.version) {
+  if (!createForm.library.trim() || !createForm.version.trim()) {
     notifyError(new Error(messages.value.common.paramError), messages.value.common.paramError);
     return;
   }
+  const common = {
+    library: createForm.library.trim(),
+    version: createForm.version.trim(),
+    include_ambiguous: createForm.include_ambiguous,
+    profile: createForm.profile.trim() || undefined,
+    topn: createForm.topn,
+    macro_policy: createForm.macro_policy.trim() || undefined,
+  };
   const body: JobCreate =
     createForm.kind === 'mine_patterns'
-      ? { kind: 'mine_patterns', params }
-      : { kind: 'induce_labels', params };
+      ? {
+          kind: 'mine_patterns',
+          params: {
+            ...common,
+            minsup: createForm.minsup,
+            minlen: createForm.minlen,
+            maxlen: createForm.maxlen,
+            cluster_threshold: createForm.cluster_threshold,
+            cluster_min_size: createForm.cluster_min_size,
+            resolve_kinds: createForm.resolve_kinds,
+            min_args: createForm.min_args,
+            max_args: createForm.max_args,
+            source_roles: createForm.source_roles,
+          },
+        }
+      : { kind: 'induce_labels', params: common };
   try {
     const { data } = await api('/jobs', { method: 'POST', body });
     notifySuccess(messages.value.jobs.submitted(data.id));

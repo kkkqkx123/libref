@@ -119,7 +119,7 @@ Web 出口是查询面，另带反馈、任务、凭据与抓取写入。实现�
 
 ### GET /pattern-insight
 
-`view` 十二选一：`patterns/evidence/tree/clusters/health/labels/snippets/facets/facet_metrics/feature_summary/cluster_labels/drift`。带来源过滤的挖掘写入带指纹的独立档案，不改写默认 `usage`。`evidence/snippets` 要求非空 `pattern`（逗号分隔序列），`drift` 要求 `compare_profile`，`facet_metrics` 要求 `facet` 与 `value`。`containing` 为逗号分隔的必含接口集合，`prefix` 为点分前缀，`facet` 按维度过滤形态，`value` 为形态取值，`ordered` 控制是否保序（真/假/缺省跟随配置），`per_file_limit` 限每文件证据数，`dedup` 三态（真/假/缺省跟随配置），`profile` 选择挖掘档案，缺省为 `usage`。
+`view` 十三选一：`patterns/evidence/tree/clusters/health/diagnostics/labels/snippets/facets/facet_metrics/feature_summary/cluster_labels/drift`。带来源过滤的挖掘写入带指纹的独立档案，不改写默认 `usage`。`evidence/snippets` 要求非空 `pattern`（逗号分隔序列），`drift` 要求 `compare_profile`，`facet_metrics` 要求 `facet` 与 `value`。`containing` 为逗号分隔的必含接口集合，`prefix` 为点分前缀，`facet` 按维度过滤形态，`value` 为形态取值，`ordered` 控制是否保序（真/假/缺省跟随配置），`per_file_limit` 限每文件证据数，`dedup` 三态（真/假/缺省跟随配置），`profile` 选择挖掘档案，缺省为 `usage`。
 
 ### GET /symbol-insight
 
@@ -140,6 +140,10 @@ Web 出口是查询面，另带反馈、任务、凭据与抓取写入。实现�
 ### GET /mining-health
 
 `library/version/ecosystem` 全部可选，直接返回健康对象。
+
+### GET /mining-diagnostics
+
+`library/version/ecosystem/profile` 全部可选，返回解析来源、目标命中、关系形态、宏覆盖、解析率与挖掘输入报告等诊断字段，供模式洞察页的高级诊断区使用。
 
 ### GET /link-stats
 
@@ -230,6 +234,10 @@ Web 出口是查询面，另带反馈、任务、凭据与抓取写入。实现�
 请求体 `source` 必填（远端地址或本地路径），`subdir` 可选，`max_files` 可选，`sample_limit` 取 1 到 100，`only_files` 为单文件限定数组（先过滤再做预算判断），`exclude_patterns` 为排除正则数组（与索引同口径），`tree_depth` 取 1 到 10 缺省 1，`samples_per_dir` 取 1 到 50（每目录采样上限，缺省关闭，总量受采样数约束）。返回目录结构、目录树（目录与递归文件数，最多 100 条）与按目录分组的采样，未命中的限定路径在返回体中回显。
 
 ## 写入
+
+### POST /repo-source-register / POST /doc-source-register
+
+将探查后的仓库或文档页面选择固化为幂等语料源，需 `ingest:write`。仓库登记要求远端地址与 commit SHA，本地路径只允许命令行入口；文档登记要求 HTTP(S) 起始地址。请求可带 `source_role`、`target_prefixes/target_names`、`limits` 与 `weight`，重复登记命中同一 `source_key`。
 
 ### POST /scrape
 

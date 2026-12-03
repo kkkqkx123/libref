@@ -23,8 +23,14 @@ export type PatternInsightRow =
   | Schema<'FeatureNodeRow'>
   | Schema<'ClusterRow'>
   | Schema<'PatternHealthRow'>
+  | Schema<'MiningDiagnosticsRow'>
   | Schema<'PatternLabelRow'>
-  | Schema<'PatternSnippetRow'>;
+  | Schema<'PatternSnippetRow'>
+  | Schema<'FacetRow'>
+  | Schema<'FacetMetricsRow'>
+  | Schema<'FeatureSummaryRow'>
+  | Schema<'ClusterLabelRow'>
+  | Schema<'DriftRow'>;
 export type SymbolInsightRow = Schema<'SymbolRow'> | Schema<'SignatureRow'>;
 export type CallInsightRow = Schema<'CallRow'>;
 export type ImportInsightRow = Schema<'ImportEdgeRow'>;
@@ -61,6 +67,7 @@ export type VersionRow = Schema<'VersionRow'>;
 export type PageRow = Schema<'PageRow'>;
 export type PageList = Schema<'PageList'>;
 export type DependencyRow = Schema<'DependencyRow'>;
+export type TopLink = Schema<'TopLink'>;
 export type ManifestDependency = Schema<'ManifestDependency'>;
 export type IndexRequest = Schema<'IndexRequestItem'>;
 export type IndexRequestCreate = Schema<'IndexRequestCreate'>;
@@ -85,6 +92,13 @@ export type QuotaPolicy = Schema<'QuotaPolicy'>;
 export type DiscoveryCandidate = Schema<'DiscoveryCandidate'>;
 export type ResolutionResponse = Schema<'ResolutionResponse'>;
 export type MiningHealthResponse = Schema<'MiningHealthResponse'>;
+export type MiningDiagnosticsRow = Schema<'MiningDiagnosticsRow'>;
+export type GraphNode = Schema<'GraphNode'>;
+export type GraphEdge = Schema<'GraphEdge'>;
+export type GraphResponse = Schema<'GraphResponse'>;
+export type ProbeRegisterResponse = Schema<'ProbeRegisterResponse'>;
+export type ProbeRegisterRepoRequest = Schema<'ProbeRegisterRepoRequest'>;
+export type ProbeRegisterDocRequest = Schema<'ProbeRegisterDocRequest'>;
 export type HealthResponse = Schema<'HealthResponse'>;
 export type ReadyResponse = Schema<'ReadyResponse'>;
 export type MetricsResponse = Schema<'MetricsResponse'>;

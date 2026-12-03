@@ -340,6 +340,16 @@
               "default": false,
               "title": "Aligned Only"
             }
+          },
+          {
+            "name": "debug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Debug"
+            }
           }
         ],
         "responses": {
@@ -534,6 +544,16 @@
               "type": "boolean",
               "default": false,
               "title": "Include Ambiguous"
+            }
+          },
+          {
+            "name": "debug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Debug"
             }
           }
         ],
@@ -741,6 +761,16 @@
               "type": "string",
               "default": "balanced",
               "title": "Preset"
+            }
+          },
+          {
+            "name": "debug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Debug"
             }
           }
         ],
@@ -1145,6 +1175,102 @@
               ],
               "title": "Limit"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile"
+            }
+          },
+          {
+            "name": "include_ambiguous",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Ambiguous"
+            }
+          },
+          {
+            "name": "resolve_kinds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resolve Kinds"
+            }
+          },
+          {
+            "name": "relation_kinds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Relation Kinds"
+            }
+          },
+          {
+            "name": "min_args",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Args"
+            }
+          },
+          {
+            "name": "max_args",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Args"
+            }
           }
         ],
         "responses": {
@@ -1205,9 +1331,11 @@
                 "tree",
                 "clusters",
                 "health",
+                "diagnostics",
                 "labels",
                 "snippets",
                 "facets",
+                "facet_metrics",
                 "feature_summary",
                 "cluster_labels",
                 "drift"
@@ -1255,6 +1383,22 @@
             }
           },
           {
+            "name": "ordered",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ordered"
+            }
+          },
+          {
             "name": "prefix",
             "in": "query",
             "required": false,
@@ -1268,6 +1412,38 @@
                 }
               ],
               "title": "Prefix"
+            }
+          },
+          {
+            "name": "api",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Api"
+            }
+          },
+          {
+            "name": "value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
             }
           },
           {
@@ -1413,6 +1589,220 @@
               ],
               "title": "Compare Profile"
             }
+          },
+          {
+            "name": "min_support",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Support"
+            }
+          },
+          {
+            "name": "max_support",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Support"
+            }
+          },
+          {
+            "name": "min_len",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Len"
+            }
+          },
+          {
+            "name": "max_len",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Len"
+            }
+          },
+          {
+            "name": "exclude",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File"
+            }
+          },
+          {
+            "name": "confidence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Confidence"
+            }
+          },
+          {
+            "name": "min_hits",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Hits"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "workflow",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workflow"
+            }
+          },
+          {
+            "name": "order_by_support",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order By Support"
+            }
+          },
+          {
+            "name": "min_calls",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Calls"
+            }
+          },
+          {
+            "name": "min_scopes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Scopes"
+            }
           }
         ],
         "responses": {
@@ -1438,6 +1828,9 @@
                       "$ref": "#/components/schemas/PatternHealthInsightResponse"
                     },
                     {
+                      "$ref": "#/components/schemas/PatternDiagnosticsInsightResponse"
+                    },
+                    {
                       "$ref": "#/components/schemas/PatternLabelInsightResponse"
                     },
                     {
@@ -1445,6 +1838,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/PatternFacetInsightResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PatternFacetMetricsInsightResponse"
                     },
                     {
                       "$ref": "#/components/schemas/PatternFeatureSummaryInsightResponse"
@@ -1709,7 +2105,8 @@
                 "detail",
                 "file",
                 "children",
-                "signature"
+                "signature",
+                "resolve"
               ],
               "type": "string",
               "title": "View"
@@ -1822,6 +2219,22 @@
               "type": "integer",
               "default": 0,
               "title": "Offset"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile"
             }
           }
         ],
@@ -2055,6 +2468,22 @@
               ],
               "title": "Max Args"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile"
+            }
           }
         ],
         "responses": {
@@ -2198,6 +2627,22 @@
               "default": 0,
               "title": "Offset"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile"
+            }
           }
         ],
         "responses": {
@@ -2286,6 +2731,22 @@
               ],
               "title": "Ecosystem"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile"
+            }
           }
         ],
         "responses": {
@@ -2295,6 +2756,110 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MiningHealthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mining-diagnostics": {
+      "get": {
+        "summary": "Mining Diagnostics",
+        "operationId": "mining_diagnostics_mining_diagnostics_get",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Library"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "name": "ecosystem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ecosystem"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MiningDiagnosticsRow"
                 }
               }
             }
@@ -2924,6 +3489,102 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RepoProbeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repo-source-register": {
+      "post": {
+        "summary": "Repo Source Register",
+        "operationId": "repo_source_register_repo_source_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeRegisterRepoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeRegisterResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/doc-source-register": {
+      "post": {
+        "summary": "Doc Source Register",
+        "operationId": "doc_source_register_doc_source_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeRegisterDocRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeRegisterResponse"
                 }
               }
             }
@@ -4340,6 +5001,18 @@
             },
             "type": "array",
             "title": "Cited Ids"
+          },
+          "debug": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debug"
           }
         },
         "type": "object",
@@ -5353,6 +6026,35 @@
             },
             "type": "object",
             "title": "Errors"
+          },
+          "code_stats": {
+            "items": {
+              "$ref": "#/components/schemas/PageCodeStats"
+            },
+            "type": "array",
+            "title": "Code Stats",
+            "default": []
+          },
+          "language_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Language Distribution",
+            "default": {}
+          },
+          "usage_marked_pages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Usage Marked Pages",
+            "default": []
+          },
+          "code_budget_hint": {
+            "type": "string",
+            "title": "Code Budget Hint",
+            "default": ""
           }
         },
         "type": "object",
@@ -5676,6 +6378,67 @@
           "rendered"
         ],
         "title": "EvidenceRow"
+      },
+      "FacetMetricsRow": {
+        "properties": {
+          "facet": {
+            "type": "string",
+            "title": "Facet"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "scopes": {
+            "type": "integer",
+            "title": "Scopes"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "concentration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concentration"
+          },
+          "lift": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lift"
+          }
+        },
+        "type": "object",
+        "required": [
+          "facet",
+          "value",
+          "calls",
+          "scopes"
+        ],
+        "title": "FacetMetricsRow"
       },
       "FacetRow": {
         "properties": {
@@ -6246,6 +7009,18 @@
             },
             "type": "array",
             "title": "Documents"
+          },
+          "debug": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debug"
           }
         },
         "type": "object",
@@ -7138,6 +7913,17 @@
               }
             ],
             "title": "Profile"
+          },
+          "macro_policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macro Policy"
           }
         },
         "type": "object",
@@ -7825,10 +8611,146 @@
               }
             ],
             "title": "Profile"
+          },
+          "source_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Roles"
+          },
+          "macro_policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macro Policy"
           }
         },
         "type": "object",
         "title": "MineJobParams"
+      },
+      "MiningDiagnosticsRow": {
+        "properties": {
+          "resolve_kinds": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Resolve Kinds"
+          },
+          "confidence": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Confidence"
+          },
+          "unresolved_rate": {
+            "type": "number",
+            "title": "Unresolved Rate",
+            "default": 0.0
+          },
+          "caller_link_rate": {
+            "type": "number",
+            "title": "Caller Link Rate",
+            "default": 0.0
+          },
+          "signature_missing_rate": {
+            "type": "number",
+            "title": "Signature Missing Rate",
+            "default": 0.0
+          },
+          "caller_edges": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue-Output"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller Edges"
+          },
+          "target_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Target Status"
+          },
+          "prefix_candidate_rate": {
+            "type": "number",
+            "title": "Prefix Candidate Rate",
+            "default": 0.0
+          },
+          "relations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relations"
+          },
+          "macro_coverage": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue-Output"
+            },
+            "type": "object",
+            "title": "Macro Coverage"
+          },
+          "parse_rates": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue-Output"
+            },
+            "type": "object",
+            "title": "Parse Rates"
+          },
+          "probe_consistency": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue-Output"
+            },
+            "type": "object",
+            "title": "Probe Consistency"
+          },
+          "facet_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Facet Counts"
+          },
+          "mining_input": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue-Output"
+            },
+            "type": "object",
+            "title": "Mining Input"
+          }
+        },
+        "type": "object",
+        "title": "MiningDiagnosticsRow",
+        "description": "Mining quality diagnostics shared by the health and pattern views."
       },
       "MiningHealthResponse": {
         "properties": {
@@ -7893,6 +8815,47 @@
           "ok"
         ],
         "title": "OkResponse"
+      },
+      "PageCodeStats": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "blocks": {
+            "type": "integer",
+            "title": "Blocks",
+            "default": 0
+          },
+          "languages": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Languages",
+            "default": {}
+          },
+          "parsable": {
+            "type": "boolean",
+            "title": "Parsable",
+            "default": false
+          },
+          "usage_marked": {
+            "type": "boolean",
+            "title": "Usage Marked",
+            "default": false
+          },
+          "over_budget": {
+            "type": "boolean",
+            "title": "Over Budget",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "PageCodeStats"
       },
       "PageLinkStats": {
         "properties": {
@@ -8078,6 +9041,38 @@
         ],
         "title": "PatternClusterLabelInsightResponse"
       },
+      "PatternDiagnosticsInsightResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MiningDiagnosticsRow"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "degraded": {
+            "type": "boolean",
+            "title": "Degraded"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "view": {
+            "type": "string",
+            "const": "diagnostics",
+            "title": "View"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "degraded",
+          "count",
+          "view"
+        ],
+        "title": "PatternDiagnosticsInsightResponse"
+      },
       "PatternDriftInsightResponse": {
         "properties": {
           "items": {
@@ -8173,6 +9168,38 @@
           "view"
         ],
         "title": "PatternFacetInsightResponse"
+      },
+      "PatternFacetMetricsInsightResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FacetMetricsRow"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "degraded": {
+            "type": "boolean",
+            "title": "Degraded"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "view": {
+            "type": "string",
+            "const": "facet_metrics",
+            "title": "View"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "degraded",
+          "count",
+          "view"
+        ],
+        "title": "PatternFacetMetricsInsightResponse"
       },
       "PatternFeatureSummaryInsightResponse": {
         "properties": {
@@ -8489,6 +9516,17 @@
           "support": {
             "type": "integer",
             "title": "Support"
+          },
+          "weighted_support": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weighted Support"
           }
         },
         "type": "object",
@@ -8772,6 +9810,343 @@
         ],
         "title": "PrincipalSummary"
       },
+      "ProbeRegisterDocRequest": {
+        "properties": {
+          "library": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Library"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Version"
+          },
+          "start_url": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Start Url"
+          },
+          "ecosystem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ecosystem"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "max_pages": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Pages"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue-Input"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "code_rules": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue-Input"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Rules"
+          },
+          "source_role": {
+            "type": "string",
+            "title": "Source Role",
+            "default": "doc_snippet"
+          },
+          "target_prefixes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Prefixes"
+          },
+          "target_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Names"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue-Input"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limits"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "library",
+          "version",
+          "start_url"
+        ],
+        "title": "ProbeRegisterDocRequest"
+      },
+      "ProbeRegisterRepoRequest": {
+        "properties": {
+          "library": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Library"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Version"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Source"
+          },
+          "commit_sha": {
+            "type": "string",
+            "title": "Commit Sha",
+            "default": ""
+          },
+          "ecosystem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ecosystem"
+          },
+          "subdir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subdir"
+          },
+          "only_files": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only Files"
+          },
+          "exclude_patterns": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclude Patterns"
+          },
+          "source_role": {
+            "type": "string",
+            "title": "Source Role",
+            "default": "reference_project"
+          },
+          "target_prefixes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Prefixes"
+          },
+          "target_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Names"
+          },
+          "declared_library_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared Library Version"
+          },
+          "version_required": {
+            "type": "boolean",
+            "title": "Version Required",
+            "default": false
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue-Input"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limits"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "library",
+          "version",
+          "source"
+        ],
+        "title": "ProbeRegisterRepoRequest"
+      },
+      "ProbeRegisterResponse": {
+        "properties": {
+          "source_id": {
+            "type": "integer",
+            "title": "Source Id"
+          },
+          "source_key": {
+            "type": "string",
+            "title": "Source Key"
+          },
+          "version_id": {
+            "type": "integer",
+            "title": "Version Id"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "commit_sha": {
+            "type": "string",
+            "title": "Commit Sha",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "source_key",
+          "version_id",
+          "source_url"
+        ],
+        "title": "ProbeRegisterResponse"
+      },
       "QuotaPolicy": {
         "properties": {
           "tenant_id": {
@@ -9039,6 +10414,47 @@
         ],
         "title": "ReadyResponse"
       },
+      "RepoProbeCandidateFile": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "default": "unknown"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "RepoProbeCandidateFile"
+      },
+      "RepoProbeCandidateLanguage": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "title": "Language"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "language"
+        ],
+        "title": "RepoProbeCandidateLanguage"
+      },
       "RepoProbeDir": {
         "properties": {
           "directory": {
@@ -9056,6 +10472,50 @@
           "files"
         ],
         "title": "RepoProbeDir"
+      },
+      "RepoProbeDocRef": {
+        "properties": {
+          "doc": {
+            "type": "string",
+            "title": "Doc"
+          },
+          "refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Refs",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc"
+        ],
+        "title": "RepoProbeDocRef"
+      },
+      "RepoProbeExampleDir": {
+        "properties": {
+          "directory": {
+            "type": "string",
+            "title": "Directory"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "default": 0
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "directory"
+        ],
+        "title": "RepoProbeExampleDir"
       },
       "RepoProbeRequest": {
         "properties": {
@@ -9153,6 +10613,20 @@
               }
             ],
             "title": "Samples Per Dir"
+          },
+          "target_symbols": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Symbols"
           }
         },
         "type": "object",
@@ -9305,6 +10779,86 @@
             },
             "type": "array",
             "title": "Manifest Deps"
+          },
+          "candidate_dirs": {
+            "items": {
+              "$ref": "#/components/schemas/RepoProbeDir"
+            },
+            "type": "array",
+            "title": "Candidate Dirs",
+            "default": []
+          },
+          "candidate_languages": {
+            "items": {
+              "$ref": "#/components/schemas/RepoProbeCandidateLanguage"
+            },
+            "type": "array",
+            "title": "Candidate Languages",
+            "default": []
+          },
+          "candidate_files": {
+            "items": {
+              "$ref": "#/components/schemas/RepoProbeCandidateFile"
+            },
+            "type": "array",
+            "title": "Candidate Files",
+            "default": []
+          },
+          "example_candidate_dirs": {
+            "items": {
+              "$ref": "#/components/schemas/RepoProbeExampleDir"
+            },
+            "type": "array",
+            "title": "Example Candidate Dirs",
+            "default": []
+          },
+          "doc_references": {
+            "items": {
+              "$ref": "#/components/schemas/RepoProbeDocRef"
+            },
+            "type": "array",
+            "title": "Doc References",
+            "default": []
+          },
+          "target_file_hits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Target File Hits",
+            "default": {}
+          },
+          "target_call_hits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Target Call Hits",
+            "default": {}
+          },
+          "test_fixture_markers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Test Fixture Markers",
+            "default": []
+          },
+          "generated_file_markers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Generated File Markers",
+            "default": []
+          },
+          "role_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/RepoProbeRoleCandidate"
+            },
+            "type": "array",
+            "title": "Role Candidates",
+            "default": []
           }
         },
         "type": "object",
@@ -9333,6 +10887,40 @@
           "manifest_deps"
         ],
         "title": "RepoProbeResponse"
+      },
+      "RepoProbeRoleCandidate": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "role"
+        ],
+        "title": "RepoProbeRoleCandidate"
       },
       "RepoProbeSamples": {
         "properties": {
@@ -9941,6 +11529,18 @@
               }
             ],
             "title": "Suggest Error"
+          },
+          "debug": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debug"
           }
         },
         "type": "object",
