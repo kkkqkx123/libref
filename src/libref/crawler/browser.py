@@ -68,7 +68,7 @@ async def render_html(
             if _browser is None or _context is None:
                 pw = await async_playwright().start()
                 _browser = await pw.chromium.launch()
-                _browser._pw = pw  # type: ignore[attr-defined]
+                _browser._pw = pw
                 _context = await _browser.new_context()
                 _pages_since_recycle = 0
             page = await _context.new_page()

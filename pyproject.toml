@@ -93,7 +93,6 @@ tree-sitter-kotlin = { workspace = true, editable = true }
 [dependency-groups]
 dev = [
     "librefctl",
-    "mypy>=1.11",
     "numpy>=2.5.4",
     "pytest>=8",
     "ruff>=0.17,<0.18",

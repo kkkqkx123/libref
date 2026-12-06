@@ -97,4 +97,4 @@ def test_unknown_exceptions_are_not_ours() -> None:
 
 def test_a_code_outside_the_table_is_rejected() -> None:
     with pytest.raises(ValueError):
-        LibrefError("no_such_code", "x")  # type: ignore[arg-type]
+        LibrefError("no_such_code", "x")

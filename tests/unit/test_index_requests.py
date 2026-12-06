@@ -290,7 +290,7 @@ def test_quota_is_charged_before_resolution(conn, monkeypatch, tmp_path) -> None
         calls.append(payload)
         return await original(payload)
 
-    svc._resolve_payload = _counting  # type: ignore[method-assign]
+    svc._resolve_payload = _counting
     try:
         asyncio.run(svc.submit(_repo_payload(), actor))
         with pytest.raises(QuotaDenied):

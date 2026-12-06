@@ -13,7 +13,6 @@ venv/
 
 # 测试与工具缓存
 .pytest_cache/
-.mypy_cache/
 .ruff_cache/
 .coverage
 htmlcov/

@@ -17,7 +17,7 @@ def query_units(query: str) -> list[str]:
     make coverage look satisfied by any single common character pair. Single
     characters are dropped for the same reason.
     """
-    import jieba  # type: ignore[import-untyped]
+    import jieba
 
     out: list[str] = []
     seen: set[str] = set()

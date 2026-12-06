@@ -198,7 +198,7 @@ class PagePipeline:
             etag=page.etag if page else None,
             last_modified=page.last_modified if page else None,
             crawl_delay=delay,
-            cache_mode=cache_mode,  # type: ignore[arg-type]
+            cache_mode=cache_mode,
         )
         if result.status == "unchanged":
             stage_ms["fetch_ms"] = int((_time.monotonic() - fetch_start) * 1000)

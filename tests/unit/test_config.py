@@ -231,7 +231,7 @@ def test_snapshot_is_frozen(monkeypatch, tmp_path) -> None:
     _isolated_env(monkeypatch, tmp_path)
     s = load_settings()
     with pytest.raises(ValidationError):
-        s.fetch_concurrency = 9  # type: ignore[misc]
+        s.fetch_concurrency = 9
 
 
 def test_vector_defaults(monkeypatch, tmp_path) -> None:

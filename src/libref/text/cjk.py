@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-import jieba  # type: ignore[import-untyped]
+import jieba
 
 CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]+")
 

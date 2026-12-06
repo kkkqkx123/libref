@@ -162,7 +162,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "mypy>=1.11"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "ty>=1.2"]
 ```
 
 > 注：`requires-python` 维持 `>=3.14`。已核实（2026-11，PyPI JSON API）：tree-sitter 0.26.0 提供 cp314 wheel（全平台）；tree-sitter-python/java 等 grammar wheel 为 `cp310-abi3`（稳定 ABI，3.14 兼容）。均无版本兼容问题。（原 sqlite-vec 0.1.9 py3-none wheel 的兼容性核实已随向量层迁移 Qdrant 失效。）

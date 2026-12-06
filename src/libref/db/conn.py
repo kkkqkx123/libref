@@ -37,7 +37,7 @@ def write_lock(handle) -> threading.RLock:
     if guard is None:
         guard = threading.RLock()
         try:
-            handle._libref_write_guard = guard  # type: ignore[attr-defined]
+            handle._libref_write_guard = guard
         except AttributeError:
             return guard
     return guard

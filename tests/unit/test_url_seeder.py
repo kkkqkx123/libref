@@ -36,7 +36,7 @@ def test_llms_fullest_level_wins_over_section_file(monkeypatch, tmp_path):
         return httpx.Response(404)
 
     client = make_client(handler)
-    seeder = UrlSeeder(client, robots=None)  # type: ignore[arg-type]
+    seeder = UrlSeeder(client, robots=None)
     result = run(seeder._from_llms_txt("https://docs.example.com/docs/latest/guide/"))
     assert result.source == "llms.txt"
     assert result.urls == [
@@ -55,7 +55,7 @@ def test_llms_txt_preferred_over_sitemap(monkeypatch, tmp_path):
         raise AssertionError("sitemap should not be fetched when llms.txt exists")
 
     client = make_client(handler)
-    seeder = UrlSeeder(client, robots=None)  # type: ignore[arg-type]
+    seeder = UrlSeeder(client, robots=None)
     result = run(seeder._from_llms_txt("https://docs.example.com"))
     assert result.source == "llms.txt"
     assert result.urls == ["https://docs.example.com/install.html"]
@@ -84,7 +84,7 @@ def test_sitemap_gz_and_index(monkeypatch, tmp_path):
         raise AssertionError(request.url.path)
 
     client = make_client(handler)
-    seeder = UrlSeeder(client, robots=None)  # type: ignore[arg-type]
+    seeder = UrlSeeder(client, robots=None)
     result = run(seeder._from_sitemap("https://d.example"))
     assert result.source == "sitemap"
     assert result.urls == ["https://d.example/a.html", "https://d.example/b.html"]
@@ -170,7 +170,7 @@ def test_llms_anchor_variants_collapse_to_one_page(tmp_path):
 
     _SEED_CACHE.clear()
     client = make_client(handler)
-    seeder = UrlSeeder(client, robots=None)  # type: ignore[arg-type]
+    seeder = UrlSeeder(client, robots=None)
     result = run(seeder.discover("https://docs.example.com/"))
     assert result.urls == [
         "https://docs.example.com/api",

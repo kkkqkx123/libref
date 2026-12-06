@@ -42,7 +42,7 @@ def test_prefix_hint_picks_in_scope_level_and_reports_it():
             )
         return httpx.Response(404)
 
-    seeder = UrlSeeder(_client(handler), robots=None)  # type: ignore[arg-type]
+    seeder = UrlSeeder(_client(handler), robots=None)
     result = _run(
         seeder.discover(
             "https://docs.example.com/docs/validation/latest/guide/",
@@ -85,7 +85,7 @@ def test_discovery_budget_is_loud():
             return httpx.Response(404)
         raise AssertionError(request.url.path)
 
-    seeder = UrlSeeder(_client(handler), robots=None)  # type: ignore[arg-type]
+    seeder = UrlSeeder(_client(handler), robots=None)
     with pytest.raises(BudgetExceeded):
         _run(seeder.discover("https://d.example/", max_pages=1))
 
@@ -138,7 +138,7 @@ def test_nested_sitemap_over_depth_is_loud():
             return httpx.Response(404)
         raise AssertionError(request.url.path)
 
-    seeder = UrlSeeder(_client(handler), robots=None)  # type: ignore[arg-type]
+    seeder = UrlSeeder(_client(handler), robots=None)
     with pytest.raises(BudgetExceeded):
         _run(seeder._collect_sitemap("https://d.example/", depth=5))
 

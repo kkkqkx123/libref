@@ -33,7 +33,7 @@ Python/uv/解释器/cc 包装等环境已按项目约定一次性配置完毕（
 `libref.toml`、`.atomcode/`、`webui/node_modules/`、`webui/dist/`、
 `crates/simvec/target/`、`data/`、`logs/`、
 `tests/e2e/repos|outputs|snapshots/`、`tests/e2e/bench/fixtures|data|outputs/`、
-各级 `node_modules/`、`__pycache__/`、`.mypy_cache/`、`.ruff_cache/`、
+各级 `node_modules/`、`__pycache__/`、`.ruff_cache/`、
 `.pytest_cache/`、各级 `build/`、`*.egg-info/`、`*.so`（均为本地编译中间产物）。
 
 `uv.lock` 必须进包：devs 的 `uv sync` 以锁文件为准，保证与本地解析一致。
@@ -60,7 +60,7 @@ tar -czf ~/sync-pkgs/libref-src-$sha.tar.gz \
   --exclude='libref/tests/e2e/bench/outputs' \
   --exclude='libref/data' --exclude='libref/logs' \
   --exclude='*/node_modules' \
-  --exclude='*/__pycache__' --exclude='*/.mypy_cache' \
+  --exclude='*/__pycache__' \
   --exclude='*/.ruff_cache' --exclude='*/.pytest_cache' \
   --exclude='*/build' --exclude='*.egg-info' --exclude='*.so' \
   libref

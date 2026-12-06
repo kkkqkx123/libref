@@ -129,13 +129,13 @@ def main() -> int:
         apply_migrations(conn)
         try:
             _seed_docs(conn, sample)
-            _seed_evidence(conn, evidence_case)  # type: ignore[arg-type]
+            _seed_evidence(conn, evidence_case)
             pages = PageService(conn)
             mining = MiningReadService(conn)
             libraries = LibraryService(conn)
 
             lines: list[str] = []
-            for case in snippet_cases:  # type: ignore[union-attr]
+            for case in snippet_cases:
                 rendered = make_snippet(
                     case["content"],
                     case["query"],
@@ -148,7 +148,7 @@ def main() -> int:
             _write(out_dir, "01-snippet.txt", "\n".join(lines))
 
             lines = []
-            for case in truncate_cases:  # type: ignore[union-attr]
+            for case in truncate_cases:
                 rendered = truncate_material(case["body"], int(case["limit"]))
                 lines.append(f"### {case['id']}")
                 lines.append(f"balanced={fences_balanced(rendered)}")
@@ -198,7 +198,7 @@ def main() -> int:
 
             evidence = mining.pattern_evidence(
                 evidence_case["pattern"],
-                library="docs",  # type: ignore[index]
+                library="docs",
             )
             with (out_dir / "07-evidence.json").open("w", encoding="utf-8") as fh:
                 json.dump(evidence, fh, ensure_ascii=False, indent=2)
@@ -206,20 +206,20 @@ def main() -> int:
             _write(out_dir, "07-evidence.txt", rendered_evidence)
 
             lines = []
-            for case in catalog_cases:  # type: ignore[union-attr]
+            for case in catalog_cases:
                 lines.append(f"### {case['id']}")
                 lines.append(normalize_markdown(case["raw"]))
             _write(out_dir, "08-catalog.txt", "\n".join(lines))
             conn.execute(
                 "UPDATE libraries SET description=? WHERE name='docs'",
-                (catalog_cases[0]["raw"],),  # type: ignore[index]
+                (catalog_cases[0]["raw"],),
             )
             stored = libraries.list_libraries()[0]["description"]
 
             summary = [
                 f"generated_at={datetime.now(UTC).isoformat(timespec='seconds')}",
-                f"snippet_cases={len(snippet_cases)}",  # type: ignore[arg-type]
-                f"truncate_cases={len(truncate_cases)}",  # type: ignore[arg-type]
+                f"snippet_cases={len(snippet_cases)}",
+                f"truncate_cases={len(truncate_cases)}",
                 f"page_chunks={page['chunks']}",
                 f"section_chunks={section['chunks']}",
                 f"window_docs={len(window['docs'])}",

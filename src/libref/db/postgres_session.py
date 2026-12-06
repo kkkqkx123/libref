@@ -172,7 +172,7 @@ class PostgresSession(_StatementMixin):
     dialect: Dialect = PostgresDialect()
 
     def __init__(self, url: str, *, pool_size: int = 8, timeout: float = 10.0) -> None:
-        from psycopg_pool import ConnectionPool  # type: ignore[import-not-found]
+        from psycopg_pool import ConnectionPool
 
         self._guard = threading.RLock()
         self._max_size = pool_size

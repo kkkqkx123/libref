@@ -374,4 +374,4 @@ def register(app, ctx) -> None:
                 }
         return document
 
-    app.openapi = openapi_with_errors  # type: ignore[method-assign]
+    app.openapi = openapi_with_errors

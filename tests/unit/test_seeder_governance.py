@@ -33,7 +33,7 @@ def _llms_handler(request: httpx.Request) -> httpx.Response:
 
 def test_nonsense_urls_filtered(monkeypatch, tmp_path) -> None:
     _SEED_CACHE.clear()
-    seeder = UrlSeeder(_client(_llms_handler), None, cache_ttl_hours=0)  # type: ignore[arg-type]
+    seeder = UrlSeeder(_client(_llms_handler), None, cache_ttl_hours=0)
     result = _run(seeder.discover("https://docs.example.com/"))
     assert result.urls == ["https://docs.example.com/a.html"]
 
@@ -52,7 +52,7 @@ def test_query_scoring_orders_and_filters(monkeypatch, tmp_path) -> None:
             )
         raise AssertionError(request.url.path)
 
-    seeder = UrlSeeder(_client(handler), None, cache_ttl_hours=0)  # type: ignore[arg-type]
+    seeder = UrlSeeder(_client(handler), None, cache_ttl_hours=0)
     ranked = _run(seeder.discover("https://docs.example.com/", query="pip install"))
     assert ranked.urls[0] == "https://docs.example.com/install/pip.html"
     filtered = _run(
@@ -72,7 +72,7 @@ def test_result_cache_avoids_refetch(monkeypatch, tmp_path) -> None:
         return httpx.Response(200, text="- [A](https://docs.example.com/a.html)\n")
 
     client = _client(handler)
-    seeder = UrlSeeder(client, None, cache_ttl_hours=24)  # type: ignore[arg-type]
+    seeder = UrlSeeder(client, None, cache_ttl_hours=24)
     first = _run(seeder.discover("https://docs.example.com/"))
     second = _run(seeder.discover("https://docs.example.com/"))
     assert first.urls == second.urls == ["https://docs.example.com/a.html"]
