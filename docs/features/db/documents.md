@@ -26,10 +26,14 @@
 | url | TEXT NOT NULL | 块地址 |
 | content | TEXT | 正文 |
 | metadata | JSON | 块元数据（分路、组标识、块标识、序号链、关键词、实体等） |
-| sort_order | INTEGER NOT NULL | 页内排序号 |
+| sort_order | INTEGER NOT NULL | 页内排序号（只排序，不唯一） |
+| tenant_id | TEXT NOT NULL DEFAULT 'default' | 租户 |
 | title | TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.title')) STORED | 派生标题 |
 | path | TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.path')) STORED | 派生路径 |
-| UNIQUE(page_id, sort_order) | 唯一键 | 同页排序号唯一 |
+| chunk_id | TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.chunk_id')) STORED | 派生块标识 |
+| chunk_path | TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.chunk_path')) STORED | 派生分路 |
+| source_group_id | TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.source_group_id')) STORED | 派生段落组 |
+| uq_documents_page_chunk | 部分唯一索引 | (page_id, chunk_id)，块标识非空时唯一，重排无需改动唯一键 |
 
 ### documents_fts
 
@@ -80,20 +84,22 @@ END;
 
 | 索引 | 列 |
 |---|---|
-| idx_documents_version | documents(version_id) |
 | idx_documents_page | documents(page_id) |
-| idx_pages_version | pages(version_id) |
+| idx_documents_version_page_sort | documents(version_id, page_id, sort_order) |
 | idx_pages_url | pages(url) |
-| idx_documents_url | documents(url) |
-| idx_documents_group | documents(url, json_extract(metadata, '$.source_group_id')) |
-| idx_documents_chunk_path | documents(version_id, json_extract(metadata, '$.chunk_path')) |
+| idx_documents_url | documents(url, version_id) |
+| idx_documents_group | documents(url, source_group_id) |
+| idx_documents_page_chunk_path | documents(page_id, chunk_path) |
+
+块的分路与段落组是元数据的 STORED 生成列（`chunk_path`、`source_group_id`），
+查询与索引都读列而不读 JSON；`pages(version_id, url)` 的唯一键同时充当版本前缀索引。
 
 ## 写入
 
 单页写入是唯一入口，六种结局（存入、未变、缺席、空、跳过、失败）
 一次提交，返回删除、新增、复用三组增量。
 复用判定键为分路加标题加路径加正文，同内容不同分路互不复用。
-复用行先暂存负排序号避开唯一冲突，再逐行更新；无复用旧行先删。
+复用的旧行直接原地更新排序与元数据（排序号不参与唯一键），无复用旧行先删。
 
 ```sql
 -- 页面行幂等写入
@@ -105,9 +111,6 @@ fetched_at=datetime('now'), content_hash=excluded.content_hash;
 
 -- 无复用旧行删除
 DELETE FROM documents WHERE id IN (...);
-
--- 复用行暂存负排序号
-UPDATE documents SET sort_order=-id WHERE id IN (...);
 
 -- 复用行更新
 UPDATE documents SET url=?, content=?, metadata=?, sort_order=? WHERE id=?;
@@ -145,7 +148,7 @@ WHERE page_id=? ORDER BY sort_order;
 -- 按页加排序范围取窗（分路可选）
 SELECT id, url, content, metadata, sort_order FROM documents
 WHERE page_id=? AND sort_order BETWEEN ? AND ?
-[AND json_extract(metadata, '$.chunk_path')=?] ORDER BY sort_order;
+[AND chunk_path=?] ORDER BY sort_order;
 
 -- 按标识批量取块，返回按输入保序
 SELECT id, library_id, version_id, url, content, metadata, sort_order

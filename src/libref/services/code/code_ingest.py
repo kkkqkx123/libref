@@ -310,7 +310,11 @@ async def _index_repo_inner(
     _check_manifest_identity(ecosystem, library, root)
     n_deps = _persist_repo_deps(conn, library_id, version_id, root)
     counts["manifest_deps"] = n_deps
-    swept_pages = _sweep_source_pages(conn, repo_name, set(live)) if code_search else []
+    swept_pages = (
+        _sweep_source_pages(conn, version_id, repo_name, set(live))
+        if code_search
+        else []
+    )
     removed_ids.extend(swept_pages)
     counts["swept_pages"] = len(swept_pages)
     conn.commit()

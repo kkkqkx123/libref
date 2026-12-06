@@ -63,7 +63,4 @@ def is_embeddable_metadata(meta: dict | None) -> bool:
 
 # SQL form of the same rule, for callers that must filter candidate rows before
 # reading their metadata. Both forms describe one rule and change together.
-EMBEDDABLE_SQL_CONDITION = (
-    "(json_extract(metadata, '$.chunk_path') IS NULL "
-    "OR json_extract(metadata, '$.chunk_path') != 'bm25')"
-)
+EMBEDDABLE_SQL_CONDITION = "(chunk_path IS NULL OR chunk_path != 'bm25')"

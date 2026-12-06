@@ -248,10 +248,6 @@ def _evidence_ref(
     return f"{source_table}:{marker}@{version_id or 0}:{tenant_id or '-'}"
 
 
-def _escape_like(text: str) -> str:
-    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 def _pattern_digest(names: list[str]) -> str:
     from libref.mining import pattern_hash
 
@@ -662,7 +658,7 @@ class GraphView:
         )
 
     def resolve_entity(self, name: str) -> GraphNode | None:
-        """Resolve an exact qualified name, then a unique simple-name suffix."""
+        """Resolve an exact qualified name, then a unique last-segment suffix."""
         text = str(name).strip()
         if not text:
             return None
@@ -680,12 +676,14 @@ class GraphView:
             node = self._api_node(tuple(exact[0]))
             self._add_node(node)
             return node
+        # The suffix branch addresses the stored last segment, so the index answers
+        # it directly instead of scanning every declaration of the version.
         rows = self._conn.execute(
             "SELECT id, qualified_name, kind, file, version_id, line_start, line_end"
             " FROM api_entities"
-            f" WHERE {self._version_sql()} AND qualified_name LIKE ? ESCAPE '\\'{tenant}"
+            f" WHERE {self._version_sql()} AND simple_name = ?{tenant}"
             " ORDER BY qualified_name, id",
-            [*self._version_ids, f"%{_escape_like(text)}", *params],
+            [*self._version_ids, text, *params],
         ).fetchall()
         matches = [
             self._api_node(tuple(row))

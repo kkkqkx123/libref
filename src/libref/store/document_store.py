@@ -169,7 +169,7 @@ class DocumentStore:
             rows = self._conn.execute(
                 "SELECT id, url, content, metadata, sort_order FROM documents "
                 "WHERE page_id=? AND sort_order BETWEEN ? AND ? "
-                "AND json_extract(metadata, '$.chunk_path')=? ORDER BY sort_order",
+                "AND chunk_path=? ORDER BY sort_order",
                 (page_id, sort_order - radius, sort_order + radius, chunk_path),
             ).fetchall()
         return [

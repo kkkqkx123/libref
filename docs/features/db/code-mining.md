@@ -25,9 +25,12 @@
 | param_types | JSON NOT NULL DEFAULT \'[]\' | 参数类型（版本 17 列） |
 | return_type | TEXT NOT NULL DEFAULT \'\' | 返回类型（版本 17 列） |
 | has_doc | INTEGER NOT NULL DEFAULT 0 | 有无文档说明（版本 17 列） |
+| simple_name | TEXT GENERATED ALWAYS AS (...) STORED | 限定名末段，由 `qualified_name` 派生，供末段名解析 |
 | UNIQUE(version_id, qualified_name, kind) | 唯一键 | 同版本同名同类唯一 |
 
-另有 `idx_api_entities_name(qualified_name)`、`idx_api_entities_file(version_id, file)`。
+另有 `idx_api_entities_name(qualified_name)`（限定名精确与批量查）与
+`idx_api_entities_simple_name(version_id, simple_name)`（末段名解析；`simple_name`
+是由限定名生成的 STORED 列）。
 
 ### call_instances
 
@@ -70,7 +73,6 @@
 |---|---|
 | idx_call_instances_callee | callee_entity_id |
 | idx_call_instances_version | (version_id, caller_file) |
-| idx_call_instances_repo | (repo, caller_file) |
 | idx_call_instances_version_callee | (version_id, callee_name) |
 | idx_call_instances_scope | (version_id, caller_file, call_order, start_byte) |
 | idx_call_instances_scope_key | (version_id, scope) |

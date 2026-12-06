@@ -5,15 +5,25 @@ because the driver commits any pending transaction before executing a script.
 A failing step therefore leaves no partial DDL behind and can be replayed.
 
 The chain records both version and name: a database written by a different
-chain is reported instead of being treated as up to date.
+chain is reported instead of being treated as up to date. The single step's
+name carries the digest of its DDL, so editing the schema shape makes an
+already-initialized database fail loudly (it must be rebuilt) rather than
+silently keep the old shape.
 """
 
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 from dataclasses import dataclass
 
 from libref.db.schema import SCHEMA_SQL
+
+
+def _schema_name() -> str:
+    """Step name carrying the DDL digest, so an edited shape is reported, not skipped."""
+    digest = hashlib.sha1(SCHEMA_SQL.encode("utf-8")).hexdigest()[:12]
+    return f"schema-{digest}"
 
 
 @dataclass(frozen=True)
@@ -23,7 +33,7 @@ class Migration:
     sql: str
 
 
-MIGRATIONS: tuple[Migration, ...] = (Migration(0, "schema", SCHEMA_SQL),)
+MIGRATIONS: tuple[Migration, ...] = (Migration(0, _schema_name(), SCHEMA_SQL),)
 
 _MIGRATIONS_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS schema_migrations(

@@ -26,8 +26,8 @@
 
 身份用哈希而不是 JSON 原文：等价序列的序列化写法差异不会再产生重复行，
 跨表（标签、文档覆盖、图查询）由 `mining.pattern_hash` 统一计算。
-索引为 `idx_seq_patterns_weighted(version_id, profile_id, weighted_support DESC)` 与
-`idx_seq_patterns_profile_weighted(profile_id, weighted_support DESC)`。
+索引为 `idx_seq_patterns_support(version_id, profile_id, support DESC)`（图视图按版本取高支持模式）与
+`idx_seq_patterns_profile_weighted(profile_id, weighted_support DESC)`（挖掘读按档案取高加权支持模式）。
 
 ### feature_nodes
 

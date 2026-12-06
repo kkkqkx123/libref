@@ -90,7 +90,9 @@ CREATE TABLE documents(
   tenant_id TEXT NOT NULL DEFAULT 'default',
   title TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.title')) STORED,
   path TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.path')) STORED,
-  chunk_id TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.chunk_id')) STORED
+  chunk_id TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.chunk_id')) STORED,
+  chunk_path TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.chunk_path')) STORED,
+  source_group_id TEXT GENERATED ALWAYS AS (json_extract(metadata, '$.source_group_id')) STORED
 );
 
 CREATE VIRTUAL TABLE documents_fts USING fts5(
@@ -171,6 +173,12 @@ CREATE TABLE api_entities(
   macro_body_hash TEXT NOT NULL DEFAULT '',
   macro_body_signature TEXT NOT NULL DEFAULT '',
   tenant_id TEXT NOT NULL DEFAULT 'default',
+  simple_name TEXT GENERATED ALWAYS AS (
+    CASE WHEN instr(qualified_name, '.') = 0 THEN qualified_name
+         ELSE substr(qualified_name,
+                     length(rtrim(qualified_name, replace(qualified_name, '.', ''))) + 1)
+    END
+  ) STORED,
   UNIQUE(version_id, qualified_name, kind)
 );
 
@@ -724,7 +732,7 @@ QUOTA_TABLES_SQL = """
 CREATE TABLE IF NOT EXISTS quota_policies(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   tenant_id TEXT NOT NULL DEFAULT 'default',
-  principal_id INTEGER,
+  principal_id INTEGER NOT NULL DEFAULT 0,
   resource TEXT NOT NULL,
   limit_value INTEGER NOT NULL,
   window_type TEXT NOT NULL DEFAULT 'hour'
@@ -736,7 +744,7 @@ CREATE INDEX IF NOT EXISTS idx_quota_policies_subject
   ON quota_policies(tenant_id, principal_id, resource);
 CREATE TABLE IF NOT EXISTS usage_counters(
   tenant_id TEXT NOT NULL DEFAULT 'default',
-  principal_id INTEGER,
+  principal_id INTEGER NOT NULL DEFAULT 0,
   resource TEXT NOT NULL,
   period_key TEXT NOT NULL,
   used INTEGER NOT NULL DEFAULT 0,
@@ -760,30 +768,29 @@ CREATE INDEX IF NOT EXISTS idx_quota_events_subject
 
 # ── Query support indexes: identity lookups, ordering and recovery scans ──
 INDEX_SQL = """
+-- URL lookups are always version scoped, so the version travels in the index.
 CREATE INDEX idx_documents_page ON documents(page_id);
-CREATE INDEX idx_documents_url ON documents(url);
+CREATE INDEX idx_documents_url ON documents(url, version_id);
 CREATE INDEX idx_documents_version_page_sort
   ON documents(version_id, page_id, sort_order);
-CREATE INDEX idx_documents_group
-  ON documents(url, json_extract(metadata, '$.source_group_id'));
-CREATE INDEX idx_documents_chunk_path
-  ON documents(version_id, json_extract(metadata, '$.chunk_path'));
+CREATE INDEX idx_documents_group ON documents(url, source_group_id);
+-- Window and page reads address one page and one lane, so page_id leads.
+CREATE INDEX idx_documents_page_chunk_path ON documents(page_id, chunk_path);
 CREATE UNIQUE INDEX uq_documents_page_chunk
   ON documents(page_id, chunk_id)
   WHERE chunk_id IS NOT NULL AND chunk_id <> '';
 
-CREATE INDEX idx_pages_version ON pages(version_id);
 CREATE INDEX idx_pages_url ON pages(url);
 CREATE INDEX idx_versions_library ON versions(library_id);
 CREATE INDEX idx_versions_tenant ON versions(tenant_id, library_id);
 CREATE INDEX idx_libraries_tenant ON libraries(tenant_id, ecosystem, name);
 
 CREATE INDEX idx_api_entities_name ON api_entities(qualified_name);
-CREATE INDEX idx_api_entities_file ON api_entities(version_id, file);
+-- Suffix resolution addresses the last name segment, never the whole path.
+CREATE INDEX idx_api_entities_simple_name ON api_entities(version_id, simple_name);
 
 CREATE INDEX idx_call_instances_callee ON call_instances(callee_entity_id);
 CREATE INDEX idx_call_instances_caller ON call_instances(caller_entity_id);
-CREATE INDEX idx_call_instances_repo ON call_instances(repo, caller_file);
 CREATE INDEX idx_call_instances_version_callee
   ON call_instances(version_id, callee_name);
 CREATE INDEX idx_call_instances_scope
@@ -798,8 +805,8 @@ CREATE INDEX idx_graph_call_callee
 CREATE INDEX idx_call_reviews_status ON call_reviews(status, updated_at);
 
 CREATE INDEX idx_code_sources_version ON code_sources(version_id, enabled);
-CREATE INDEX idx_seq_patterns_weighted
-  ON seq_patterns(version_id, profile_id, weighted_support DESC);
+CREATE INDEX idx_seq_patterns_support
+  ON seq_patterns(version_id, profile_id, support DESC);
 CREATE INDEX idx_seq_patterns_profile_weighted
   ON seq_patterns(profile_id, weighted_support DESC);
 CREATE INDEX idx_feature_nodes_parent
@@ -819,15 +826,9 @@ CREATE INDEX idx_pattern_labels_support
   ON pattern_labels(version_id, profile_id, support DESC);
 CREATE INDEX idx_cluster_labels_version
   ON cluster_labels(version_id, profile_id);
-CREATE INDEX idx_mining_run_stats_version
-  ON mining_run_stats(version_id, fingerprint);
-CREATE INDEX idx_mining_dedup_map_profile
-  ON mining_dedup_map(profile_id, version_id);
 CREATE INDEX idx_import_edges_file ON import_edges(version_id, importer_file);
 CREATE INDEX idx_import_edges_target ON import_edges(version_id, target);
 CREATE INDEX idx_repo_dependencies_version ON repo_dependencies(version_id);
-CREATE INDEX idx_api_export_aliases_version
-  ON api_export_aliases(version_id, tenant_id);
 CREATE INDEX idx_entity_source_bindings_source
   ON entity_source_bindings(source_version_id);
 
@@ -841,17 +842,22 @@ CREATE INDEX idx_doc_pattern_coverage_lookup
   ON doc_pattern_coverage(profile_id, version_id, covered_kind);
 CREATE INDEX idx_graph_pattern_hash
   ON doc_pattern_coverage(version_id, profile_id, pattern_hash);
+-- Document-addressed reads and document deletes never know the profile first.
+CREATE INDEX idx_doc_pattern_coverage_document
+  ON doc_pattern_coverage(document_id);
 CREATE INDEX idx_doc_consistency_lookup
   ON doc_consistency(profile_id, version_id, verdict);
 CREATE INDEX idx_graph_consistency_document
   ON doc_consistency(version_id, profile_id, document_id);
+CREATE INDEX idx_doc_consistency_document_id ON doc_consistency(document_id);
 CREATE INDEX idx_graph_feature_node_path
   ON doc_feature_node_links(version_id, profile_id, node_path);
+CREATE INDEX idx_doc_feature_node_links_document
+  ON doc_feature_node_links(version_id, document_id);
+CREATE INDEX idx_doc_feature_node_links_entity
+  ON doc_feature_node_links(api_entity_id);
 CREATE INDEX idx_doc_snippet_records_status
   ON doc_snippet_records(version_id, parse_status, tenant_id);
-CREATE INDEX idx_doc_snippet_records_source
-  ON doc_snippet_records(version_id, source_key, tenant_id);
-CREATE INDEX idx_doc_link_edges_src ON doc_link_edges(version_id, src_url);
 CREATE INDEX idx_doc_link_edges_dst ON doc_link_edges(version_id, dst_url);
 
 CREATE INDEX idx_jobs_recovery ON jobs(status, heartbeat_at);

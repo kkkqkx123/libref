@@ -3,22 +3,26 @@
 from __future__ import annotations
 
 
-def _sweep_source_pages(conn, repo_name: str, live: set[str]) -> list[int]:
-    """Delete source pages whose files vanished; returns removed document ids."""
+def _sweep_source_pages(
+    conn, version_id: int, repo_name: str, live: set[str]
+) -> list[int]:
+    """Delete source pages of one version whose files vanished; returns removed document ids.
+
+    The version is part of the predicate because one repository is indexed once per
+    version and tenant; a URL prefix alone would reach another version's rows.
+    """
     prefix = f"repo://{repo_name}/"
     rows = conn.execute(
-        "SELECT id, url FROM pages WHERE url LIKE ? ESCAPE '\\'",
-        (prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%",),
+        "SELECT id, url FROM pages WHERE version_id=? AND url LIKE ? ESCAPE '\\'",
+        (
+            int(version_id),
+            prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%",
+        ),
     ).fetchall()
     removed: list[int] = []
     for page_id, url in rows:
         rel = str(url)[len(prefix) :]
         if rel in live:
-            continue
-        row = conn.execute(
-            "SELECT version_id FROM pages WHERE id=?", (page_id,)
-        ).fetchone()
-        if row is None:
             continue
         docs = conn.execute(
             "SELECT id FROM documents WHERE page_id=?", (page_id,)

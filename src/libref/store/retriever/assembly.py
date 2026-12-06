@@ -222,7 +222,7 @@ class Assembly:
                 int(r[0]): (int(r[1]), int(r[2]), str(r[3] or "embedding"))
                 for r in self._conn.execute(
                     f"SELECT d.id, d.page_id, d.sort_order,"
-                    f" COALESCE(json_extract(d.metadata, '$.chunk_path'), 'embedding')"
+                    f" COALESCE(d.chunk_path, 'embedding')"
                     f" FROM documents d WHERE d.id IN ({','.join('?' for _ in results)})",
                     [r["id"] for r in results],
                 ).fetchall()
@@ -239,7 +239,7 @@ class Assembly:
                 rows = self._conn.execute(
                     "SELECT id, url, content, metadata, sort_order FROM documents "
                     "WHERE page_id=? AND sort_order BETWEEN ? AND ? "
-                    f"AND COALESCE(json_extract(metadata, '$.chunk_path'), 'embedding') IN ({marks}) "
+                    f"AND COALESCE(chunk_path, 'embedding') IN ({marks}) "
                     "ORDER BY sort_order",
                     (page_id, lo, hi, *sorted(lanes)),
                 ).fetchall()

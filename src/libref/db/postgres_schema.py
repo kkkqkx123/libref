@@ -88,6 +88,8 @@ CREATE TABLE IF NOT EXISTS documents(
   title TEXT GENERATED ALWAYS AS ((metadata->>'title')) STORED,
   path TEXT GENERATED ALWAYS AS ((metadata->>'path')) STORED,
   chunk_id TEXT GENERATED ALWAYS AS ((metadata->>'chunk_id')) STORED,
+  chunk_path TEXT GENERATED ALWAYS AS ((metadata->>'chunk_path')) STORED,
+  source_group_id TEXT GENERATED ALWAYS AS ((metadata->>'source_group_id')) STORED,
   content_tsv TSVECTOR GENERATED ALWAYS AS (
     setweight(to_tsvector('english', coalesce(metadata->>'title', '')), 'A')
     || setweight(to_tsvector('english', coalesce(content, '')), 'B')
@@ -147,6 +149,8 @@ CREATE TABLE IF NOT EXISTS api_entities(
   macro_body_hash TEXT NOT NULL DEFAULT '',
   macro_body_signature TEXT NOT NULL DEFAULT '',
   tenant_id TEXT NOT NULL DEFAULT 'default',
+  simple_name TEXT GENERATED ALWAYS AS (
+    regexp_replace(qualified_name, '^.*[.]', '')) STORED,
   UNIQUE(version_id, qualified_name, kind)
 );
 
@@ -696,7 +700,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_tenant ON audit_log(tenant_id, id);
 CREATE TABLE IF NOT EXISTS quota_policies(
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id TEXT NOT NULL DEFAULT 'default',
-  principal_id BIGINT,
+  principal_id BIGINT NOT NULL DEFAULT 0,
   resource TEXT NOT NULL,
   limit_value INTEGER NOT NULL,
   window_type TEXT NOT NULL DEFAULT 'hour'
@@ -710,7 +714,7 @@ CREATE INDEX IF NOT EXISTS idx_quota_policies_subject
 
 CREATE TABLE IF NOT EXISTS usage_counters(
   tenant_id TEXT NOT NULL DEFAULT 'default',
-  principal_id BIGINT,
+  principal_id BIGINT NOT NULL DEFAULT 0,
   resource TEXT NOT NULL,
   period_key TEXT NOT NULL,
   used INTEGER NOT NULL DEFAULT 0,
@@ -735,22 +739,20 @@ CREATE INDEX IF NOT EXISTS idx_quota_events_subject
 
 CREATE INDEX IF NOT EXISTS idx_documents_page ON documents(page_id);
 
-CREATE INDEX IF NOT EXISTS idx_documents_url ON documents(url);
+CREATE INDEX IF NOT EXISTS idx_documents_url ON documents(url, version_id);
 
 CREATE INDEX IF NOT EXISTS idx_documents_version_page_sort
   ON documents(version_id, page_id, sort_order);
 
 CREATE INDEX IF NOT EXISTS idx_documents_group
-  ON documents(url, (metadata->>'source_group_id'));
+  ON documents(url, source_group_id);
 
-CREATE INDEX IF NOT EXISTS idx_documents_chunk_path
-  ON documents(version_id, (metadata->>'chunk_path'));
+CREATE INDEX IF NOT EXISTS idx_documents_page_chunk_path
+  ON documents(page_id, chunk_path);
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_page_chunk
   ON documents(page_id, chunk_id)
   WHERE chunk_id IS NOT NULL AND chunk_id <> '';
-
-CREATE INDEX IF NOT EXISTS idx_pages_version ON pages(version_id);
 
 CREATE INDEX IF NOT EXISTS idx_pages_url ON pages(url);
 
@@ -762,13 +764,11 @@ CREATE INDEX IF NOT EXISTS idx_libraries_tenant ON libraries(tenant_id, ecosyste
 
 CREATE INDEX IF NOT EXISTS idx_api_entities_name ON api_entities(qualified_name);
 
-CREATE INDEX IF NOT EXISTS idx_api_entities_file ON api_entities(version_id, file);
+CREATE INDEX IF NOT EXISTS idx_api_entities_simple_name ON api_entities(version_id, simple_name);
 
 CREATE INDEX IF NOT EXISTS idx_call_instances_callee ON call_instances(callee_entity_id);
 
 CREATE INDEX IF NOT EXISTS idx_call_instances_caller ON call_instances(caller_entity_id);
-
-CREATE INDEX IF NOT EXISTS idx_call_instances_repo ON call_instances(repo, caller_file);
 
 CREATE INDEX IF NOT EXISTS idx_call_instances_version_callee
   ON call_instances(version_id, callee_name);
@@ -792,8 +792,8 @@ CREATE INDEX IF NOT EXISTS idx_call_reviews_status ON call_reviews(status, updat
 
 CREATE INDEX IF NOT EXISTS idx_code_sources_version ON code_sources(version_id, enabled);
 
-CREATE INDEX IF NOT EXISTS idx_seq_patterns_weighted
-  ON seq_patterns(version_id, profile_id, weighted_support DESC);
+CREATE INDEX IF NOT EXISTS idx_seq_patterns_support
+  ON seq_patterns(version_id, profile_id, support DESC);
 
 CREATE INDEX IF NOT EXISTS idx_seq_patterns_profile_weighted
   ON seq_patterns(profile_id, weighted_support DESC);
@@ -824,20 +824,11 @@ CREATE INDEX IF NOT EXISTS idx_pattern_labels_support
 CREATE INDEX IF NOT EXISTS idx_cluster_labels_version
   ON cluster_labels(version_id, profile_id);
 
-CREATE INDEX IF NOT EXISTS idx_mining_run_stats_version
-  ON mining_run_stats(version_id, fingerprint);
-
-CREATE INDEX IF NOT EXISTS idx_mining_dedup_map_profile
-  ON mining_dedup_map(profile_id, version_id);
-
 CREATE INDEX IF NOT EXISTS idx_import_edges_file ON import_edges(version_id, importer_file);
 
 CREATE INDEX IF NOT EXISTS idx_import_edges_target ON import_edges(version_id, target);
 
 CREATE INDEX IF NOT EXISTS idx_repo_dependencies_version ON repo_dependencies(version_id);
-
-CREATE INDEX IF NOT EXISTS idx_api_export_aliases_version
-  ON api_export_aliases(version_id, tenant_id);
 
 CREATE INDEX IF NOT EXISTS idx_entity_source_bindings_source
   ON entity_source_bindings(source_version_id);
@@ -858,22 +849,28 @@ CREATE INDEX IF NOT EXISTS idx_doc_pattern_coverage_lookup
 CREATE INDEX IF NOT EXISTS idx_graph_pattern_hash
   ON doc_pattern_coverage(version_id, profile_id, pattern_hash);
 
+CREATE INDEX IF NOT EXISTS idx_doc_pattern_coverage_document
+  ON doc_pattern_coverage(document_id);
+
 CREATE INDEX IF NOT EXISTS idx_doc_consistency_lookup
   ON doc_consistency(profile_id, version_id, verdict);
 
 CREATE INDEX IF NOT EXISTS idx_graph_consistency_document
   ON doc_consistency(version_id, profile_id, document_id);
 
+CREATE INDEX IF NOT EXISTS idx_doc_consistency_document_id ON doc_consistency(document_id);
+
 CREATE INDEX IF NOT EXISTS idx_graph_feature_node_path
   ON doc_feature_node_links(version_id, profile_id, node_path);
 
+CREATE INDEX IF NOT EXISTS idx_doc_feature_node_links_document
+  ON doc_feature_node_links(version_id, document_id);
+
+CREATE INDEX IF NOT EXISTS idx_doc_feature_node_links_entity
+  ON doc_feature_node_links(api_entity_id);
+
 CREATE INDEX IF NOT EXISTS idx_doc_snippet_records_status
   ON doc_snippet_records(version_id, parse_status, tenant_id);
-
-CREATE INDEX IF NOT EXISTS idx_doc_snippet_records_source
-  ON doc_snippet_records(version_id, source_key, tenant_id);
-
-CREATE INDEX IF NOT EXISTS idx_doc_link_edges_src ON doc_link_edges(version_id, src_url);
 
 CREATE INDEX IF NOT EXISTS idx_doc_link_edges_dst ON doc_link_edges(version_id, dst_url);
 

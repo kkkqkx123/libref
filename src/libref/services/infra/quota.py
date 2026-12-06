@@ -166,9 +166,8 @@ def _db_policy(
 ) -> tuple[int, str] | None:
     row = conn.execute(
         "SELECT limit_value, window_type FROM quota_policies"
-        " WHERE tenant_id=? AND principal_id=? AND resource=?"
-        " ORDER BY principal_id=? DESC LIMIT 1",
-        (tenant_id, subject, resource, TENANT_DEFAULT_SUBJECT),
+        " WHERE tenant_id=? AND principal_id=? AND resource=?",
+        (tenant_id, subject, resource),
     ).fetchone()
     if row is None:
         return None

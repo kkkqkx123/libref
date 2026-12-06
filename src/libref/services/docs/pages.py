@@ -213,8 +213,7 @@ class PageService:
             "JOIN versions v ON v.id = p.version_id "
             "JOIN libraries l ON l.id = v.library_id "
             "LEFT JOIN documents d ON d.page_id = p.id "
-            "AND (json_extract(d.metadata, '$.chunk_path') IS NULL "
-            "OR json_extract(d.metadata, '$.chunk_path') != 'bm25') "
+            "AND (d.chunk_path IS NULL OR d.chunk_path != 'bm25') "
             f"WHERE {' AND '.join(filters)}{extra} ORDER BY d.sort_order{tail}",
             params + extra_params,
         ).fetchall()
@@ -342,7 +341,7 @@ class PageService:
         """Fetch a whole source group to trace a sub-block back to its section."""
         if not _version_visible(self._conn, library, version, ecosystem, tenant_id):
             return None
-        filters = ["d.url = ?", "json_extract(d.metadata, '$.source_group_id') = ?"]
+        filters = ["d.url = ?", "d.source_group_id = ?"]
         params: list[Any] = [url, source_group_id]
         if library is not None:
             filters.append("l.name = ?")
@@ -353,10 +352,7 @@ class PageService:
         if version is not None:
             filters.append("v.version = ?")
             params.append(version)
-        filters.append(
-            "(json_extract(d.metadata, '$.chunk_path') IS NULL"
-            " OR json_extract(d.metadata, '$.chunk_path') != 'bm25')"
-        )
+        filters.append("(d.chunk_path IS NULL OR d.chunk_path != 'bm25')")
         extra, extra_params = _tenant_extra(
             self._conn,
             tenant_id,

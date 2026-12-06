@@ -330,7 +330,7 @@ def main() -> int:
         (pid,),
     )
     conn.commit()
-    swept = _sweep_source_pages(conn, "custom/docs/1.0", {"new.py"})
+    swept = _sweep_source_pages(conn, 1, "custom/docs/1.0", {"new.py"})
     conn.commit()
     left = conn.execute(
         "SELECT count(*) FROM pages WHERE url LIKE 'repo://%'"
