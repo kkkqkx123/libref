@@ -73,8 +73,11 @@ class _JsonFormatter(logging.Formatter):
             )
 
 
+_managed_handlers: list[logging.Handler] = []
+
+
 def _our_handlers() -> list[logging.Handler]:
-    return [h for h in logging.root.handlers if getattr(h, "libref_managed", False)]
+    return list(_managed_handlers)
 
 
 def setup_logging(settings) -> None:
@@ -95,13 +98,14 @@ def setup_logging(settings) -> None:
                 handler.close()
             except Exception:  # noqa: BLE001, S112 — failing to clean up old output does not block
                 continue
+        _managed_handlers.clear()
         formatter: logging.Formatter = (
             _JsonFormatter() if use_json else _text_formatter()
         )
         stream = logging.StreamHandler(sys.stderr)
         stream.setFormatter(formatter)
-        stream.libref_managed = True  # type: ignore[attr-defined]
         logging.root.addHandler(stream)
+        _managed_handlers.append(stream)
         if log_file is not None:
             try:
                 path = Path(log_file).expanduser()
@@ -112,8 +116,8 @@ def setup_logging(settings) -> None:
                     path, maxBytes=5 * 1024 * 1024, backupCount=1, encoding="utf-8"
                 )
                 file_handler.setFormatter(formatter)
-                file_handler.libref_managed = True  # type: ignore[attr-defined]
                 logging.root.addHandler(file_handler)
+                _managed_handlers.append(file_handler)
             except OSError:
                 logging.getLogger(__name__).warning("log file unavailable, stderr only")
         logging.root.setLevel(level)

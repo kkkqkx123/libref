@@ -158,17 +158,15 @@ class HealthReader:
         else:
             health["target_status"] = {}
             health["prefix_candidate_rate"] = 0.0
-        health.setdefault(
-            "macro_coverage",
-            {
-                "macro": 0,
-                "total": 0,
-                "ratio": 0.0,
-                "by_file": [],
-                "by_language": {},
-                "branch_interval": {"lower": None, "upper": None},
-            },
-        )
+        coverage: dict[str, Any] = {
+            "macro": 0,
+            "total": 0,
+            "ratio": 0.0,
+            "by_file": [],
+            "by_language": {},
+            "branch_interval": {"lower": None, "upper": None},
+        }
+        health["macro_coverage"] = coverage
         if sources:
             marks = ",".join("?" for _ in sources)
             rows = self._conn.execute(
@@ -224,41 +222,41 @@ class HealthReader:
                         }
                     )
             target_calls = sum(health.get("target_status", {}).values())
-            health["macro_coverage"] = {
-                "macro": macro,
-                "total": total,
-                "ratio": round(macro / total, 4) if total else 0.0,
-                "macro_calls": macro_calls,
-                "target_calls": target_calls,
-                "target_macro_ratio": (
-                    round(macro_calls / target_calls, 4) if target_calls else 0.0
-                ),
-                "target_macro_definitions": len(macro_entities),
-                "covered_macro_definitions": len(covered),
-                "definition_coverage": (
-                    round(len(covered) / len(macro_entities), 4)
-                    if macro_entities
-                    else 0.0
-                ),
-                "resolved_macro_calls": resolved_macro_calls,
-                "macro_resolution_ratio": (
-                    round(resolved_macro_calls / macro_calls, 4) if macro_calls else 0.0
-                ),
-                "confidence": confidence,
-                "unresolved_macro_calls": sum(item["calls"] for item in unresolved),
-                "unresolved": unresolved,
-            }
-        health["macro_coverage"].setdefault("by_file", [])
-        health["macro_coverage"]["by_language"] = self._macro_coverage_groups(
-            vids, sorted(sources)
-        )
-        health["macro_coverage"]["branch_interval"] = self._macro_branch_interval(
-            vids, sorted(sources)
-        )
-        health["macro_coverage"]["limited"] = (
-            health["macro_coverage"]["ratio"]
+            coverage.update(
+                {
+                    "macro": macro,
+                    "total": total,
+                    "ratio": round(macro / total, 4) if total else 0.0,
+                    "macro_calls": macro_calls,
+                    "target_calls": target_calls,
+                    "target_macro_ratio": (
+                        round(macro_calls / target_calls, 4) if target_calls else 0.0
+                    ),
+                    "target_macro_definitions": len(macro_entities),
+                    "covered_macro_definitions": len(covered),
+                    "definition_coverage": (
+                        round(len(covered) / len(macro_entities), 4)
+                        if macro_entities
+                        else 0.0
+                    ),
+                    "resolved_macro_calls": resolved_macro_calls,
+                    "macro_resolution_ratio": (
+                        round(resolved_macro_calls / macro_calls, 4)
+                        if macro_calls
+                        else 0.0
+                    ),
+                    "confidence": confidence,
+                    "unresolved_macro_calls": sum(item["calls"] for item in unresolved),
+                    "unresolved": unresolved,
+                }
+            )
+        coverage.setdefault("by_file", [])
+        coverage["by_language"] = self._macro_coverage_groups(vids, sorted(sources))
+        coverage["branch_interval"] = self._macro_branch_interval(vids, sorted(sources))
+        coverage["limited"] = (
+            coverage["ratio"]
             < float(_setting(self._settings, "macro_coverage_warn_ratio"))
-            if health["macro_coverage"]["total"]
+            if coverage["total"]
             else None
         )
         health["parse_rates"] = self._parse_rates(vids)

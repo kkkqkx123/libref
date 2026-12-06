@@ -8,6 +8,7 @@ when the input carries no signal.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any
 
 from libref.mining.idiom import mask_arg
@@ -28,6 +29,14 @@ __all__ = [
     "select_facets",
     "split_shape_value",
 ]
+
+
+@dataclass
+class _Bucket:
+    """Call count plus the scopes that produced it."""
+
+    calls: int = 0
+    scopes: set[str] = field(default_factory=set)
 
 
 class FacetList(list):
@@ -212,18 +221,18 @@ def aggregate_facets(
     deterministic by call count then value; rejected candidates are counted
     separately in the returned drop count.
     """
-    counts: dict[tuple[str, str], list[Any]] = {}
+    counts: dict[tuple[str, str], _Bucket] = {}
 
     def _bump(facet: str, value: str, scope: str) -> None:
         if not value:
             return
         slot = counts.get((facet, value))
         if slot is None:
-            slot = [0, set()]
+            slot = _Bucket()
             counts[(facet, value)] = slot
-        slot[0] += 1
+        slot.calls += 1
         if scope:
-            slot[1].add(scope)
+            slot.scopes.add(scope)
 
     by_scope: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
@@ -250,8 +259,13 @@ def aggregate_facets(
             for target, checker in _guard_checks(ordered, guard_max_line_distance):
                 _bump(FACET_GUARD, f"{target}@checked:{checker}", scope)
     base = [
-        {"facet": facet, "value": value, "calls": calls, "scopes": len(scopes)}
-        for (facet, value), (calls, scopes) in counts.items()
+        {
+            "facet": facet,
+            "value": value,
+            "calls": bucket.calls,
+            "scopes": len(bucket.scopes),
+        }
+        for (facet, value), bucket in counts.items()
     ]
     combos = expand_candidates(rows, budget=candidate_budget)
     combo_dropped = int(getattr(combos, "dropped", 0))
@@ -273,7 +287,7 @@ def expand_candidates(rows: list[dict[str, Any]], *, budget: int = 500) -> Facet
             if str(row.get("callee") or ""):
                 grouped_total += 1
         return FacetList([], dropped=grouped_total)
-    grouped: dict[tuple[str, str, str], list[Any]] = {}
+    grouped: dict[tuple[str, str, str], _Bucket] = {}
     for row in rows:
         callee = str(row.get("callee") or "")
         if not callee:
@@ -283,23 +297,21 @@ def expand_candidates(rows: list[dict[str, Any]], *, budget: int = 500) -> Facet
         key = (callee, masked, relation)
         slot = grouped.get(key)
         if slot is None:
-            slot = [0, set()]
+            slot = _Bucket()
             grouped[key] = slot
-        slot[0] += 1
+        slot.calls += 1
         scope = str(row.get("scope") or "")
         if scope:
-            slot[1].add(scope)
-    ordered = sorted(
-        grouped.items(), key=lambda kv: (-int(kv[1][0]), kv[0][1], kv[0][2])
-    )
+            slot.scopes.add(scope)
+    ordered = sorted(grouped.items(), key=lambda kv: (-kv[1].calls, kv[0][1], kv[0][2]))
     out = []
-    for (callee, masked, relation), (calls, scopes) in ordered[: max(budget, 0)]:
+    for (callee, masked, relation), bucket in ordered[: max(budget, 0)]:
         out.append(
             {
                 "facet": FACET_COMBO,
                 "value": f"{masked}@{relation}",
-                "calls": int(calls),
-                "scopes": len(scopes),
+                "calls": bucket.calls,
+                "scopes": len(bucket.scopes),
             }
         )
     return FacetList(out, dropped=max(0, len(grouped) - len(out)))

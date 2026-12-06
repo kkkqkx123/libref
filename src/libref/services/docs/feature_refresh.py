@@ -796,7 +796,7 @@ def refresh_doc_features(
             counts["nodes"] = _write_feature_node_links(
                 conn, library_id, version_id, profile_id, node_links, tenant_id
             )
-            patterns = [
+            patterns: list[dict[str, Any]] = [
                 {
                     "pattern": json.loads(row[0]) if row[0] else [],
                     "support": int(row[1] or 0),

@@ -58,9 +58,9 @@ def _doc_envelope(
     return head + "\n" + "\n".join(units) + "\n</doc>"
 
 
-def _parse_meta(raw: object) -> dict[str, Any]:
+def _parse_meta(raw: str | None) -> dict[str, Any]:
     try:
-        return json.loads(raw) if raw else {}  # type: ignore[arg-type]
+        return json.loads(raw) if raw else {}
     except ValueError:
         return {}
 

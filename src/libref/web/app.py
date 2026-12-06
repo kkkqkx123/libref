@@ -63,8 +63,7 @@ def build_web_app(
                 )
         yield
         try:
-            session = context.connect() if context is not None else None
-            manager = session and context.job_manager
+            manager = context.job_manager if context is not None else None
             drain(manager, timeout=float(getattr(settings, "drain_timeout", 30.0)))
         except Exception:
             logging.getLogger(__name__).debug("drain on shutdown failed", exc_info=True)

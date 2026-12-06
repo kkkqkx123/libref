@@ -230,7 +230,7 @@ class FeatureReader:
         for cid, member, size, rep in rows:
             slot = grouped.get(int(cid))
             if slot is None:
-                slot = {
+                slot: dict[str, Any] = {
                     "cluster_id": int(cid),
                     "members": [],
                     "size": int(size),

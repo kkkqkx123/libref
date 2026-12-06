@@ -5,7 +5,18 @@ Pure in-memory algorithm; persistence is orchestrated by services.
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 __all__ = ["build_feature_tree"]
+
+
+class _Node(TypedDict):
+    path: str
+    parent: str
+    depth: int
+    kind: str
+    calls: int
+    scopes: set[str]
 
 
 def build_feature_tree(
@@ -28,7 +39,7 @@ def build_feature_tree(
             continue
         leaf_calls[name] = leaf_calls.get(name, 0) + 1
         leaf_scopes.setdefault(name, set()).add(scope)
-    nodes: dict[str, dict] = {}
+    nodes: dict[str, _Node] = {}
     for name in sorted(leaf_calls):
         chain = _ownership_chain(name, ownership)
         if chain is None:
@@ -38,7 +49,7 @@ def build_feature_tree(
             slot = nodes.get(path)
             if slot is None:
                 parent = chain[depth - 2] if depth >= 2 else ""
-                slot = {
+                slot: _Node = {
                     "path": path,
                     "parent": parent,
                     "depth": depth,
@@ -51,7 +62,7 @@ def build_feature_tree(
                 nodes[path] = slot
             slot["calls"] += leaf_calls[name]
             slot["scopes"] |= leaf_scopes[name]
-    out = []
+    out: list[dict] = []
     for path in sorted(nodes):
         slot = nodes[path]
         out.append(

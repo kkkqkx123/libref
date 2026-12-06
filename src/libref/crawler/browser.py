@@ -46,7 +46,7 @@ _OVERLAY_REMOVAL_JS = """() => {
 
 def is_playwright_available() -> bool:
     try:
-        import playwright  # type: ignore[import-not-found]  # noqa: F401
+        import playwright  # ty: ignore[import-not-found]  # noqa: F401
     except ImportError:
         return False
     return True
@@ -58,7 +58,7 @@ async def render_html(
     """Render the page and return its HTML; return None when not installed or on failure, and the caller records a skip."""
     global _browser, _context, _lock, _pages_since_recycle
     try:
-        from playwright.async_api import async_playwright  # type: ignore[import-not-found]
+        from playwright.async_api import async_playwright  # ty: ignore[import-not-found]
     except ImportError:
         return None
     try:

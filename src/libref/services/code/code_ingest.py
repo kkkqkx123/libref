@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -50,7 +50,7 @@ __all__ = [
 
 
 @asynccontextmanager
-async def _client(settings) -> AsyncIterator[httpx.AsyncClient]:
+async def _client(settings) -> AsyncGenerator[httpx.AsyncClient]:
     from libref.crawler.http import build_async_client
 
     async with build_async_client(settings) as client:

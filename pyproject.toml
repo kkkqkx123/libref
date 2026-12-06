@@ -74,6 +74,10 @@ src = ["src", "tests", "librefctl/src"]
 # RUF059 是 _req_bundle 四元组解包的占位变量，按端点取用子集。
 "src/libref/web/**" = ["B008", "RUF059"]
 
+[tool.ty.src]
+# Type checking mirrors the lint scope: first-party packages only.
+include = ["src", "librefctl/src"]
+
 [tool.uv.workspace]
 members = [
     "librefctl",
@@ -93,6 +97,7 @@ dev = [
     "numpy>=2.5.4",
     "pytest>=8",
     "ruff>=0.17,<0.18",
+    "ty>=1.2.0",
     "types-jsonschema>=4.26.0.20261006",
 ]
 

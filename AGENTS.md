@@ -48,7 +48,7 @@ global installs.
 uv sync                    # create/sync .venv from uv.lock (includes dev group)
 uv add <pkg>               # add a runtime dependency (updates pyproject + uv.lock)
 uv add --optional browser <pkg>  # optional extra (e.g. playwright)
-uv run <cmd>               # run anything inside .venv (pytest, python, ruff, mypy)
+uv run <cmd>               # run anything inside .venv (pytest, python, ruff, ty)
 ```
 
 - The venv lives at project root `.venv/` (created by `uv sync`). Never activate
@@ -93,7 +93,7 @@ mining ──────┘       llm (transport leaf over httpx; consumed via 
 uv run pytest              # full test suite (minimum check before submit)
 uv run ruff check src tests librefctl/src  # lint
 uv run ruff format --check src tests librefctl/src  # format check
-uv run mypy src librefctl/src  # type check
+uv run ty check            # type check
 ```
 
 Consolidate verification into as few runs as possible. When filtering long build

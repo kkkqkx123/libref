@@ -64,7 +64,7 @@ ALL_CODES: tuple[ErrorCode, ...] = (
 # Codes a headless caller (MCP tool, CLI command) may see. The HTTP-only
 # variants below collapse onto these so a caller learns the field, not the
 # surface that rejected it.
-COARSE_CODES: frozenset[str] = frozenset(
+COARSE_CODES: frozenset[ErrorCode] = frozenset(
     {
         "invalid_argument",
         "unauthorized",
@@ -138,7 +138,7 @@ _USAGE_CODES: frozenset[str] = frozenset(
 def coarse(code: str) -> ErrorCode:
     """Narrow an HTTP-only variant to the code a headless caller understands."""
     if code in COARSE_CODES:
-        return code  # type: ignore[return-value]
+        return code
     return _VARIANTS.get(code, ("unavailable", None))[0]
 
 

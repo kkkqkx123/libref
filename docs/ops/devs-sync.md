@@ -107,7 +107,7 @@ ssh devs "export PATH=\$HOME/.local/bin:\$PATH && cd /data/kkkqkx/libref/repo \
 
 ```bash
 uv run ruff check src tests librefctl/src
-uv run mypy src librefctl/src
+uv run ty check
 uv run pytest -m unit -q
 uv run pytest -m integration -q
 uv run pytest -q          # 全量；e2e 默认跳过，requires_qdrant / requires_simvec 需现场自备服务或产物

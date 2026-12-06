@@ -881,88 +881,98 @@ class ImportEdgeRow(ContractModel):
     kind: str
 
 
-class InsightEnvelope[ItemT](Envelope[ItemT]):
-    view: str
+class InsightEnvelope[ItemT, ViewT: str](Envelope[ItemT]):
+    view: ViewT
 
 
-class ApiRankInsightResponse(InsightEnvelope[ApiRankRow]):
-    view: Literal["usage", "related", "common"]
+class ApiRankInsightResponse(
+    InsightEnvelope[ApiRankRow, Literal["usage", "related", "common"]]
+): ...
 
 
-class ApiArgInsightResponse(InsightEnvelope[ApiArgRow]):
-    view: Literal["args"]
+class ApiArgInsightResponse(InsightEnvelope[ApiArgRow, Literal["args"]]): ...
 
 
-class PatternListInsightResponse(InsightEnvelope[PatternRow]):
-    view: Literal["patterns"]
+class PatternListInsightResponse(InsightEnvelope[PatternRow, Literal["patterns"]]): ...
 
 
-class PatternEvidenceInsightResponse(InsightEnvelope[EvidenceRow]):
-    view: Literal["evidence"]
+class PatternEvidenceInsightResponse(
+    InsightEnvelope[EvidenceRow, Literal["evidence"]]
+): ...
 
 
-class PatternTreeInsightResponse(InsightEnvelope[FeatureNodeRow]):
-    view: Literal["tree"]
+class PatternTreeInsightResponse(InsightEnvelope[FeatureNodeRow, Literal["tree"]]): ...
 
 
-class PatternClusterInsightResponse(InsightEnvelope[ClusterRow]):
-    view: Literal["clusters"]
+class PatternClusterInsightResponse(
+    InsightEnvelope[ClusterRow, Literal["clusters"]]
+): ...
 
 
-class PatternHealthInsightResponse(InsightEnvelope[PatternHealthRow]):
-    view: Literal["health"]
+class PatternHealthInsightResponse(
+    InsightEnvelope[PatternHealthRow, Literal["health"]]
+): ...
 
 
-class PatternDiagnosticsInsightResponse(InsightEnvelope[MiningDiagnosticsRow]):
-    view: Literal["diagnostics"]
+class PatternDiagnosticsInsightResponse(
+    InsightEnvelope[MiningDiagnosticsRow, Literal["diagnostics"]]
+): ...
 
 
-class PatternLabelInsightResponse(InsightEnvelope[PatternLabelRow]):
-    view: Literal["labels"]
+class PatternLabelInsightResponse(
+    InsightEnvelope[PatternLabelRow, Literal["labels"]]
+): ...
 
 
-class PatternSnippetInsightResponse(InsightEnvelope[PatternSnippetRow]):
-    view: Literal["snippets"]
+class PatternSnippetInsightResponse(
+    InsightEnvelope[PatternSnippetRow, Literal["snippets"]]
+): ...
 
 
-class PatternFacetInsightResponse(InsightEnvelope[FacetRow]):
-    view: Literal["facets"]
+class PatternFacetInsightResponse(InsightEnvelope[FacetRow, Literal["facets"]]): ...
 
 
-class PatternFacetMetricsInsightResponse(InsightEnvelope[FacetMetricsRow]):
-    view: Literal["facet_metrics"]
+class PatternFacetMetricsInsightResponse(
+    InsightEnvelope[FacetMetricsRow, Literal["facet_metrics"]]
+): ...
 
 
-class PatternFeatureSummaryInsightResponse(InsightEnvelope[FeatureSummaryRow]):
-    view: Literal["feature_summary"]
+class PatternFeatureSummaryInsightResponse(
+    InsightEnvelope[FeatureSummaryRow, Literal["feature_summary"]]
+): ...
 
 
-class PatternClusterLabelInsightResponse(InsightEnvelope[ClusterLabelRow]):
-    view: Literal["cluster_labels"]
+class PatternClusterLabelInsightResponse(
+    InsightEnvelope[ClusterLabelRow, Literal["cluster_labels"]]
+): ...
 
 
-class PatternDriftInsightResponse(InsightEnvelope[DriftRow]):
-    view: Literal["drift"]
+class PatternDriftInsightResponse(InsightEnvelope[DriftRow, Literal["drift"]]): ...
 
 
-class DocInsightResponse(InsightEnvelope[dict[str, JsonValue]]):
-    view: Literal["features", "links", "coverage", "consistency"]
+class DocInsightResponse(
+    InsightEnvelope[
+        dict[str, JsonValue], Literal["features", "links", "coverage", "consistency"]
+    ]
+): ...
 
 
-class SymbolInsightResponse(InsightEnvelope[SymbolRow]):
-    view: Literal["detail", "file", "children"]
+class SymbolInsightResponse(
+    InsightEnvelope[SymbolRow, Literal["detail", "file", "children"]]
+): ...
 
 
-class SignatureInsightResponse(InsightEnvelope[SignatureRow]):
-    view: Literal["signature"]
+class SignatureInsightResponse(InsightEnvelope[SignatureRow, Literal["signature"]]): ...
 
 
-class CallInsightResponse(InsightEnvelope[CallRow]):
-    view: Literal["callee", "caller", "file"]
+class CallInsightResponse(
+    InsightEnvelope[CallRow, Literal["callee", "caller", "file"]]
+): ...
 
 
-class ImportInsightResponse(InsightEnvelope[ImportEdgeRow]):
-    view: Literal["importers", "imports"]
+class ImportInsightResponse(
+    InsightEnvelope[ImportEdgeRow, Literal["importers", "imports"]]
+): ...
 
 
 ApiInsightResult = ApiRankInsightResponse | ApiArgInsightResponse

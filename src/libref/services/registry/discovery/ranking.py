@@ -62,10 +62,10 @@ def _annotate(rows: list[dict]) -> list[dict]:
     return rows
 
 
-def _popularity(value: object) -> float:
+def _popularity(value: float | str | None) -> float:
     try:
-        return float(value)  # type: ignore[arg-type]
-    except TypeError, ValueError:
+        return float(value) if value is not None else 0.0
+    except ValueError:
         return 0.0
 
 

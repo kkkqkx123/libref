@@ -37,7 +37,7 @@ def cmd_smoke(args: argparse.Namespace) -> int:
 
     from libref.services.docs.ingest import IngestService
 
-    pages = {
+    pages: dict[str, tuple[str, str]] = {
         "/sitemap.xml": (
             (
                 '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -56,30 +56,32 @@ def cmd_smoke(args: argparse.Namespace) -> int:
     }
 
     class Handler(SimpleHTTPRequestHandler):
-        def log_message(self, *a):
-            pass
+        base = ""
 
-        def do_GET(self):
-            body, ctype = pages.get(self.path, (None, None))
-            if body is None:
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+        def do_GET(self) -> None:
+            entry = pages.get(self.path)
+            if entry is None:
                 self.send_response(404)
                 self.end_headers()
                 return
-            data = body.replace(
-                "PLACE", f"http://127.0.0.1:{self.server.server_port}"
-            ).encode()
+            body, ctype = entry
+            data = body.replace("PLACE", self.base).encode()
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
 
-        def do_HEAD(self):
-            body, ctype = pages.get(self.path, (None, None))
-            if body is None:
+        def do_HEAD(self) -> None:
+            entry = pages.get(self.path)
+            if entry is None:
                 self.send_response(404)
                 self.end_headers()
                 return
+            _body, ctype = entry
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.end_headers()
@@ -87,6 +89,7 @@ def cmd_smoke(args: argparse.Namespace) -> int:
     settings = _load_settings(args)
     conn = _connect(settings)
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    Handler.base = f"http://127.0.0.1:{server.server_port}"
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

@@ -327,7 +327,7 @@ class QdrantVecStore(VectorStore):
             search_params=self._search_params(),
         )
         if not want_payload:
-            return [(p.id, p.score) for p in res.points]
+            return [(int(p.id), p.score) for p in res.points]
         wanted = _normalize_tenant_id(tenant_id)
         out: list[tuple[int, float]] = []
         for p in res.points:
@@ -338,7 +338,7 @@ class QdrantVecStore(VectorStore):
                     continue
             elif seen != wanted:
                 continue
-            out.append((p.id, p.score))
+            out.append((int(p.id), p.score))
             if len(out) >= k:
                 break
         return out

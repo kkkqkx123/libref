@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import importlib.metadata
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from libref.astminer import queries as _queries
@@ -186,7 +187,8 @@ def load_language(cfg: LanguageConfig):
     from tree_sitter import Language
 
     mod = importlib.import_module(cfg.grammar)
-    return Language(getattr(mod, getattr(cfg, "language_fn", "language"))())
+    factory: Callable[[], object] = getattr(mod, cfg.language_fn)
+    return Language(factory())
 
 
 def check_config(cfg: LanguageConfig) -> None:

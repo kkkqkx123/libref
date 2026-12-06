@@ -265,7 +265,7 @@ class PatternReader:
             slot = groups.get(key)
             if slot is None:
                 profile_id = next(iter(_profiles), 0)
-                slot = {
+                slot: dict[str, Any] = {
                     "library": lib,
                     "version": ver,
                     "caller_file": path,

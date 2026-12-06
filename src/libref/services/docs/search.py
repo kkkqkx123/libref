@@ -122,7 +122,7 @@ class SearchService:
         by_id = {int(r[0]): r for r in rows}
         scores = {doc_id: -score for doc_id, score in pairs}
         ordered = [by_id[i] for i, _ in pairs if i in by_id]
-        out = []
+        out: list[dict[str, Any]] = []
         seen: set[str] = set()
         for r in ordered:
             try:
