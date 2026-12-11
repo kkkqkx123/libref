@@ -29,42 +29,122 @@ from libref.store.vec_store.profile import VectorProfile, _needs_recreate
 
 
 class SimvecLoadError(Exception):
-    """Native simvec library or binding unavailable; the message names how to build it."""
+    """Native simvec library or binding unavailable; the message names which half is missing."""
 
 
 def _simvec_bindings_dir() -> Path:
-    return (
-        Path(__file__).resolve().parents[3]
-        / "crates"
-        / "simvec"
-        / "bindings"
-        / "python"
+    """Wrapper package location in a source checkout, used only when nothing is installed.
+
+    The relative depth of ``libref`` differs between layouts (``src/libref`` in
+    a checkout, ``site-packages/libref`` in a wheel), so the directory is found
+    by looking for the wrapper itself rather than by counting parents. When the
+    wrapper is installed there is nothing to find here, which is what the
+    caller's first import attempt covers.
+    """
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        candidate = parent / "crates" / "simvec" / "bindings" / "python"
+        if (candidate / "simvec" / "__init__.py").exists():
+            return candidate
+    return here.parents[3] / "crates" / "simvec" / "bindings" / "python"
+
+
+_BOUND_LIB: str | None = None
+
+
+def _forget_simvec_modules() -> None:
+    """Drop cached wrapper modules so a different native library can be bound."""
+    for name in [
+        n for n in list(sys.modules) if n == "simvec" or n.startswith("simvec.")
+    ]:
+        sys.modules.pop(name, None)
+
+
+def _simvec_load_failure(
+    exc: BaseException | None, *, lib_hint: str | None, source: Path, packaged: bool
+) -> str:
+    """Name the missing half: the Python wrapper or the native library.
+
+    The two failures used to share one message, which pointed every caller at
+    the crate build even when the crate was fine and only the wrapper package
+    was absent from the image.
+    """
+    missing_package = isinstance(exc, ModuleNotFoundError) and (
+        (exc.name or "").split(".")[0] == "simvec"
     )
+    if missing_package or not packaged:
+        where = f"at {source}" if packaged else f"at {source} (absent)"
+        return (
+            "the simvec Python wrapper is not importable: no 'simvec' package on "
+            f"sys.path and none {where}. Install the wrapper into site-packages "
+            "(the runtime image copies crates/simvec/bindings/python/simvec) or "
+            "run from a source checkout that has crates/simvec"
+        )
+    detail = f"{type(exc).__name__}: {exc}" if exc is not None else "unknown error"
+    target = f"from {lib_hint}" if lib_hint else "(simvec_lib/SIMVEC_LIB is unset)"
+    return (
+        f"the simvec Python wrapper imported but the native library failed to load "
+        f"{target}: {detail}. Build it with cargo build --release --features c_api "
+        "--manifest-path crates/simvec/Cargo.toml and point simvec_lib/SIMVEC_LIB at "
+        "the resulting libsimvec"
+    )
+
+
+def _load_simvec_module(importlib):
+    """Import the wrapper: an installed package first, then the source tree.
+
+    Installed wins because the runtime image ships the wrapper into
+    site-packages and has no ``crates/`` directory at all; the source tree is
+    the fallback for a checkout that was never installed.
+    """
+    first: BaseException | None = None
+    try:
+        return importlib.import_module("simvec")
+    except Exception as exc:  # noqa: BLE001 — the source-tree layout is tried next
+        first = exc
+    source = _simvec_bindings_dir()
+    packaged = (source / "simvec" / "__init__.py").exists()
+    if packaged:
+        inserted = str(source) not in sys.path
+        if inserted:
+            sys.path.insert(0, str(source))
+        try:
+            return importlib.import_module("simvec")
+        except Exception as exc:  # noqa: BLE001 — reported by the caller
+            first = exc
+        finally:
+            if inserted:
+                with contextlib.suppress(ValueError):
+                    sys.path.remove(str(source))
+    raise SimvecLoadError(
+        _simvec_load_failure(
+            first,
+            lib_hint=os.environ.get("SIMVEC_LIB"),
+            source=source,
+            packaged=packaged,
+        )
+    ) from first
 
 
 def _import_simvec_binding(lib: str | os.PathLike[str] | None = None):
     """Import the ctypes binding scoped to this loader; explicit path beats environment beats default discovery."""
     import importlib
 
-    if lib is not None:
-        os.environ["SIMVEC_LIB"] = os.fspath(lib)
-    bindings = str(_simvec_bindings_dir())
-    inserted = bindings not in sys.path
-    if inserted:
-        sys.path.insert(0, bindings)
+    global _BOUND_LIB
+    wanted = None if lib is None else os.path.abspath(os.fspath(lib))
+    if wanted is not None:
+        os.environ["SIMVEC_LIB"] = wanted
+        # The module resolves its ctypes function table at import time, so a
+        # different library needs a fresh module rather than the cached one.
+        if _BOUND_LIB is not None and wanted != _BOUND_LIB:
+            _forget_simvec_modules()
     try:
-        return importlib.import_module("simvec")
-    except Exception as exc:
-        raise SimvecLoadError(
-            "simvec native library not found; build it with "
-            "cargo build --features c_api "
-            "--manifest-path crates/simvec/Cargo.toml "
-            "or point simvec_lib/SIMVEC_LIB at libsimvec explicitly"
-        ) from exc
-    finally:
-        if inserted:
-            with contextlib.suppress(ValueError):
-                sys.path.remove(bindings)
+        module = _load_simvec_module(importlib)
+    except SimvecLoadError:
+        _forget_simvec_modules()
+        raise
+    _BOUND_LIB = wanted if wanted is not None else os.environ.get("SIMVEC_LIB")
+    return module
 
 
 _ENGINES: dict[str, Any] = {}
@@ -118,32 +198,64 @@ def simvec_root_for(db_path, simvec_dir=None) -> Path:
     return Path(os.path.abspath(raw) + ".simvec")
 
 
+def _simvec_version_cond(version_id: int) -> dict[str, Any]:
+    """Version condition for one version; match values cross as strings."""
+    return {
+        "field": "version_id",
+        "condition": {"Match": {"value": str(version_id)}},
+    }
+
+
+def _simvec_versions_cond(version_ids: list[int]) -> dict[str, Any]:
+    """Version condition for a set of versions, searched in one pass.
+
+    ``MatchAny`` compares payload values by type, so integer payloads must be
+    sent as integers: a list of decimal strings matches nothing.
+    """
+    return {
+        "field": "version_id",
+        "condition": {"MatchAny": {"values": [int(v) for v in version_ids]}},
+    }
+
+
+def _simvec_scope_filter(version_cond: dict[str, Any], tenant_id: str | None) -> dict:
+    """Version plus tenant scope as one filter.
+
+    The default tenant owns two point shapes: those written with an explicit
+    ``tenant_id="default"`` and legacy ones written before the field existed.
+    A ``should`` group expresses that union exactly, which is why the default
+    path needs no over-fetch and no payload round-trip. Non-default tenants are
+    a plain equality condition. The engine does not read ``should`` as optional
+    scoring the way Qdrant does, so the group narrows the result set here.
+    """
+    out: dict[str, Any] = {"must": [version_cond]}
+    if not _tenant_scoped(tenant_id):
+        return out
+    wanted = _normalize_tenant_id(tenant_id)
+    if wanted == "default":
+        out["should"] = [
+            {"field": "tenant_id", "condition": {"Match": {"value": wanted}}},
+            {"field": "tenant_id", "condition": "IsNull"},
+        ]
+        return out
+    out["must"].append(
+        {"field": "tenant_id", "condition": {"Match": {"value": wanted}}}
+    )
+    return out
+
+
 def _simvec_version_filter(
     version_id: int, tenant_id: str | None = None
 ) -> dict[str, Any]:
-    # Match values cross the boundary as strings; numeric payloads compare by decimal form.
-    base: dict[str, Any] = {
-        "must": [
-            {"field": "version_id", "condition": {"Match": {"value": str(version_id)}}}
-        ]
-    }
-    if _tenant_scoped(tenant_id):
-        wanted = _normalize_tenant_id(tenant_id)
-        # Non-default tenants push both keys; default relies on over-fetch plus payload filtering
-        # so legacy points without a tenant field stay visible to the default tenant.
-        if wanted != "default":
-            base["must"].append(
-                {"field": "tenant_id", "condition": {"Match": {"value": wanted}}}
-            )
-    return base
+    """Filter for one version, scoped to a tenant when one is requested."""
+    return _simvec_scope_filter(_simvec_version_cond(version_id), tenant_id)
 
 
-def _simvec_tenant_ok(payload: dict | None, tenant_id: str | None) -> bool:
-    if not _tenant_scoped(tenant_id):
-        return True
-    wanted = _normalize_tenant_id(tenant_id)
-    seen = str((payload or {}).get("tenant_id") or "default")
-    return seen == wanted
+def _simvec_versions_filter(
+    version_ids: list[int], tenant_id: str | None = None
+) -> dict[str, Any]:
+    """Filter for a set of versions, scoped to a tenant when one is requested."""
+    return _simvec_scope_filter(_simvec_versions_cond(version_ids), tenant_id)
 
 
 class SimvecVecStore(VectorStore):
@@ -250,6 +362,9 @@ class SimvecVecStore(VectorStore):
         }
         if self.profile.max_indexing_threads:
             hnsw["max_indexing_threads"] = self.profile.max_indexing_threads
+        # Left out when unset so the request matches what an engine default builds.
+        if self.profile.stale_rebuild_ratio is not None:
+            hnsw["stale_rebuild_ratio"] = self.profile.stale_rebuild_ratio
         # The tier enum is externally tagged, so the struct variant carries its name.
         config["index"] = {"Hnsw": hnsw}
         return config
@@ -318,21 +433,46 @@ class SimvecVecStore(VectorStore):
             )
 
     def delete_version(self, version_id: int, tenant_id: str | None = None) -> None:
-        """Delete all vector points of a version, on re-crawl of that version."""
-        if not _tenant_scoped(tenant_id):
-            self._engine.delete_by_filter(
-                self.collection, _simvec_version_filter(version_id)
+        """Delete all vector points of a version, on re-crawl of that version.
+
+        The tenant scope is part of the filter, so one pass deletes exactly the
+        points a re-crawl invalidates; the default tenant keeps its legacy
+        points (no ``tenant_id`` field) in scope.
+        """
+        self._engine.delete_by_filter(
+            self.collection, _simvec_version_filter(version_id, tenant_id)
+        )
+
+    def _search_points(
+        self, query_vec: list[float], *, k: int, query_filter: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        """One nearest-neighbor pass over the engine, ids and scores only.
+
+        A configured search-time ef goes through the general query entry, which
+        accepts it per call; the collection shape therefore never carries a
+        knob that a recall experiment would have to rebuild for.
+        """
+        ef = self.profile.search_ef
+        if ef:
+            return self._engine.search(
+                self.collection,
+                {
+                    "vector": list(query_vec),
+                    "limit": int(k),
+                    "filter": query_filter,
+                    "with_payload": False,
+                    "with_vector": False,
+                    "search_mode": {"KNN": {"k": int(k), "ef_search": int(ef)}},
+                },
             )
-            return
-        wanted = _normalize_tenant_id(tenant_id)
-        if wanted != "default":
-            self._engine.delete_by_filter(
-                self.collection, _simvec_version_filter(version_id, tenant_id)
-            )
-            return
-        ids = self.list_ids(version_id, tenant_id=tenant_id)
-        if ids:
-            self.delete_docs(ids)
+        return self._engine.search_vector(
+            self.collection,
+            list(query_vec),
+            int(k),
+            query_filter=query_filter,
+            with_payload=False,
+            with_vector=False,
+        )
 
     def search(
         self,
@@ -343,109 +483,65 @@ class SimvecVecStore(VectorStore):
         tenant_id: str | None = None,
     ) -> list[tuple[int, float]]:
         """Nearest-neighbor search filtered by version; returns document ids and cosine similarity in descending similarity order."""
-        if not _tenant_scoped(tenant_id):
-            hits = self._engine.search_vector(
-                self.collection,
-                list(query_vec),
-                k,
-                query_filter=_simvec_version_filter(version_id),
-                with_payload=False,
-                with_vector=False,
-            )
-            return [(_doc_id_from_simvec(h["id"]), float(h["score"])) for h in hits]
-        wanted = _normalize_tenant_id(tenant_id)
-        if wanted != "default":
-            hits = self._engine.search_vector(
-                self.collection,
-                list(query_vec),
-                k,
-                query_filter=_simvec_version_filter(version_id, tenant_id),
-                with_payload=True,
-                with_vector=False,
-            )
-            out = []
-            for h in hits:
-                if not _simvec_tenant_ok(h.get("payload"), tenant_id):
-                    continue
-                out.append((_doc_id_from_simvec(h["id"]), float(h["score"])))
-                if len(out) >= k:
-                    break
-            return out
-        fetch_k = max(k * 5, k + 20)
-        hits = self._engine.search_vector(
-            self.collection,
-            list(query_vec),
-            fetch_k,
-            query_filter=_simvec_version_filter(version_id),
-            with_payload=True,
-            with_vector=False,
+        hits = self._search_points(
+            query_vec,
+            k=k,
+            query_filter=_simvec_version_filter(version_id, tenant_id),
         )
-        out2: list[tuple[int, float]] = []
-        for h in hits:
-            if not _simvec_tenant_ok(h.get("payload"), tenant_id):
-                continue
-            out2.append((_doc_id_from_simvec(h["id"]), float(h["score"])))
-            if len(out2) >= k:
-                break
-        return out2
+        return [(_doc_id_from_simvec(h["id"]), float(h["score"])) for h in hits]
+
+    def search_versions(
+        self,
+        query_vec: list[float],
+        *,
+        k: int,
+        version_ids: list[int],
+        tenant_id: str | None = None,
+    ) -> list[tuple[int, float]]:
+        """Same contract as :meth:`search` over a set of versions in one pass.
+
+        One graph traversal replaces one per version: the versions ride in a
+        single ``MatchAny`` condition, so the returned order is the merged order
+        the caller would otherwise have to rebuild by hand.
+        """
+        if not version_ids:
+            return []
+        hits = self._search_points(
+            query_vec,
+            k=k,
+            query_filter=_simvec_versions_filter(version_ids, tenant_id),
+        )
+        return [(_doc_id_from_simvec(h["id"]), float(h["score"])) for h in hits]
 
     def count(self, version_id: int, tenant_id: str | None = None) -> int:
         """Number of vector points in a version, for reconciliation against the embeddable subset."""
-        if not _tenant_scoped(tenant_id):
-            return int(
-                self._engine.count_by_filter(
-                    self.collection, _simvec_version_filter(version_id)
-                )
+        return int(
+            self._engine.count_by_filter(
+                self.collection, _simvec_version_filter(version_id, tenant_id)
             )
-        if _normalize_tenant_id(tenant_id) != "default":
-            return int(
-                self._engine.count_by_filter(
-                    self.collection, _simvec_version_filter(version_id, tenant_id)
-                )
-            )
-        return len(self.list_ids(version_id, tenant_id=tenant_id))
+        )
 
     def list_ids(
         self, version_id: int, *, batch: int = 512, tenant_id: str | None = None
     ) -> list[int]:
         """All vector point ids of a version, paged scroll for set-difference repair."""
-        if not _tenant_scoped(tenant_id):
-            found: list[int] = []
-            offset = None
-            while True:
-                page = self._engine.scroll_by_filter(
-                    self.collection,
-                    _simvec_version_filter(version_id),
-                    max(1, int(batch)),
-                    offset,
-                    with_payload=False,
-                    with_vector=False,
-                )
-                for point in page.get("points", []):
-                    found.append(_doc_id_from_simvec(point["id"]))
-                offset = page.get("next_offset")
-                if not offset:
-                    return found
-        filt = _simvec_version_filter(version_id, tenant_id)
-        want_payload = True
-        scoped: list[int] = []
-        off = None
+        found: list[int] = []
+        offset = None
+        query_filter = _simvec_version_filter(version_id, tenant_id)
         while True:
-            pg = self._engine.scroll_by_filter(
+            page = self._engine.scroll_by_filter(
                 self.collection,
-                filt,
+                query_filter,
                 max(1, int(batch)),
-                off,
-                with_payload=want_payload,
+                offset,
+                with_payload=False,
                 with_vector=False,
             )
-            for point in pg.get("points", []):
-                if not _simvec_tenant_ok(point.get("payload"), tenant_id):
-                    continue
-                scoped.append(_doc_id_from_simvec(point["id"]))
-            off = pg.get("next_offset")
-            if not off:
-                return scoped
+            for point in page.get("points", []):
+                found.append(_doc_id_from_simvec(point["id"]))
+            offset = page.get("next_offset")
+            if not offset:
+                return found
 
     def diagnostics(self) -> dict[str, Any]:
         """Backend-neutral health snapshot for the local vector engine."""

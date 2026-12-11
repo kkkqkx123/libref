@@ -113,6 +113,16 @@ class LibrefSettings(BaseSettings):
     simvec_full_scan_threshold: int = Field(default=10000, ge=1)
     simvec_hnsw_ef_search: int = Field(default=40, ge=1)
     simvec_max_indexing_threads: int | None = Field(default=None, ge=1)
+    # Search-time beam width. ``simvec_hnsw_ef_search`` above is the collection
+    # default and part of the shape segment, so changing it rebuilds the
+    # collection; this one rides in the query body instead, so recall can be
+    # tuned per deployment (or per request) without touching stored points.
+    simvec_search_ef: int | None = Field(default=None, ge=1)
+    # Overwrite-driven staleness at which a published graph is rebuilt. Unset
+    # keeps the engine default (rebuild only on a pending backlog) and stays out
+    # of the shape segment, so leaving it alone never rebuilds anything; setting
+    # it is a build-policy change and rebuilds once.
+    simvec_stale_rebuild_ratio: float | None = Field(default=None, ge=0)
     # Ceiling on points held by the derived index, shared by both backends. A write
     # that would cross it fails instead of filling the disk; the index is derived,
     # so a refused batch is replayable once capacity is raised.

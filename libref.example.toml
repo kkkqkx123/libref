@@ -60,7 +60,12 @@ simvec_index = "hnsw"
 simvec_hnsw_m = 16
 simvec_hnsw_ef_construct = 100
 simvec_full_scan_threshold = 10000
+# 以下 HNSW 参数属于集合形状，改动会删除重建集合（点需重新嵌入）：
+# ef_search 是建集合时的默认遍历宽度，stale_rebuild_ratio 是覆盖写导致的图过期重建阈值
 simvec_hnsw_ef_search = 40
+# simvec_stale_rebuild_ratio = 0.3
+# 检索期遍历宽度：只进查询体，改动不重建集合；日常调召回用这个而不是上面的 ef_search
+# simvec_search_ef = 64
 # simvec_max_indexing_threads = 4
 # 派生索引点数上限（两后端共用）：写入越限即失败，索引可重建故批次可重放
 # vector_max_points = 2000000

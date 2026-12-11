@@ -271,3 +271,21 @@ def _vec_search_scoped(
         return vec.search(query_vec, k=k, version_id=version_id, tenant_id=tenant_id)
     except TypeError:
         return vec.search(query_vec, k=k, version_id=version_id)
+
+
+def _vec_search_versions(
+    vec, query_vec, *, k: int, version_ids: list[int], tenant_id: str | None = None
+):
+    """One pass over a version set, or ``None`` when the backend cannot do it.
+
+    ``None`` is the fall-back signal, distinct from an empty result: a backend
+    that answers with nothing really has nothing nearby, while one without the
+    entry needs the caller to fan out per version.
+    """
+    search = getattr(vec, "search_versions", None)
+    if search is None:
+        return None
+    try:
+        return search(query_vec, k=k, version_ids=version_ids, tenant_id=tenant_id)
+    except TypeError:
+        return search(query_vec, k=k, version_ids=version_ids)

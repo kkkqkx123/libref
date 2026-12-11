@@ -77,7 +77,9 @@
 | simvec_hnsw_m | 整数（≥2） | 16 | LIBREF_SIMVEC_HNSW_M | 本地图索引连接数 |
 | simvec_hnsw_ef_construct | 整数（≥4） | 100 | LIBREF_SIMVEC_HNSW_EF_CONSTRUCT | 本地图索引构造束宽 |
 | simvec_full_scan_threshold | 整数（≥1） | 10000 | LIBREF_SIMVEC_FULL_SCAN_THRESHOLD | 本地精确扫描切到图索引的活跃点数阈值 |
-| simvec_hnsw_ef_search | 整数（≥1） | 40 | LIBREF_SIMVEC_HNSW_EF_SEARCH | 本地图搜索束宽 |
+| simvec_hnsw_ef_search | 整数（≥1） | 40 | LIBREF_SIMVEC_HNSW_EF_SEARCH | 集合创建时的图搜索束宽，变更会重建集合 |
+| simvec_search_ef | 整数（≥1）/空 | 空 | LIBREF_SIMVEC_SEARCH_EF | 检索期图搜索束宽，只进查询体，变更不重建集合 |
+| simvec_stale_rebuild_ratio | 数值（≥0）/空 | 空 | LIBREF_SIMVEC_STALE_REBUILD_RATIO | 覆盖写造成的图过期重建阈值，设置后进入集合形状 |
 | simvec_max_indexing_threads | 整数（≥1）/空 | 空 | LIBREF_SIMVEC_MAX_INDEXING_THREADS | 本地索引构建线程上限，空时由引擎决定 |
 | qdrant_grpc | 布尔 | 关 | LIBREF_QDRANT_GRPC | 远端传输切到 gRPC，缺省使用 REST |
 | qdrant_grpc_port | 整数（1–65535） | 6334 | LIBREF_QDRANT_GRPC_PORT | gRPC 端口 |

@@ -63,6 +63,12 @@ class VectorProfile:
     full_scan_threshold: int = 10000
     ef_search: int = 40
     max_indexing_threads: int | None = None
+    stale_rebuild_ratio: float | None = None
+
+    # Search-time only: a per-query beam width that never enters either segment,
+    # so tuning recall costs no rebuild. ``ef_search`` above is the collection
+    # default; ``search_ef`` overrides it for queries.
+    search_ef: int | None = None
 
     # Remote backend, shape segment: creation-only, a change rebuilds.
     qdrant_on_disk_vectors: bool | None = None
@@ -92,6 +98,10 @@ class VectorProfile:
                 }
                 if self.max_indexing_threads:
                     hnsw["max_indexing_threads"] = self.max_indexing_threads
+                # Unset keeps the segment byte-identical to a pre-existing
+                # record, so upgrading never rebuilds a collection on its own.
+                if self.stale_rebuild_ratio is not None:
+                    hnsw["stale_rebuild_ratio"] = self.stale_rebuild_ratio
                 ident["hnsw"] = hnsw
             return ident
         for key in (
@@ -129,6 +139,10 @@ class VectorProfile:
         tuning = self.tuning_identity()
         if tuning:
             ident["tuning"] = tuning
+        # Search-time only, recorded so diagnostics report what queries use; it
+        # is deliberately absent from both segments, so it never forces a rebuild.
+        if self.search_ef:
+            ident["search_ef"] = self.search_ef
         return ident
 
     def fingerprint(self) -> str:
@@ -164,6 +178,8 @@ class VectorProfile:
             full_scan_threshold=self.full_scan_threshold,
             ef_search=self.ef_search,
             max_indexing_threads=self.max_indexing_threads,
+            stale_rebuild_ratio=self.stale_rebuild_ratio,
+            search_ef=self.search_ef,
             qdrant_on_disk_vectors=self.qdrant_on_disk_vectors,
             qdrant_on_disk_payload=self.qdrant_on_disk_payload,
             qdrant_shard_number=self.qdrant_shard_number,

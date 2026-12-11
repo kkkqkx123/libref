@@ -120,3 +120,25 @@ def test_local_engine_has_no_tuning_segment() -> None:
     assert profile.tuning_identity() == {}
     assert profile.shape_identity()["hnsw"]["m"] == 32
     assert profile.shape_identity() == profile.identity()
+
+
+def test_search_ef_is_a_query_knob_not_a_shape() -> None:
+    # Tuning recall per deployment must never cost a rebuild, so the override
+    # stays out of both segments and only shows up in diagnostics.
+    plain = VectorProfile(backend="simvec")
+    widened = VectorProfile(backend="simvec", search_ef=128)
+    assert plain.fingerprint() == widened.fingerprint()
+    assert plain.shape_meta() == widened.shape_meta()
+    assert plain.tuning_identity() == widened.tuning_identity() == {}
+    assert "search_ef" not in plain.identity()
+    assert widened.identity()["search_ef"] == 128
+
+
+def test_stale_rebuild_ratio_joins_shape_only_when_set() -> None:
+    # Unset keeps an upgraded deployment byte-identical, so nothing rebuilds on
+    # its own; setting it is a build-policy change and does rebuild once.
+    unset = VectorProfile(backend="simvec")
+    configured = VectorProfile(backend="simvec", stale_rebuild_ratio=0.25)
+    assert "stale_rebuild_ratio" not in unset.shape_identity()["hnsw"]
+    assert configured.shape_identity()["hnsw"]["stale_rebuild_ratio"] == 0.25
+    assert unset.fingerprint() != configured.fingerprint()

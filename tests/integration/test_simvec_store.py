@@ -7,6 +7,8 @@ surface, plus factory dispatch for both backends.
 from __future__ import annotations
 
 import sqlite3
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -229,5 +231,82 @@ def test_build_vector_dispatch_simvec(tmp_path, monkeypatch) -> None:
     vec, _, _ = build_vector(local, gateway=_gateway())
     try:
         assert isinstance(vec, SimvecVecStore)
+    finally:
+        close_simvec_engines()
+
+
+@pytest.mark.integration
+@pytest.mark.requires_simvec
+@needs_lib
+def test_second_process_cannot_open_same_root(
+    store: SimvecVecStore, conn, monkeypatch, tmp_path
+) -> None:
+    """The root belongs to one process; a second opener fails instead of quarantining.
+
+    Quarantining is the repair for a directory nobody serves. Without a root
+    lock a second process reads every collection as unregistered, renames it to
+    ``<name>.suspect-<ts>`` and starts empty, which loses the whole index.
+    """
+    store.ensure_collection(conn, "m", 4)
+    store.upsert_batch([(1, 1, 10, [1.0, 0.0, 0.0, 0.0])])
+    code = (
+        "from libref.store.vec_store.simvec_backend import _open_simvec_engine\n"
+        f"_open_simvec_engine({str(store.root)!r})\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert proc.returncode != 0, proc.stdout
+    assert "another process" in proc.stderr, proc.stderr
+    # Nothing was quarantined and the collection still serves its point.
+    assert not [p.name for p in store.root.iterdir() if ".suspect-" in p.name]
+    assert store.count(10) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.requires_simvec
+@needs_lib
+def test_engine_handles_share_the_root_lock(tmp_path) -> None:
+    """Handles inside one process share the root lock by reference count."""
+    from libref.store.vec_store.simvec_backend import _import_simvec_binding
+
+    module = _import_simvec_binding()
+    first = module.Engine(str(tmp_path / "engine"))
+    try:
+        second = module.Engine(str(tmp_path / "engine"))
+        second.close()
+    finally:
+        first.close()
+
+
+@pytest.mark.integration
+@pytest.mark.requires_simvec
+@needs_lib
+def test_search_ef_override_serves_reads(conn, monkeypatch, tmp_path) -> None:
+    """A query-time ef goes through the general query entry without reshaping."""
+    from libref.store.vec_store import VectorProfile
+
+    store = SimvecVecStore(
+        tmp_path / "engine", COLLECTION, profile=VectorProfile(search_ef=128)
+    )
+    try:
+        store.ensure_collection(conn, "m", 4)
+        store.upsert_batch(
+            [
+                (1, 1, 10, [1.0, 0.0, 0.0, 0.0]),
+                (2, 1, 10, [0.0, 1.0, 0.0, 0.0]),
+            ]
+        )
+        assert [
+            d for d, _ in store.search([1.0, 0.0, 0.0, 0.0], k=2, version_id=10)
+        ] == [
+            1,
+            2,
+        ]
+        assert store.diagnostics()["profile"]["search_ef"] == 128
     finally:
         close_simvec_engines()

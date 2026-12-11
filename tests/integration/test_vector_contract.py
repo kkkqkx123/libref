@@ -114,6 +114,66 @@ def test_delete_version_scoped_by_tenant(backend, conn, tmp_path, cleanup):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", _backend_params)
+def test_default_tenant_recall_is_not_shortened_by_foreign_points(
+    backend, conn, tmp_path, cleanup
+):
+    """A crowded version must not truncate the default tenant's result list.
+
+    Foreign tenants share the collection, and their points sit closer to the
+    query than the default ones, so any implementation that filters after the
+    fact returns them and loses default hits.
+    """
+    store = _make_store(backend, tmp_path)
+    store.ensure_collection(conn, "test/model", 4)
+    near = [0.99, 0.01, 0.0, 0.0]
+    far = [0.5, 0.5, 0.0, 0.0]
+    points = [(i, 1, 50, near, "acme") for i in range(1, 301)]
+    points += [(900 + i, 1, 50, far, "default") for i in range(5)]
+    store.upsert_batch(points, wait=True)
+
+    hits = store.search([1.0, 0.0, 0.0, 0.0], k=5, version_id=50, tenant_id="default")
+    assert sorted(doc_id for doc_id, _ in hits) == [900, 901, 902, 903, 904]
+    assert store.count(50, "default") == 5
+    assert store.count(50, "acme") == 300
+    assert store.count(50) == 305
+
+    # The scoped delete removes exactly the default scope.
+    store.delete_version(50, "default")
+    assert store.count(50, "default") == 0
+    assert store.count(50, "acme") == 300
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", _backend_params)
+def test_search_versions_matches_per_version_order(backend, conn, tmp_path, cleanup):
+    """One pass over a version set returns the merged order the fan-out rebuilds."""
+    store = _make_store(backend, tmp_path)
+    store.ensure_collection(conn, "test/model", 4)
+    store.upsert_batch(
+        [
+            (1, 1, 60, [1.0, 0.0, 0.0, 0.0], "default"),
+            (2, 1, 61, [0.9, 0.1, 0.0, 0.0], "default"),
+            (3, 1, 62, [0.0, 1.0, 0.0, 0.0], "default"),
+            (4, 1, 63, [1.0, 0.0, 0.0, 0.0], "acme"),
+        ],
+        wait=True,
+    )
+    combined = store.search_versions(
+        [1.0, 0.0, 0.0, 0.0], k=3, version_ids=[60, 61, 62], tenant_id="default"
+    )
+    assert [doc_id for doc_id, _ in combined] == [1, 2, 3]
+    # A version outside the set never contributes, whatever the tenant.
+    assert 4 not in [doc_id for doc_id, _ in combined]
+    assert (
+        store.search_versions(
+            [1.0, 0.0, 0.0, 0.0], k=3, version_ids=[], tenant_id="default"
+        )
+        == []
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", _backend_params)
 def test_dimension_change_rebuilds_collection(backend, conn, tmp_path, cleanup):
     store = _make_store(backend, tmp_path)
     store.ensure_collection(conn, "test/model", 4)

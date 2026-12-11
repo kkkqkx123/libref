@@ -46,6 +46,11 @@ RUN useradd --create-home --uid 1000 libref \
 
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
+# The ctypes wrapper is Python source kept under crates/, outside the package
+# directory the locked sync installs, so the runtime image copies it in beside
+# the native library. Without it the default vector backend cannot be built at
+# all: the loader finds the .so but no wrapper to call it through.
+COPY --from=simvec /app/crates/simvec/bindings/python/simvec /app/.venv/lib/python3.14/site-packages/simvec
 COPY --from=simvec /usr/local/lib/libsimvec.so /usr/local/lib/libsimvec.so
 COPY --from=frontend /webui/dist /app/webui/dist
 
@@ -57,6 +62,11 @@ ENV PATH="/app/.venv/bin:$PATH" \
 
 # ldconfig cache for the copied simvec shared object.
 RUN ldconfig
+
+# Fail the build, not the first request, when either half of the binding is
+# missing from the runtime layer: the wrapper import alone would not prove the
+# native library can be opened.
+RUN python -c "import tempfile; from simvec import Engine; e = Engine(tempfile.mkdtemp()); e.close(); print('simvec binding ok')"
 
 USER libref
 VOLUME ["/home/libref/.local/share/libref"]

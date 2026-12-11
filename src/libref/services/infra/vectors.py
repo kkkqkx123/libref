@@ -28,6 +28,8 @@ def profile_from_settings(settings):
         full_scan_threshold=int(getattr(settings, "simvec_full_scan_threshold", 10000)),
         ef_search=int(getattr(settings, "simvec_hnsw_ef_search", 40)),
         max_indexing_threads=getattr(settings, "simvec_max_indexing_threads", None),
+        stale_rebuild_ratio=getattr(settings, "simvec_stale_rebuild_ratio", None),
+        search_ef=getattr(settings, "simvec_search_ef", None),
         qdrant_on_disk_vectors=getattr(settings, "qdrant_on_disk_vectors", None),
         qdrant_on_disk_payload=getattr(settings, "qdrant_on_disk_payload", None),
         qdrant_shard_number=getattr(settings, "qdrant_shard_number", None),

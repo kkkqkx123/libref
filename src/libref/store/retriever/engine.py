@@ -10,6 +10,7 @@ from libref.store.retriever.candidates import (
     _current_vids,
     _fts_candidates,
     _vec_search_scoped,
+    _vec_search_versions,
     _version_ids,
 )
 from libref.store.retriever.features import filter_by_doc_facets
@@ -134,33 +135,48 @@ class HybridRetriever(Assembly, Fusion):
                             degraded = True
                             reasons.append("version_capped")
                         try:
-                            grouped = await asyncio.gather(
-                                *(
-                                    asyncio.to_thread(
-                                        _vec_search_scoped,
-                                        self._vec,
-                                        query_vec,
-                                        k=need,
-                                        version_id=vid,
-                                        tenant_id=tenant_id,
-                                    )
-                                    for vid in scoped
-                                )
+                            # One pass over the whole version set replaces one
+                            # pass per version; backends without the entry fall
+                            # back to the fan-out below.
+                            pooled_hits = await asyncio.to_thread(
+                                _vec_search_versions,
+                                self._vec,
+                                query_vec,
+                                k=need,
+                                version_ids=scoped,
+                                tenant_id=tenant_id,
                             )
+                            if pooled_hits is None:
+                                grouped = await asyncio.gather(
+                                    *(
+                                        asyncio.to_thread(
+                                            _vec_search_scoped,
+                                            self._vec,
+                                            query_vec,
+                                            k=need,
+                                            version_id=vid,
+                                            tenant_id=tenant_id,
+                                        )
+                                        for vid in scoped
+                                    )
+                                )
+                                ranked: list[tuple[float, int]] = [
+                                    (float(score), int(doc_id))
+                                    for hits in grouped
+                                    for doc_id, score in hits
+                                ]
+                                ranked.sort(key=lambda kv: (kv[0], kv[1]), reverse=True)
+                                ordered = [doc_id for _, doc_id in ranked]
+                            else:
+                                ordered = [int(doc_id) for doc_id, _ in pooled_hits]
                         except Exception:  # noqa: BLE001 -- vector failure marks degraded, fall back to FTS-only
                             degraded = True
                             reasons.append("vector_error")
                             vec_ids = []
                         else:
-                            pooled: list[tuple[float, int]] = [
-                                (float(score), int(doc_id))
-                                for hits in grouped
-                                for doc_id, score in hits
-                            ]
-                            pooled.sort(key=lambda kv: (kv[0], kv[1]), reverse=True)
                             seen_ids: set[int] = set()
                             merged: list[int] = []
-                            for _, doc_id in pooled:
+                            for doc_id in ordered:
                                 if doc_id in seen_ids:
                                     continue
                                 seen_ids.add(doc_id)

@@ -32,6 +32,17 @@ class VectorStore(Protocol):
         tenant_id: str | None = None,
     ) -> list[tuple[int, float]]: ...
 
+    def search_versions(
+        self,
+        query_vec: list[float],
+        *,
+        k: int,
+        version_ids: list[int],
+        tenant_id: str | None = None,
+    ) -> list[tuple[int, float]]:
+        """Same contract as :meth:`search` over a set of versions in one pass."""
+        ...
+
     def count(self, version_id: int, tenant_id: str | None = None) -> int: ...
 
     def list_ids(

@@ -55,6 +55,19 @@ def sqlite_embeddable_count(conn, version_id: int) -> int:
     return int(row[0])
 
 
+def _row_tenant(row, fallback: str | None = None) -> str:
+    """Tenant carried by a truth row.
+
+    Rows selected with the ``tenant_id`` column keep their own tenant; older
+    schemas and callers that did not select it fall back, which is what makes a
+    re-embed preserve ownership instead of silently rewriting every point to
+    the default tenant.
+    """
+    if len(row) > 5 and row[5]:
+        return str(row[5])
+    return str(fallback or "default")
+
+
 async def _embed_rows(
     rows, settings, embed, tenant_id: str | None = None
 ) -> list[tuple]:
@@ -77,8 +90,7 @@ async def _embed_rows(
         if len(vecs) != len(group):
             raise RuntimeError("embedding count mismatch")
         for r, v in zip(group, vecs):
-            tenant = str(r[5]) if len(r) > 5 and r[5] else (tenant_id or "default")
-            points.append((r[0], r[1], r[2], v, tenant))
+            points.append((r[0], r[1], r[2], v, _row_tenant(r, tenant_id)))
     return points
 
 
@@ -570,9 +582,19 @@ class MaintenanceService:
         total = self._conn.execute(
             "SELECT count(*) FROM documents WHERE version_id=?", (version_id,)
         ).fetchone()
+        # The tenant column travels with the rows so a re-embed keeps each point
+        # under its own tenant; dropping it here made every point default.
+        try:
+            has_tenant = any(
+                r[1] == "tenant_id"
+                for r in self._conn.execute("PRAGMA table_info(documents)").fetchall()
+            )
+        except Exception:  # noqa: BLE001 — a backend without PRAGMA keeps the short row
+            has_tenant = False
         rows = self._conn.execute(
-            "SELECT id, library_id, version_id, content, metadata "
-            f"FROM documents WHERE version_id=? AND {EMBEDDABLE_SQL_CONDITION}"
+            "SELECT id, library_id, version_id, content, metadata"
+            + (", tenant_id" if has_tenant else "")
+            + f" FROM documents WHERE version_id=? AND {EMBEDDABLE_SQL_CONDITION}"
             " ORDER BY id",
             (version_id,),
         ).fetchall()
@@ -601,7 +623,9 @@ class MaintenanceService:
             vecs = await fn(texts)
             if len(vecs) != len(batch):
                 raise RuntimeError("embedding count mismatch")
-            vec.upsert_batch([(r[0], r[1], r[2], v) for r, v in zip(batch, vecs)])
+            vec.upsert_batch(
+                [(r[0], r[1], r[2], v, _row_tenant(r)) for r, v in zip(batch, vecs)]
+            )
             upserted += len(batch)
         _record_version(
             self._conn,

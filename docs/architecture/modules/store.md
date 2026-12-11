@@ -61,8 +61,12 @@
 
 - **集合命名**：以 db 文件绝对路径 SHA1 前 12 位派生（天然隔离），或显式 deployment_id（共享向量服务）。
 - **两段画像 `VectorProfile`**：shape 区段（backend、distance、HNSW 图参数、on_disk、shard 等——**仅创建时决定，漂移即删除重建**，维度不匹配同此）与 tuning 区段（hnsw_m/ef_construct/阈值等——远端可**原位 retune**）。None = 用服务默认，不进任何区段。**模型名漂移不重建**：由 `vec_version_meta` 按版本在检索期跳过（version_drift 降级），扩容/重嵌后按版本回灌。
-- **Qdrant 后端**：payload 索引 `version_id` 用 `IntegerIndexParams(is_principal=True)`——分区键主索引让过滤先于图遍历执行；tenant 是 KEYWORD 索引；按 `write_batch`（512）分批 upsert，点 id = 文档行 id；搜索期 `hnsw_ef`/exact 可配；default 租户搜索时 limit 放大 3k 后服务端取回 payload 后过滤。
-- **simvec 后端**：Rust 绑定动态加载；图参数固定在创建时（shape 区段）；full_scan_threshold 之前走精确扫描、之后发布图。
+- **检索期参数不进任何区段**：`simvec_search_ef` 落在 `VectorProfile.search_ef`，只进查询体（`search_mode.KNN.ef_search`），改它不重建集合；集合段 `simvec_hnsw_ef_search` 是建集合时的默认值，改它等于改 shape。日常调召回只用前者。
+- **租户过滤是服务端真过滤**：默认租户 = 显式写了 `tenant_id="default"` 的点 ∪ 无该字段的历史点，用 `should[Match(default), IsNull]` 表达，因此不需要放大取回、也不需要把 payload 拉回客户端二次筛选；`count`/`delete_version`/`list_ids` 与检索共用同一过滤器。**两个后端的 `should` 语义不同**：simvec 的 `should` 在 `must` 存在时仍要求命中其一，可与 `must` 并列；Qdrant 的顶层 `should` 在 `must` 存在时只影响打分，必须嵌套成 `must` 的子过滤器才会真正收窄结果集。
+- **多版本一次检索**：版本集合进 `MatchAny`（整数载荷必须传整数，字符串在引擎里不相等），一次图遍历替代逐版本 fan-out；后端没有 `search_versions` 时检索层回退逐版本召回。
+- **一进程一根**：引擎根目录在打开时取独占锁，第二个进程打开同一根即失败，而不是把第一个进程内存里已注册、磁盘上已存在的集合当作损坏隔离成 `<name>.suspect-<ts>`。集合目录另有各自的锁；根锁在结构体里最后声明，保证它比所有集合句柄更晚释放。
+- **Qdrant 后端**：payload 索引 `version_id` 用 `IntegerIndexParams(is_principal=True)`——分区键主索引让过滤先于图遍历执行；tenant 是 KEYWORD 索引；按 `write_batch`（512）分批 upsert，点 id = 文档行 id；搜索期 `hnsw_ef`/exact 可配。
+- **simvec 后端**：Rust 绑定动态加载（已安装的包装层优先，源码树 `crates/simvec/bindings/python` 兜底，两者缺失给出不同报错）；图参数固定在创建时（shape 区段）；full_scan_threshold 之前走精确扫描、之后发布图；`simvec_stale_rebuild_ratio` 显式设置后才进 shape 区段，用于覆盖写造成的图过期自愈。
 - **容量门**：写入将越过 `vector_max_points` 上限时硬停（向量是派生物，源真相未动，扩容后批次可重放）。
 
 ### 独立图查询（graph.py）

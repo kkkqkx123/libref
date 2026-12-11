@@ -305,6 +305,18 @@ class QdrantVecStore(VectorStore):
 
     # ── Search and reconciliation ──
 
+    def _search_points(self, query_vec: list[float], *, k: int, query_filter):
+        """One query over the service; the filter already bounds the scope, so no payload comes back."""
+        res = self.client.query_points(
+            collection_name=self.collection,
+            query=query_vec,
+            query_filter=query_filter,
+            limit=k,
+            with_payload=False,
+            search_params=self._search_params(),
+        )
+        return res.points
+
     def search(
         self,
         query_vec: list[float],
@@ -314,101 +326,69 @@ class QdrantVecStore(VectorStore):
         tenant_id: str | None = None,
     ) -> list[tuple[int, float]]:
         """Nearest-neighbor search filtered by version; returns document ids and cosine similarity in descending similarity order."""
-        filt = self._version_filter(version_id, tenant_id)
-        want_payload = _tenant_scoped(tenant_id)
-        res = self.client.query_points(
-            collection_name=self.collection,
-            query=query_vec,
-            query_filter=filt,
-            limit=max(k, k * 3)
-            if (want_payload and _normalize_tenant_id(tenant_id) == "default")
-            else k,
-            with_payload=want_payload,
-            search_params=self._search_params(),
+        points = self._search_points(
+            query_vec, k=k, query_filter=self._version_filter(version_id, tenant_id)
         )
-        if not want_payload:
-            return [(int(p.id), p.score) for p in res.points]
-        wanted = _normalize_tenant_id(tenant_id)
-        out: list[tuple[int, float]] = []
-        for p in res.points:
-            payload = getattr(p, "payload", None) or {}
-            seen = str(payload.get("tenant_id") or "default")
-            if wanted == "default":
-                if seen != "default":
-                    continue
-            elif seen != wanted:
-                continue
-            out.append((int(p.id), p.score))
-            if len(out) >= k:
-                break
-        return out
+        return [(int(p.id), p.score) for p in points]
+
+    def search_versions(
+        self,
+        query_vec: list[float],
+        *,
+        k: int,
+        version_ids: list[int],
+        tenant_id: str | None = None,
+    ) -> list[tuple[int, float]]:
+        """Same contract as :meth:`search` over a set of versions in one query."""
+        if not version_ids:
+            return []
+        points = self._search_points(
+            query_vec,
+            k=k,
+            query_filter=self._versions_filter(version_ids, tenant_id),
+        )
+        return [(int(p.id), p.score) for p in points]
 
     def count(self, version_id: int, tenant_id: str | None = None) -> int:
         """Number of vector points in a version, for reconciliation against the embeddable subset."""
-        if not _tenant_scoped(tenant_id):
-            return self.client.count(
-                collection_name=self.collection,
-                count_filter=self._version_filter(version_id, None),
-                exact=True,
-            ).count
-        if _normalize_tenant_id(tenant_id) != "default":
-            return self.client.count(
-                collection_name=self.collection,
-                count_filter=self._version_filter(version_id, tenant_id),
-                exact=True,
-            ).count
-        ids = self.list_ids(version_id, tenant_id=tenant_id)
-        return len(ids)
+        return self.client.count(
+            collection_name=self.collection,
+            count_filter=self._version_filter(version_id, tenant_id),
+            exact=True,
+        ).count
 
     def list_ids(
         self, version_id: int, *, batch: int = 512, tenant_id: str | None = None
     ) -> list[int]:
         """All vector point ids of a version, paged scroll for set-difference repair."""
-        if not _tenant_scoped(tenant_id):
-            found: list[int] = []
-            offset = None
-            while True:
-                records, offset = self.client.scroll(
-                    collection_name=self.collection,
-                    scroll_filter=self._version_filter(version_id, None),
-                    limit=max(1, int(batch)),
-                    offset=offset,
-                    with_payload=False,
-                    with_vectors=False,
-                )
-                found.extend(int(r.id) for r in records)
-                if offset is None:
-                    return found
-        wanted = _normalize_tenant_id(tenant_id)
-        found_scoped: list[int] = []
-        offset2 = None
+        found: list[int] = []
+        offset = None
+        scroll_filter = self._version_filter(version_id, tenant_id)
         while True:
-            records, offset2 = self.client.scroll(
+            records, offset = self.client.scroll(
                 collection_name=self.collection,
-                scroll_filter=self._version_filter(version_id, tenant_id),
+                scroll_filter=scroll_filter,
                 limit=max(1, int(batch)),
-                offset=offset2,
-                with_payload=True,
+                offset=offset,
+                with_payload=False,
                 with_vectors=False,
             )
-            for r in records:
-                payload = getattr(r, "payload", None) or {}
-                seen = str(payload.get("tenant_id") or "default")
-                if wanted == "default" and seen != "default":
-                    continue
-                if wanted != "default" and seen != wanted:
-                    continue
-                found_scoped.append(int(r.id))
-            if offset2 is None:
-                return found_scoped
+            found.extend(int(r.id) for r in records)
+            if offset is None:
+                return found
 
     @staticmethod
-    def _version_filter(version_id: int, tenant_id: str | None = None):
+    def _scope_filter(version_cond, tenant_id: str | None):
+        """Version condition plus tenant scope as one filter.
+
+        The default tenant owns both points written with ``tenant_id="default"``
+        and legacy points without the field, which is a union rather than an
+        equality. Qdrant reads a top-level ``should`` as optional scoring once
+        ``must`` is present, so the union is nested as a required sub-filter;
+        left at the top level it would not narrow the result set at all.
+        """
         from qdrant_client import models
 
-        version_cond = models.FieldCondition(
-            key="version_id", match=models.MatchValue(value=version_id)
-        )
         if not _tenant_scoped(tenant_id):
             return models.Filter(must=[version_cond])
         wanted = _normalize_tenant_id(tenant_id)
@@ -416,13 +396,18 @@ class QdrantVecStore(VectorStore):
             from qdrant_client.models import IsNullCondition, PayloadField
 
             return models.Filter(
-                must=[version_cond],
-                should=[
-                    models.FieldCondition(
-                        key="tenant_id", match=models.MatchValue(value="default")
+                must=[
+                    version_cond,
+                    models.Filter(
+                        should=[
+                            models.FieldCondition(
+                                key="tenant_id",
+                                match=models.MatchValue(value="default"),
+                            ),
+                            IsNullCondition(is_null=PayloadField(key="tenant_id")),
+                        ]
                     ),
-                    IsNullCondition(is_null=PayloadField(key="tenant_id")),
-                ],
+                ]
             )
         return models.Filter(
             must=[
@@ -431,6 +416,29 @@ class QdrantVecStore(VectorStore):
                     key="tenant_id", match=models.MatchValue(value=wanted)
                 ),
             ]
+        )
+
+    @staticmethod
+    def _version_filter(version_id: int, tenant_id: str | None = None):
+        from qdrant_client import models
+
+        return QdrantVecStore._scope_filter(
+            models.FieldCondition(
+                key="version_id", match=models.MatchValue(value=version_id)
+            ),
+            tenant_id,
+        )
+
+    @staticmethod
+    def _versions_filter(version_ids: list[int], tenant_id: str | None = None):
+        from qdrant_client import models
+
+        return QdrantVecStore._scope_filter(
+            models.FieldCondition(
+                key="version_id",
+                match=models.MatchAny(any=[int(v) for v in version_ids]),
+            ),
+            tenant_id,
         )
 
     def _search_params(self):

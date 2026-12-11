@@ -72,6 +72,8 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "simvec_full_scan_threshold",
             "simvec_hnsw_ef_search",
             "simvec_max_indexing_threads",
+            "simvec_search_ef",
+            "simvec_stale_rebuild_ratio",
             "vector_max_points",
             "qdrant_grpc",
             "qdrant_grpc_port",
