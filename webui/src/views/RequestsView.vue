@@ -133,16 +133,17 @@
       </div>
       <EmptyState v-if="items.length === 0" :description="messages.requests.empty" />
       <div v-for="item in items" :key="item.id" class="libref-card libref-request-row">
-        <div class="libref-review-main">
+        <div class="libref-review-main libref-meta-row">
           <StatusBadge :status="item.status" />
-          <span class="libref-mono">#{{ item.id }} {{ item.kind }}</span>
-          <span>{{ item.target }}</span>
+          <span class="libref-mono">#{{ item.id }}</span>
+          <span class="libref-muted">{{ item.kind }}</span>
+          <span class="libref-row-title">{{ item.target }}</span>
         </div>
         <div class="libref-muted">
           {{ item.requester || messages.common.unknown }} · {{ item.created_at }} ·
           {{ messages.requests.job }} {{ item.job_id ?? messages.common.none }}
         </div>
-        <div v-if="item.reject_reason || item.error" class="libref-muted">
+        <div v-if="item.reject_reason || item.error" class="libref-error">
           {{ item.reject_reason || item.error }}
         </div>
         <div class="libref-review-actions libref-inline-actions">

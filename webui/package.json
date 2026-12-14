@@ -11,7 +11,7 @@
     "build:mock": "vue-tsc --noEmit && vite build --mode mock",
     "build:preview": "vue-tsc --noEmit && vite build --mode preview",
     "preview": "vite preview",
-    "check": "vue-tsc --noEmit && node scripts/gen-api.mjs --check && node --experimental-strip-types --no-warnings scripts/check-i18n.mjs && node scripts/check-design-tokens.mjs && node scripts/check-mock-coverage.mjs",
+    "check": "vue-tsc --noEmit && node scripts/gen-api.mjs --check && node --experimental-strip-types --no-warnings scripts/check-i18n.mjs && node scripts/check-design-tokens.mjs && node scripts/check-mock-coverage.mjs && node scripts/check-preview-isolation.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "gen:api": "node scripts/gen-api.mjs",

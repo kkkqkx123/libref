@@ -337,6 +337,26 @@
 /* Request parameter rows shared by request views. */
 .libref-request-row { margin-bottom: var(--sp-2); }
 
+/* Review and request rows share title, spacing and error type. */
+.libref-review-main { margin-bottom: var(--sp-1); }
+.libref-review-actions { margin-top: var(--sp-2); }
+.libref-row-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+}
+.libref-error {
+  color: var(--semantic-error);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+  line-height: var(--lh-body);
+}
+
 /* Code and preformatted blocks share surface, border and mono type. */
 .libref-pre {
   white-space: pre-wrap;

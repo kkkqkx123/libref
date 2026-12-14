@@ -383,6 +383,50 @@ describe('diagnostics and scenarios', () => {
     }
   });
 
+  it('maps pasted demo names to single-role preview identities', async () => {
+    localStorage.setItem('mockAuth', 'enforced');
+    try {
+      localStorage.setItem('libref.api_key', 'demo-developer');
+      const developer = await api('/me', {});
+      expect(developer.data.name).toBe('demo-developer');
+      expect(developer.data.roles).toEqual(['developer']);
+      expect(developer.data.scopes).toContain('index:request');
+      expect(developer.data.scopes).not.toContain('index:approve');
+      expect(developer.data.scopes).not.toContain('review:write');
+
+      localStorage.setItem('libref.api_key', 'demo-kb-admin');
+      const kbAdmin = await api('/me', {});
+      expect(kbAdmin.data.roles).toEqual(['kb_admin']);
+      expect(kbAdmin.data.scopes).toContain('index:approve');
+      expect(kbAdmin.data.scopes).toContain('review:write');
+      expect(kbAdmin.data.scopes).not.toContain('ingest:write');
+      expect(kbAdmin.data.scopes).not.toContain('jobs:write');
+
+      localStorage.setItem('libref.api_key', 'demo-sys-admin');
+      const sysAdmin = await api('/me', {});
+      expect(sysAdmin.data.roles).toEqual(['sys_admin']);
+      expect(sysAdmin.data.scopes).toContain('admin:keys');
+      expect(sysAdmin.data.scopes).not.toContain('review:read');
+    } finally {
+      localStorage.removeItem('mockAuth');
+      localStorage.removeItem('libref.api_key');
+    }
+  });
+
+  it('keeps the all-powerful principal for non-demo keys', async () => {
+    localStorage.setItem('mockAuth', 'enforced');
+    try {
+      localStorage.setItem('libref.api_key', 'mock-operator-key');
+      const { data } = await api('/me', {});
+      expect(data.name).toBe('api-operator');
+      expect(data.scopes).toContain('index:approve');
+      expect(data.scopes).toContain('review:write');
+    } finally {
+      localStorage.removeItem('mockAuth');
+      localStorage.removeItem('libref.api_key');
+    }
+  });
+
   it('renders the empty scenario without changing shapes', async () => {
     localStorage.setItem('mockScenario', 'empty');
     try {

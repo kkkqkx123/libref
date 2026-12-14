@@ -4,6 +4,7 @@
       <div class="libref-stack">
       <h2 class="libref-page-title">{{ messages.auth.loginTitle }}</h2>
       <p class="libref-muted">{{ messages.auth.loginDesc }}</p>
+      <p v-if="previewDemo" class="libref-muted">{{ messages.auth.demoHint }}</p>
       <el-input
         v-model="key"
         type="password"
@@ -35,6 +36,9 @@ import { messages } from '../i18n';
 
 const route = useRoute();
 const router = useRouter();
+// Preview builds are the only place demo names exist; production login
+// shows no hint because the real backend derives identity from real keys.
+const previewDemo = import.meta.env.MODE === 'preview' || import.meta.env.MODE === 'mock';
 const key = ref('');
 const busy = ref(false);
 const error = ref('');

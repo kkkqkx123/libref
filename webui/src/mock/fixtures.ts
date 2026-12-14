@@ -64,6 +64,7 @@ export interface Seed {
   principals: PrincipalSummary[];
   devPrincipal: PrincipalResponse;
   enforcedPrincipal: PrincipalResponse;
+  previewIdentities: PrincipalResponse[];
   keys: ApiKeyRow[];
   quotas: QuotaPolicy[];
   nextIds: {
@@ -454,6 +455,9 @@ export function createSeed(): Seed {
       },
     ],
     devPrincipal: {
+      // Debug convenience, not a role specimen: dev mode skips authentication,
+      // so this identity deliberately carries every scope. Role behavior must
+      // be tested with the enforced preview demo names instead.
       id: 1,
       name: 'dev-operator',
       kind: 'human',
@@ -469,6 +473,44 @@ export function createSeed(): Seed {
       roles: ['operator'],
       scopes: ['read', 'jobs:write', 'index:request', 'index:approve', 'review:read', 'review:write', 'feedback:write', 'feedback:read', 'feedback:resolve', 'admin:keys', 'admin:config'],
     },
+    previewIdentities: [
+      // Demo login names for enforced preview mode: the key a visitor pastes
+      // on the login page selects one of these single-role identities, so the
+      // real login-guard-sidebar path can be exercised per role. Scope sets
+      // mirror ROLE_OPTIONS in utils/roles.ts one by one.
+      {
+        id: 11,
+        name: 'demo-external',
+        kind: 'human',
+        tenant_id: 'default',
+        roles: ['external'],
+        scopes: ['read', 'index:request'],
+      },
+      {
+        id: 12,
+        name: 'demo-developer',
+        kind: 'human',
+        tenant_id: 'default',
+        roles: ['developer'],
+        scopes: ['read', 'feedback:write', 'feedback:read:own', 'index:request'],
+      },
+      {
+        id: 13,
+        name: 'demo-kb-admin',
+        kind: 'human',
+        tenant_id: 'default',
+        roles: ['kb_admin'],
+        scopes: ['read', 'review:read', 'review:write', 'feedback:read', 'feedback:resolve', 'index:request', 'index:approve'],
+      },
+      {
+        id: 14,
+        name: 'demo-sys-admin',
+        kind: 'human',
+        tenant_id: 'default',
+        roles: ['sys_admin'],
+        scopes: ['read', 'ingest:write', 'jobs:write', 'admin:keys', 'admin:config', 'index:request', 'index:approve'],
+      },
+    ],
     keys: [
       {
         id: 1,

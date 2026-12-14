@@ -31,6 +31,15 @@ export const diagnosticsHandlers: MockRegistry = {
     if (!ctx.auth || !ctx.key) {
       fail(401, 'unauthorized', 'Authentication is required in enforced mode');
     }
+    // A pasted demo name selects a single-role preview identity; any other
+    // key keeps the historical all-powerful enforced principal. The fallback
+    // is loud on purpose: a typoed demo name must never look like a passing
+    // role test. This file only ships in preview/mock builds.
+    const demo = store.previewIdentities.find((entry) => entry.name === ctx.key);
+    if (demo) return demo;
+    console.warn(
+      '[preview-auth] unknown demo name, falling back to the all-powerful enforced principal; see docs/dev/preview/roles.md',
+    );
     return store.enforcedPrincipal;
   },
 
