@@ -100,12 +100,14 @@
           </el-table-column>
           <el-table-column :label="messages.common.actions" width="220">
             <template #default="scope">
-              <el-button link type="primary" size="small" @click="openAttach(scope.row)">
-                {{ messages.admin.attachKey }}
-              </el-button>
-              <el-button link type="danger" size="small" @click="revokePrincipal(scope.row)">
-                {{ messages.admin.revokeAllKeys }}
-              </el-button>
+              <div class="libref-inline-actions">
+                <el-button link type="primary" size="small" @click="openAttach(scope.row)">
+                  {{ messages.admin.attachKey }}
+                </el-button>
+                <el-button link type="danger" size="small" @click="revokePrincipal(scope.row)">
+                  {{ messages.admin.revokeAllKeys }}
+                </el-button>
+              </div>
             </template>
           </el-table-column>
         </el-table>
@@ -113,7 +115,7 @@
 
       <el-tab-pane v-if="canConfig" :label="messages.admin.quotaTab" name="quota">
         <div class="libref-card">
-          <div class="libref-quota-head">
+          <div class="libref-quota-head libref-card-head">
             <h4>{{ messages.admin.quotaTab }}</h4>
             <el-button type="primary" size="small" @click="openQuota()">{{ messages.admin.quotaNew }}</el-button>
           </div>
@@ -523,12 +525,6 @@ void loadKeys();
   font-size: var(--fs-xs);
 }
 .libref-quota-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   margin-bottom: var(--sp-3);
-}
-.libref-quota-head h4 {
-  margin: 0;
 }
 </style>

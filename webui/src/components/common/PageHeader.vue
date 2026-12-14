@@ -4,7 +4,7 @@
       <h2 class="libref-page-title">{{ title }}</h2>
       <p v-if="description" class="libref-muted">{{ description }}</p>
     </div>
-    <div class="libref-page-actions">
+    <div class="libref-page-actions libref-inline-actions">
       <slot name="actions" />
     </div>
   </div>
@@ -29,8 +29,6 @@ defineProps<{ title: string; description?: string }>();
   line-height: var(--lh-tight);
 }
 .libref-page-actions {
-  display: flex;
-  gap: var(--sp-2);
   flex-shrink: 0;
 }
 </style>

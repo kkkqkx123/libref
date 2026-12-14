@@ -14,7 +14,7 @@
         </template>
       </el-input>
       <ScopeFilter show-preset />
-      <div class="libref-search-filters">
+      <div class="libref-search-filters libref-filter-bar">
         <el-select v-model="blockType" clearable :placeholder="messages.search.anyBlockType" class="libref-w-180">
           <el-option v-for="item in BLOCK_TYPES" :key="item" :label="item" :value="item" />
         </el-select>
@@ -164,12 +164,3 @@ function openAnswer(item: SearchItem): void {
 
 if (query.value) void search();
 </script>
-
-<style scoped>
-.libref-search-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
-}
-</style>

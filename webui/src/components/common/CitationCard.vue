@@ -2,7 +2,7 @@
   <el-card class="libref-citation" shadow="never">
     <div class="libref-citation-title libref-ellipsis">{{ citation.title || citation.url }}</div>
     <div class="libref-muted libref-mono libref-ellipsis">{{ citation.url }}</div>
-    <div class="libref-citation-meta">
+    <div class="libref-citation-meta libref-meta-row">
       <el-tag v-if="citation.library" size="small">{{ citation.library }}</el-tag>
       <el-tag v-if="citation.version" size="small" type="info">{{ citation.version }}</el-tag>
       <el-button link type="primary" size="small" @click="open">{{ messages.common.viewSource }}</el-button>
@@ -40,9 +40,6 @@ function open(): void {
   margin-bottom: var(--sp-1);
 }
 .libref-citation-meta {
-  display: flex;
-  gap: var(--sp-2);
-  align-items: center;
   margin-top: var(--sp-2);
 }
 </style>

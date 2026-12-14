@@ -12,8 +12,8 @@
         @keyup.enter="ask"
       />
       <ScopeFilter show-preset />
-      <div class="libref-answer-actions">
-      <div class="libref-answer-limit">
+      <div class="libref-inline-actions libref-wrap">
+      <div class="libref-answer-limit libref-meta-row">
         <span class="libref-muted">{{ messages.common.limit }}</span>
         <el-input-number v-model="answerLimit" :min="1" :max="50" class="libref-w-120"/>
       </div>
@@ -35,7 +35,7 @@
       />
       <EmptyState v-if="!answer.answer" :description="messages.answer.empty" />
       <div v-else class="libref-card">
-        <div class="libref-answer-meta">
+        <div class="libref-answer-meta libref-meta-row">
           <el-tag size="small" :type="answer.confidence === 'high' ? 'success' : 'warning'">
             {{ messages.answer.confidence }} {{ answer.confidence }}
           </el-tag>
@@ -128,24 +128,10 @@ if (query.value) void ask();
 
 <style scoped>
 .libref-answer-meta {
-  display: flex;
-  gap: var(--sp-2);
-  align-items: center;
   margin-bottom: var(--sp-2);
 }
 .libref-answer-body {
   white-space: pre-wrap;
   line-height: var(--lh-relaxed);
-}
-.libref-answer-limit {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-.libref-answer-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
 }
 </style>

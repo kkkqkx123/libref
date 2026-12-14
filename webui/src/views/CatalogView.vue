@@ -22,27 +22,29 @@
         <el-table-column prop="description" :label="messages.catalog.descriptionCol" show-overflow-tooltip />
         <el-table-column :label="messages.common.actions" width="320">
           <template #default="scope">
-            <el-button link type="primary" size="small" @click.stop="drill(asLibrary(scope.row), 'search')">{{ messages.common.search }}</el-button>
-            <el-button link type="primary" size="small" @click.stop="drill(asLibrary(scope.row), 'answer')">{{ messages.common.answer }}</el-button>
-            <el-dropdown @command="(path: string) => drillInsight(asLibrary(scope.row), path)">
-              <el-button link type="primary" size="small">{{ messages.catalog.insights }}</el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="/insights/api">{{ messages.nav.apiInsight }}</el-dropdown-item>
-                  <el-dropdown-item command="/insights/calls">{{ messages.nav.calls }}</el-dropdown-item>
-                  <el-dropdown-item command="/insights/patterns">{{ messages.nav.patterns }}</el-dropdown-item>
-                  <el-dropdown-item command="/insights/doc">{{ messages.nav.docInsight }}</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-            <el-button link type="primary" size="small" @click.stop="toggleVersions(asLibrary(scope.row))">
-              {{ expanded === asLibrary(scope.row).name ? messages.catalog.collapseVersions : messages.catalog.viewVersions }}
-            </el-button>
+            <div class="libref-inline-actions">
+              <el-button link type="primary" size="small" @click.stop="drill(asLibrary(scope.row), 'search')">{{ messages.common.search }}</el-button>
+              <el-button link type="primary" size="small" @click.stop="drill(asLibrary(scope.row), 'answer')">{{ messages.common.answer }}</el-button>
+              <el-dropdown @command="(path: string) => drillInsight(asLibrary(scope.row), path)">
+                <el-button link type="primary" size="small" @click.stop>{{ messages.catalog.insights }}</el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="/insights/api">{{ messages.nav.apiInsight }}</el-dropdown-item>
+                    <el-dropdown-item command="/insights/calls">{{ messages.nav.calls }}</el-dropdown-item>
+                    <el-dropdown-item command="/insights/patterns">{{ messages.nav.patterns }}</el-dropdown-item>
+                    <el-dropdown-item command="/insights/doc">{{ messages.nav.docInsight }}</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+              <el-button link type="primary" size="small" @click.stop="toggleVersions(asLibrary(scope.row))">
+                {{ expanded === asLibrary(scope.row).name ? messages.catalog.collapseVersions : messages.catalog.viewVersions }}
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
       <template v-if="expanded && currentVersions.length > 0">
-        <div class="libref-version-bar">
+        <div class="libref-version-bar libref-card-head">
           <span class="libref-muted">{{ messages.catalog.versionsOf(expanded, currentVersions.length) }}</span>
           <el-checkbox v-model="stableOnly">{{ messages.catalog.stableOnly }}</el-checkbox>
         </div>
@@ -63,33 +65,33 @@
           </el-table-column>
           <el-table-column :label="messages.common.actions" width="360">
             <template #default="scope">
-              <el-button
-                link
-                type="primary"
-                size="small"
-                :disabled="scope.row.pages === 0"
-                @click.stop="openPages(asVersion(scope.row))"
-              >
-                {{ messages.catalog.viewPages }}
-              </el-button>
-              <el-button
-                link
-                type="primary"
-                size="small"
-                class="libref-inline-action"
-                @click.stop="openDeps(asVersion(scope.row))"
-              >
-                {{ messages.catalog.viewDeps }}
-              </el-button>
-              <el-button
-                link
-                type="primary"
-                size="small"
-                class="libref-inline-action"
-                @click.stop="openLinkStats(asVersion(scope.row))"
-              >
-                {{ messages.catalog.viewLinkStats }}
-              </el-button>
+              <div class="libref-inline-actions">
+                <el-button
+                  link
+                  type="primary"
+                  size="small"
+                  :disabled="scope.row.pages === 0"
+                  @click.stop="openPages(asVersion(scope.row))"
+                >
+                  {{ messages.catalog.viewPages }}
+                </el-button>
+                <el-button
+                  link
+                  type="primary"
+                  size="small"
+                  @click.stop="openDeps(asVersion(scope.row))"
+                >
+                  {{ messages.catalog.viewDeps }}
+                </el-button>
+                <el-button
+                  link
+                  type="primary"
+                  size="small"
+                  @click.stop="openLinkStats(asVersion(scope.row))"
+                >
+                  {{ messages.catalog.viewLinkStats }}
+                </el-button>
+              </div>
             </template>
           </el-table-column>
         </el-table>
@@ -475,15 +477,9 @@ void reload();
 
 <style scoped>
 .libref-version-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   margin-top: var(--sp-4);
 }
 .libref-prerelease-tag {
   margin-left: var(--sp-1-5);
-}
-.libref-inline-action {
-  margin-left: var(--sp-3);
 }
 </style>

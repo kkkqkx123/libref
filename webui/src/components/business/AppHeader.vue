@@ -1,7 +1,7 @@
 <template>
   <el-header class="libref-header libref-surface-card">
     <div class="libref-header-brand" @click="goHome">libref</div>
-    <div class="libref-header-right">
+    <div class="libref-header-right libref-inline-actions">
       <HealthDot :state="healthState" :label="healthLabel" />
       <el-dropdown @command="(cmd: string) => setLocale(cmd as 'zh-CN' | 'en')">
         <el-button link>{{ locale === 'zh-CN' ? messages.language.zh : messages.language.en }}</el-button>
@@ -86,9 +86,7 @@ function onCommand(command: string): void {
   cursor: pointer;
 }
 .libref-header-right {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
+  flex-shrink: 0;
 }
 .libref-header-user {
   cursor: pointer;

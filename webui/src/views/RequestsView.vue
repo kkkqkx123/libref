@@ -145,7 +145,7 @@
         <div v-if="item.reject_reason || item.error" class="libref-muted">
           {{ item.reject_reason || item.error }}
         </div>
-        <div class="libref-review-actions">
+        <div class="libref-review-actions libref-inline-actions">
           <el-button size="small" :disabled="!['pending', 'approved', 'queued'].includes(item.status)" @click="cancel(item)">
             {{ messages.common.cancel }}
           </el-button>

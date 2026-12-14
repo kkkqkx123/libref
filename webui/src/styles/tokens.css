@@ -255,6 +255,53 @@
   margin-top: var(--sp-3);
 }
 
+/* Inline action groups keep one alignment and gap model whether a control
+   is a bare button or is wrapped by a component such as a dropdown. */
+.libref-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  vertical-align: middle;
+}
+.libref-inline-actions > .el-button + .el-button {
+  margin-left: 0;
+}
+
+/* Meta rows keep one alignment and gap model for title and meta lines that
+   mix tags, muted text and trailing actions. */
+.libref-meta-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* Card section heads keep one space-between model; margins stay local. */
+.libref-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.libref-card-head h4 {
+  margin: 0;
+}
+
+/* Filter bars keep one wrapping model for checkbox and select rows. */
+.libref-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* Layout modifiers pair with the row utilities above. */
+.libref-between {
+  justify-content: space-between;
+}
+.libref-wrap {
+  flex-wrap: wrap;
+}
+
 /* Request parameter rows shared by request views. */
 .libref-request-row { margin-bottom: var(--sp-2); }
 

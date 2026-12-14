@@ -17,7 +17,7 @@
         </div>
         <div class="libref-muted">{{ messages.requests.params }}</div>
         <pre class="libref-pre libref-scroll-sm">{{ formatParams(item.params) }}</pre>
-        <div class="libref-review-actions">
+        <div class="libref-review-actions libref-inline-actions">
           <el-button type="success" size="small" @click="act(item, 'approve')">{{ messages.requests.approve }}</el-button>
           <el-button type="warning" size="small" @click="act(item, 'reject')">{{ messages.requests.reject }}</el-button>
         </div>

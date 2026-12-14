@@ -3,7 +3,7 @@
     <div
       v-for="(row, index) in rows"
       :key="index"
-      class="libref-evidence-row"
+      class="libref-evidence-row libref-meta-row"
     >
       <ConfidenceBadge v-if="confidenceOf(row)" :confidence="confidenceOf(row)" />
       <span class="libref-mono libref-ellipsis libref-evidence-main">{{ mainOf(row) }}</span>
@@ -78,9 +78,6 @@ function subOf(row: Row): string {
 
 <style scoped>
 .libref-evidence-row {
-  display: flex;
-  gap: var(--sp-2);
-  align-items: center;
   padding: var(--sp-2) 0;
   border-bottom: 1px solid var(--border-light);
 }

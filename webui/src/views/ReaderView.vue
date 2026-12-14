@@ -31,7 +31,7 @@
     <LoadingPanel v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="load" />
     <EmptyState v-else-if="notFound" :description="messages.reader.notFoundHint">
-      <div class="libref-reader-missing">
+      <div class="libref-reader-missing libref-stack">
         <p>{{ messages.reader.notFound }}</p>
         <el-button type="primary" @click="goIngest">{{ messages.reader.goIngest }}</el-button>
       </div>
@@ -47,7 +47,7 @@
       </div>
     </EmptyState>
     <template v-else-if="page">
-      <div v-if="mode === 'window'" class="libref-reader-nav">
+      <div v-if="mode === 'window'" class="libref-reader-nav libref-filter-bar">
         <el-button size="small" :disabled="previousOrder === null" @click="jump(previousOrder)">
           {{ messages.reader.previousWindow }}
         </el-button>
@@ -338,14 +338,9 @@ if (url.value) void load();
 
 <style scoped>
 .libref-reader-nav {
-  display: flex;
-  gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
 .libref-reader-missing {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
   align-items: center;
 }
 .libref-reader-candidates {

@@ -53,7 +53,7 @@
         class="libref-card"
         :class="{ 'libref-feedback-resolved': item.status === 'resolved' }"
       >
-        <div class="libref-feedback-head">
+        <div class="libref-feedback-head libref-meta-row">
           <StatusBadge :status="item.status" />
           <span class="libref-mono">{{ item.entity_type }}#{{ item.entity_id }}</span>
           <span class="libref-muted">{{ item.kind }}</span>
@@ -199,10 +199,5 @@ if (canRead.value) void reload();
 <style scoped>
 .libref-feedback-resolved {
   opacity: var(--opacity-disabled);
-}
-.libref-feedback-head {
-  display: flex;
-  gap: var(--sp-2);
-  align-items: center;
 }
 </style>

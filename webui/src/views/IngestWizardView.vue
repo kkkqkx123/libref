@@ -39,7 +39,7 @@
           </el-button>
         </el-form-item>
       </el-form>
-      <div v-if="resolution" class="libref-resolution">
+      <div v-if="resolution" class="libref-resolution libref-stack">
         <KeyValue :entries="resolutionEntries" />
         <div v-if="repoRedirect" class="libref-repo-redirect">
           <p class="libref-muted">{{ messages.ingest.repoRedirectHint }}</p>
@@ -51,7 +51,7 @@
 
     <div v-if="step === 0" class="libref-card">
       <h4>{{ messages.ingest.discoveryTitle }}</h4>
-      <div class="libref-discovery-actions">
+      <div class="libref-discovery-actions libref-inline-actions">
         <el-button size="small" :loading="busy" @click="discover('registry')">
           {{ messages.ingest.discoverRegistry }}
         </el-button>
@@ -103,7 +103,7 @@
           <el-button @click="step = 0">{{ messages.common.previousStep }}</el-button>
         </el-form-item>
       </el-form>
-      <div v-if="probeResult" class="libref-resolution">
+      <div v-if="probeResult" class="libref-resolution libref-stack">
         <RowTable :rows="[probeResult]" :columns="PROBE_COLUMNS" />
         <el-button type="primary" @click="step = 2">{{ messages.ingest.stepToSubmit }}</el-button>
       </div>
@@ -387,14 +387,9 @@ async function submit(): Promise<void> {
 }
 .libref-resolution {
   margin-top: var(--sp-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
   align-items: flex-start;
 }
 .libref-discovery-actions {
-  display: flex;
-  gap: var(--sp-2);
   margin-bottom: var(--sp-2);
 }
 </style>

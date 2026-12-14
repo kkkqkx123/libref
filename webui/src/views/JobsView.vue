@@ -43,7 +43,7 @@
         <KeyValue :entries="detailEntries" />
         <h4>{{ messages.jobs.result }}</h4>
         <pre class="libref-pre">{{ detailText }}</pre>
-        <div class="libref-detail-actions">
+        <div class="libref-detail-actions libref-inline-actions">
           <el-button
             v-if="canCreate && (detail.status === 'pending' || detail.status === 'running')"
             type="danger"
@@ -413,6 +413,6 @@ void reload().then(() => {
 
 <style scoped>
 .libref-detail-actions {
-  margin-top: var(--sp-4);
+  margin-top: var(--sp-3);
 }
 </style>

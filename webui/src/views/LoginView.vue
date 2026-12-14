@@ -12,7 +12,7 @@
         @keyup.enter="submit"
       />
       <ErrorState v-if="error" :message="error" :request-id="requestId" @retry="submit" />
-      <div class="libref-login-actions">
+      <div class="libref-login-actions libref-inline-actions libref-between libref-w-full">
         <el-button type="primary" :loading="busy" :disabled="!key.trim()" @click="submit">
           {{ messages.common.login }}
         </el-button>
@@ -70,10 +70,5 @@ function enterDev(): void {
 }
 .libref-login-card {
   width: var(--login-width);
-}
-.libref-login-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 </style>

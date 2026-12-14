@@ -17,7 +17,7 @@
       <EmptyState v-if="items.length === 0" :description="messages.review.empty" />
       <div ref="listRef">
         <div v-for="item in items" :key="item.entity_id" class="libref-card libref-review-row">
-          <div class="libref-review-main">
+          <div class="libref-review-main libref-meta-row">
             <ConfidenceBadge :confidence="String(item.confidence || '')" />
             <span class="libref-mono">{{ item.callee }}</span>
             <span class="libref-muted">{{ item.caller_file }}:{{ item.line_start }}-{{ item.line_end }}</span>
@@ -25,7 +25,7 @@
           <div class="libref-muted">
             {{ messages.review.caller }} {{ item.caller || messages.common.unknown }} · {{ messages.review.args }} {{ formatArgs(item.args) }}
           </div>
-          <div class="libref-review-actions">
+          <div class="libref-review-actions libref-inline-actions">
             <el-button type="success" size="small" :disabled="!canWrite" @click="act(item, 'approve')">{{ messages.review.approve }}</el-button>
             <el-button type="warning" size="small" :disabled="!canWrite" @click="act(item, 'conflict')">{{ messages.review.conflict }}</el-button>
             <el-button size="small" :disabled="!canWrite" @click="act(item, 'reopen')">{{ messages.review.reopen }}</el-button>
@@ -108,14 +108,9 @@ void reload();
 
 <style scoped>
 .libref-review-main {
-  display: flex;
-  gap: var(--sp-2);
-  align-items: center;
   margin-bottom: var(--sp-1);
 }
 .libref-review-actions {
   margin-top: var(--sp-2);
-  display: flex;
-  gap: var(--sp-2);
 }
 </style>

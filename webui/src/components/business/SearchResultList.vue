@@ -6,17 +6,17 @@
       shadow="never"
       class="libref-result-card"
     >
-      <div class="libref-result-title">
+      <div class="libref-result-title libref-meta-row libref-between">
         <span class="libref-ellipsis">{{ item.title || item.url }}</span>
         <el-tag size="small" type="info">{{ scoreText(item.score) }}</el-tag>
       </div>
       <div class="libref-muted libref-mono libref-ellipsis">{{ item.url }}</div>
       <p class="libref-result-snippet">{{ item.snippet }}</p>
-      <div class="libref-result-meta">
+      <div class="libref-result-meta libref-meta-row">
         <el-tag v-if="item.library" size="small">{{ item.library }}</el-tag>
         <el-tag v-if="item.version" size="small" type="info">{{ item.version }}</el-tag>
         <span class="libref-muted">{{ item.path }}</span>
-        <span class="libref-result-actions">
+        <span class="libref-result-actions libref-inline-actions">
           <el-button link type="primary" size="small" @click="emit('open-read', item)">
             {{ messages.common.read }}
           </el-button>
@@ -50,9 +50,6 @@ function scoreText(score: number): string {
   margin-bottom: var(--sp-3);
 }
 .libref-result-title {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--sp-2);
   font-weight: var(--fw-semibold);
   margin-bottom: var(--sp-1);
 }
@@ -60,11 +57,6 @@ function scoreText(score: number): string {
   margin: var(--sp-2) 0;
   font-size: var(--fs-base);
   line-height: var(--lh-body);
-}
-.libref-result-meta {
-  display: flex;
-  gap: var(--sp-2);
-  align-items: center;
 }
 .libref-result-actions {
   margin-left: auto;
