@@ -22,12 +22,6 @@ defineProps<{ title: string; description?: string }>();
   gap: var(--sp-4);
   margin-bottom: var(--sp-4);
 }
-.libref-page-title {
-  margin: 0 0 var(--sp-1);
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-bold);
-  line-height: var(--lh-tight);
-}
 .libref-page-actions {
   flex-shrink: 0;
 }

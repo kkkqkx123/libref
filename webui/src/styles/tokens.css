@@ -140,6 +140,8 @@
   --el-text-color-primary: var(--text-primary);
   --el-text-color-regular: var(--text-secondary);
   --el-text-color-placeholder: var(--text-placeholder);
+  --el-dialog-title-font-size: var(--fs-lg);
+  --el-dialog-content-font-size: var(--fs-base);
 }
 
 .dark {
@@ -203,6 +205,14 @@
   white-space: nowrap;
 }
 
+/* Page title rhythm. PageHeader and standalone pages share one L1 style. */
+.libref-page-title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+}
+
 /* Shared note-list inset, used by degraded banner and reader candidates. */
 .libref-note-list {
   margin: var(--sp-1) 0 0;
@@ -237,15 +247,33 @@
   margin: 0;
 }
 
-/* Card heading rhythm. Titles inside cards share margin, weight and size. */
+/* Heading rhythm. L2 card titles and L3 card sections share margin, weight
+   and size across cards, dialogs and drawers, so overlay content keeps the
+   same scale without extra wrappers. */
 .libref-card h3,
-.libref-card h4 {
+.el-dialog h3,
+.el-drawer h3 {
   margin: 0 0 var(--sp-2);
   font-weight: var(--fw-semibold);
   line-height: var(--lh-tight);
+  font-size: var(--fs-lg);
 }
-.libref-card h3 { font-size: var(--fs-lg); }
-.libref-card h4 { font-size: var(--fs-base); }
+.libref-card h4,
+.el-dialog h4,
+.el-drawer h4 {
+  margin: 0 0 var(--sp-2);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  font-size: var(--fs-base);
+}
+
+/* Dialog and drawer titles follow the L2 card title scale. */
+.el-dialog__title,
+.el-drawer__title {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+}
 
 /* Pager row shared by insight and catalog views. */
 .libref-pager {

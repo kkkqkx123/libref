@@ -91,6 +91,15 @@ if (!css.includes('--el-text-color-placeholder: var(--text-placeholder)')) {
 if (!css.includes('--el-bg-color-overlay: var(--surface-card)')) {
   throw new Error('Element Plus overlay mapping missing in tokens.css');
 }
+if (!css.includes('--el-dialog-title-font-size: var(--fs-lg)')) {
+  throw new Error('Element Plus dialog title mapping missing in tokens.css');
+}
+if (!css.includes('--el-dialog-content-font-size: var(--fs-base)')) {
+  throw new Error('Element Plus dialog content mapping missing in tokens.css');
+}
+if (!css.includes('.el-drawer__title')) {
+  throw new Error('Drawer title scale missing in tokens.css');
+}
 
 const RAW_COLOR = /(#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\([^)]*\))/g;
 const COLOR_DECL = /\b(?:color|background-color|border-color|fill|stroke)\s*:\s*([^;]+);/g;
@@ -190,6 +199,23 @@ if (!utilities || !utilities.trim()) {
 }
 checkStyleText(utilities, 'tokens.css utilities');
 
+function checkHeadings(text, where) {
+  // Page titles stay h2 with the shared class; h1 never appears in views.
+  if (/<h1[\s>]/.test(text)) {
+    throw new Error(`${where} uses <h1>; page titles are h2.libref-page-title`);
+  }
+  for (const m of text.matchAll(/<h2([^>]*)>/g)) {
+    if (!/libref-page-title/.test(m[1])) {
+      throw new Error(`${where} uses bare <h2>; apply class libref-page-title`);
+    }
+  }
+  // Heading sizes live in tokens.css; scoped overrides would fork the scale.
+  const styles = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+  if (/(^|[\s,{])h[2-4]\s*\{[^}]*font-size\s*:/.test(styles)) {
+    throw new Error(`${where} overrides heading font-size; rely on the shared heading rhythm`);
+  }
+}
+
 function checkShellLayout(text, where) {
   // Element Plus shells (card/dialog/drawer/result) render an inner body
   // element, so flex/gap on the outer class never spaces the visible content.
@@ -279,6 +305,7 @@ function walk(dir) {
       checkShellLayout(text, full);
       checkTemplateProps(text, full);
       checkClassPrefix(text, full);
+      checkHeadings(text, full);
       for (const m of text.matchAll(/libref-w-[\w-]+/g)) {
         const name = m[0];
         if (!usedWidths.has(name)) usedWidths.set(name, full);

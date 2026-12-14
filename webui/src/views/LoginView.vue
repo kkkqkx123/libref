@@ -2,7 +2,7 @@
   <div class="libref-page libref-login">
     <el-card class="libref-login-card" shadow="never">
       <div class="libref-stack">
-      <h2>{{ messages.auth.loginTitle }}</h2>
+      <h2 class="libref-page-title">{{ messages.auth.loginTitle }}</h2>
       <p class="libref-muted">{{ messages.auth.loginDesc }}</p>
       <el-input
         v-model="key"
