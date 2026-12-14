@@ -1,21 +1,19 @@
-// Element Plus locale follows the active UI locale: the default pack ships in
-// the initial bundle, every other pack is imported on demand.
+// Element Plus locale follows the active UI locale. Both packs ship in the
+// initial bundle: element-plus itself statically imports the English pack
+// (hooks/use-locale falls back to it), so a dynamic import cannot split it
+// into a lazy chunk and only produces a bundler warning.
 import { ref, watch } from 'vue';
 import type { Language } from 'element-plus/es/locale';
+import en from 'element-plus/es/locale/lang/en';
 import zhCn from 'element-plus/es/locale/lang/zh-cn';
 import { locale, type Locale } from './index';
 
-const cache: Partial<Record<Locale, Language>> = { 'zh-CN': zhCn };
+const cache: Record<Locale, Language> = { 'zh-CN': zhCn, en };
 
 export const elementLocale = ref<Language>(zhCn);
 
 async function resolve(next: Locale): Promise<Language> {
-  const cached = cache[next];
-  if (cached) return cached;
-  const mod = next === 'en' ? await import('element-plus/es/locale/lang/en') : null;
-  const value = (mod?.default ?? zhCn) as Language;
-  cache[next] = value;
-  return value;
+  return cache[next] ?? zhCn;
 }
 
 void resolve(locale.value).then((value) => {
