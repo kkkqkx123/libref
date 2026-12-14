@@ -2,6 +2,7 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.search" :description="messages.search.description" />
     <div class="libref-card">
+      <div class="libref-stack">
       <el-input
         v-model="query"
          :placeholder="messages.search.placeholder"
@@ -21,6 +22,7 @@
         <el-checkbox v-model="alignedOnly">{{ messages.search.alignedOnly }}</el-checkbox>
         <el-checkbox v-model="suggest">{{ messages.search.suggest }}</el-checkbox>
         <el-checkbox v-model="scopeStore.includePrerelease">{{ messages.common.includePrerelease }}</el-checkbox>
+      </div>
       </div>
     </div>
     <LoadingPanel v-if="loading" />
@@ -169,6 +171,5 @@ if (query.value) void search();
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-3);
-  margin-top: var(--sp-2);
 }
 </style>

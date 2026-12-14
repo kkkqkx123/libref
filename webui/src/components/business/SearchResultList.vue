@@ -53,13 +53,13 @@ function scoreText(score: number): string {
   display: flex;
   justify-content: space-between;
   gap: var(--sp-2);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--sp-1);
 }
 .libref-result-snippet {
   margin: var(--sp-2) 0;
   font-size: var(--fs-base);
-  line-height: 1.6;
+  line-height: var(--lh-body);
 }
 .libref-result-meta {
   display: flex;

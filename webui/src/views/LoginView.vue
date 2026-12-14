@@ -1,6 +1,7 @@
 <template>
   <div class="libref-page libref-login">
     <el-card class="libref-login-card" shadow="never">
+      <div class="libref-stack">
       <h2>{{ messages.auth.loginTitle }}</h2>
       <p class="libref-muted">{{ messages.auth.loginDesc }}</p>
       <el-input
@@ -16,6 +17,7 @@
           {{ messages.common.login }}
         </el-button>
         <el-button link @click="enterDev">{{ messages.auth.devEnter }}</el-button>
+      </div>
       </div>
     </el-card>
   </div>
@@ -68,9 +70,6 @@ function enterDev(): void {
 }
 .libref-login-card {
   width: 420px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
 }
 .libref-login-actions {
   display: flex;

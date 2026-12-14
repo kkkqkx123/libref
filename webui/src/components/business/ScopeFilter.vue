@@ -110,3 +110,9 @@ watch(
   },
 );
 </script>
+
+<style scoped>
+.libref-scope-filter {
+  margin: 0;
+}
+</style>

@@ -108,6 +108,6 @@ void reload();
   margin: var(--sp-1) 0;
   max-height: 12rem;
   overflow: auto;
-  font-size: var(--fs-sm, 0.8rem);
+  font-size: var(--fs-sm);
 }
 </style>

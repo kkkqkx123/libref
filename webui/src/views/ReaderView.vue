@@ -341,7 +341,7 @@ if (url.value) void load();
   white-space: pre-wrap;
   word-break: break-word;
   font-size: var(--fs-base);
-  line-height: 1.7;
+  line-height: var(--lh-relaxed);
   background: var(--surface-bg);
   border-radius: var(--radius-small);
   padding: var(--sp-3);

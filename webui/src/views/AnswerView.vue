@@ -2,6 +2,7 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.answer" :description="messages.answer.description" />
     <div class="libref-card">
+      <div class="libref-stack">
       <el-input
         v-model="query"
          :placeholder="messages.answer.placeholder"
@@ -11,6 +12,7 @@
         @keyup.enter="ask"
       />
       <ScopeFilter show-preset />
+      <div class="libref-answer-actions">
       <div class="libref-answer-limit">
         <span class="libref-muted">{{ messages.common.limit }}</span>
         <el-input-number v-model="answerLimit" :min="1" :max="50" class="libref-w-120"/>
@@ -18,6 +20,8 @@
       <el-button type="primary" :loading="loading" :disabled="!query.trim()" @click="ask">
         {{ messages.common.ask }}
       </el-button>
+      </div>
+      </div>
     </div>
     <LoadingPanel v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="ask" />
@@ -131,12 +135,17 @@ if (query.value) void ask();
 }
 .libref-answer-body {
   white-space: pre-wrap;
-  line-height: 1.7;
+  line-height: var(--lh-relaxed);
 }
 .libref-answer-limit {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
-  margin-right: var(--sp-3);
+}
+.libref-answer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
 }
 </style>

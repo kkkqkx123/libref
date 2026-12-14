@@ -81,7 +81,7 @@ function onCommand(command: string): void {
   border-bottom: 1px solid var(--border-light);
 }
 .libref-header-brand {
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   font-size: var(--fs-lg);
   cursor: pointer;
 }

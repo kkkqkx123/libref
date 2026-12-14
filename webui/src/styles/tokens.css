@@ -56,6 +56,17 @@
   --sp-5: 20px;
   --sp-10: 80px;
 
+  /* Line height scale. Body copy references these instead of raw numbers. */
+  --lh-tight: 1.4;
+  --lh-body: 1.6;
+  --lh-relaxed: 1.7;
+
+  /* Font weight scale. Components reference these instead of raw numbers. */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
   /* Element Plus theme mapping */
   --el-color-primary: var(--brand);
   --el-color-success: var(--semantic-success);
@@ -140,6 +151,35 @@
 
 /* Spacing utility used where a width class carried a compound inset. */
 .libref-mt-2 { margin-top: var(--sp-2); }
+
+/* Vertical stack rhythm. Cards that stack controls vertically wrap their
+   content in one of these instead of relying on ad-hoc margins, so input,
+   filter and action rows keep a uniform gap. */
+.libref-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.libref-stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.libref-stack > h2,
+.libref-stack > h3,
+.libref-stack > h4,
+.libref-stack > p {
+  margin: 0;
+}
+
+/* Card heading rhythm. Titles inside cards share margin, weight and size. */
+.libref-card h3,
+.libref-card h4 {
+  margin: 0 0 var(--sp-2);
+  font-weight: var(--fw-semibold);
+}
+.libref-card h3 { font-size: var(--fs-lg); }
+.libref-card h4 { font-size: var(--fs-base); }
 
 /* Width utilities. Replace inline `style="width: …"` with these classes. */
 .libref-w-full { width: 100%; }

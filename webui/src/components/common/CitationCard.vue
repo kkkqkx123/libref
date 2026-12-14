@@ -36,7 +36,7 @@ function open(): void {
   margin-bottom: var(--sp-2);
 }
 .libref-citation-title {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   margin-bottom: var(--sp-1);
 }
 .libref-citation-meta {

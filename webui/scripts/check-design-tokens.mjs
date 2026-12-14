@@ -29,6 +29,9 @@ const REQUIRED = [
 const REQUIRED_LIGHT_ONLY = [
   '--fs-xs', '--fs-sm', '--fs-base', '--fs-lg', '--fs-xl',
   '--sp-1', '--sp-1-5', '--sp-2', '--sp-3', '--sp-4', '--sp-4-5', '--sp-5', '--sp-10',
+  '--radius-small', '--radius-base', '--shadow-card',
+  '--lh-tight', '--lh-body', '--lh-relaxed',
+  '--fw-regular', '--fw-medium', '--fw-semibold', '--fw-bold',
 ];
 
 function block(pattern) {
@@ -63,9 +66,10 @@ const NAMED_COLOR = /\b(?:black|white|red|green|blue|yellow|orange|purple|gray|g
 // Spacing/type declarations must use tokens. Width/height/min-width/max-width
 // are layout sizes and stay as literal px (Element Plus controls vary), and
 // 1px borders are a convention, not a spacing token.
-const SPACING_DECL = /\b(font-size|margin|margin-top|margin-bottom|margin-left|margin-right|padding|padding-top|padding-bottom|padding-left|padding-right|gap|row-gap|column-gap)\s*:\s*([^;]+);/g;
+const SPACING_DECL = /\b(font-size|margin|margin-top|margin-bottom|margin-left|margin-right|padding|padding-top|padding-bottom|padding-left|padding-right|gap|row-gap|column-gap|border-radius|box-shadow|line-height|font-weight|letter-spacing)\s*:\s*([^;]+);/g;
 const INLINE_STYLE = /\s(?:style|:style)\s*=/;
-const TOKEN_REF = /var\(--((?:fs|sp)-[\w-]+)\)/g;
+const TOKEN_REF = /var\(--((?:fs|sp|radius|shadow|lh|fw)-[\w-]+)\)/g;
+const VAR_FALLBACK = /var\(--[\w-]+\s*,/;
 
 function stripComments(text) {
   return text
@@ -86,11 +90,29 @@ function checkStyleText(text, where) {
       throw new Error(`${where} uses a named color: ${value}`);
     }
   }
+  if (VAR_FALLBACK.test(stripped)) {
+    throw new Error(`${where} uses var() with a raw fallback; reference a plain token instead`);
+  }
   for (const m of stripped.matchAll(SPACING_DECL)) {
+    const prop = m[1];
     const value = m[2].trim();
-    // A token-backed value contains var(--...); numeric px without it is drift.
-    if (/\d+px/.test(value) && !/var\(--/.test(value)) {
-      throw new Error(`${where} hardcodes ${m[1]}: ${value}; use a spacing/type token`);
+    // A token-backed value contains var(--...); numeric px/rem without it is drift.
+    // Width/height/max-width and friends stay exempt (Element Plus control sizes),
+    // as do unitless zeros, `auto` positioning and circular `50%` dots.
+    if (/\d+(?:px|rem)/.test(value) && !/var\(--/.test(value)) {
+      throw new Error(`${where} hardcodes ${prop}: ${value}; use a spacing/type token`);
+    }
+    if (prop === 'line-height' && !/var\(--lh-/.test(value)) {
+      throw new Error(`${where} hardcodes line-height: ${value}; use a --lh-* token`);
+    }
+    if (prop === 'font-weight' && !/var\(--fw-/.test(value)) {
+      throw new Error(`${where} hardcodes font-weight: ${value}; use a --fw-* token`);
+    }
+    if (prop === 'border-radius' && !/var\(--radius-/.test(value) && value !== '0' && value !== '50%') {
+      throw new Error(`${where} hardcodes border-radius: ${value}; use a --radius-* token`);
+    }
+    if (prop === 'box-shadow' && !/var\(--shadow-/.test(value) && value !== 'none') {
+      throw new Error(`${where} hardcodes box-shadow: ${value}; use a --shadow-* token`);
     }
     // Guard against a bad bulk rewrite that left the property name as its own
     // value (e.g. `margin: margin`), which is invalid CSS yet parses cleanly.
@@ -110,6 +132,32 @@ if (!utilities || !utilities.trim()) {
 }
 checkStyleText(utilities, 'tokens.css utilities');
 
+function checkShellLayout(text, where) {
+  // Element Plus shells (card/dialog/drawer/result) render an inner body
+  // element, so flex/gap on the outer class never spaces the visible content.
+  // Layout must live on an inner wrapper or a :deep(body) rule instead.
+  const shells = [];
+  for (const m of text.matchAll(/<el-(?:card|dialog|drawer|result)\b[^>]*class="([^"]+)"/g)) {
+    shells.push(...m[1].split(/\s+/).filter(Boolean));
+  }
+  if (shells.length === 0) return;
+  const styles = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+  if (!styles) return;
+  for (const cls of new Set(shells)) {
+    if (!cls.startsWith('libref-')) continue;
+    const escaped = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const rule of styles.matchAll(new RegExp(`\\.${escaped}\\s*\\{([^}]*)\\}`, 'g'))) {
+      const body = rule[1];
+      if (/\bdisplay\s*:\s*(flex|grid)/.test(body) || /\b(gap|row-gap|column-gap)\s*:/.test(body)) {
+        throw new Error(
+          `${where} sets flex/gap directly on Element Plus shell class .${cls}; ` +
+          'move the layout to an inner wrapper instead',
+        );
+      }
+    }
+  }
+}
+
 function walk(dir) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
@@ -118,7 +166,9 @@ function walk(dir) {
       continue;
     }
     if (!/\.(vue|ts)$/.test(entry) || entry.endsWith('.d.ts') || entry.endsWith('.spec.ts')) continue;
-    checkStyleText(readFileSync(full, 'utf8'), full);
+    const text = readFileSync(full, 'utf8');
+    checkStyleText(text, full);
+    if (full.endsWith('.vue')) checkShellLayout(text, full);
   }
 }
 walk(root);
