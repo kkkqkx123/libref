@@ -52,7 +52,7 @@ function remove(index: number): void {
   align-items: center;
 }
 .libref-tag-input-box {
-  min-width: 180px;
+  min-width: var(--input-min);
   flex: 1;
 }
 </style>

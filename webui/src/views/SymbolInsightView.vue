@@ -147,12 +147,3 @@ function page(direction: number): void {
 
 if (route.query.view || route.query.api || route.query.apis) void load();
 </script>
-
-<style scoped>
-.libref-pager {
-  display: flex;
-  gap: var(--sp-3);
-  align-items: center;
-  margin-top: var(--sp-3);
-}
-</style>

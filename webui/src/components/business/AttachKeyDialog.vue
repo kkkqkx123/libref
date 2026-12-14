@@ -1,6 +1,6 @@
 <template>
-  <el-dialog v-model="visible" :title="messages.admin.attachTitle(principalName)" width="480px">
-    <el-form :model="form" label-width="100px">
+  <el-dialog v-model="visible" :title="messages.admin.attachTitle(principalName)" width="var(--dialog-sm)">
+    <el-form :model="form" label-width="var(--form-label-md)">
       <el-form-item :label="messages.admin.keyScopes">
         <TagInput v-model="form.scopes" :placeholder="messages.admin.keyScopesHint" />
       </el-form-item>

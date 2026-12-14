@@ -69,7 +69,7 @@ function enterDev(): void {
   padding-top: var(--sp-10);
 }
 .libref-login-card {
-  width: 420px;
+  width: var(--login-width);
 }
 .libref-login-actions {
   display: flex;

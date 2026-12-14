@@ -8,7 +8,7 @@
     </QuotaNotice>
     <div v-if="canSubmit" class="libref-card">
       <h4>{{ messages.feedback.submitTitle }}</h4>
-      <el-form :model="form" label-width="90px" @submit.prevent="submit">
+      <el-form :model="form" label-width="var(--form-label-sm)" @submit.prevent="submit">
         <el-form-item :label="messages.feedback.entityType">
           <el-input v-model="form.entity_type" class="libref-w-220"/>
         </el-form-item>
@@ -198,7 +198,7 @@ if (canRead.value) void reload();
 
 <style scoped>
 .libref-feedback-resolved {
-  opacity: 0.6;
+  opacity: var(--opacity-disabled);
 }
 .libref-feedback-head {
   display: flex;

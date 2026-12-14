@@ -28,6 +28,8 @@
   --surface-bg: #f4f6f8;
   --surface-card: #ffffff;
   --surface-hover: #eef1f5;
+  --surface-code: #eceff3;
+  --surface-overlay: rgba(0, 0, 0, 0.5);
   --text-primary: rgba(0, 0, 0, 0.9);
   --text-secondary: rgba(0, 0, 0, 0.6);
   --text-placeholder: rgba(0, 0, 0, 0.4);
@@ -37,6 +39,8 @@
   /* Radius and shadow */
   --radius-small: 4px;
   --radius-base: 6px;
+  --radius-circle: 50%;
+  --radius-none: 0;
   --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.08);
 
   /* Type scale. Components reference these instead of raw font sizes. */
@@ -67,6 +71,62 @@
   --fw-semibold: 600;
   --fw-bold: 700;
 
+  /* Font family. Body uses sans, code blocks use mono. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Layout. Shell widths share these instead of literal px. */
+  --layout-max: 1200px;
+  --layout-shell-height: 100vh;
+  --content-narrow: 640px;
+  --sidebar-width: 200px;
+  --login-width: 420px;
+  --input-min: 180px;
+
+  /* Dialog and form control sizes. Template props reference these values. */
+  --dialog-sm: 480px;
+  --dialog-md: 640px;
+  --dialog-lg: 720px;
+  --dialog-xl: 760px;
+  --form-label-sm: 90px;
+  --form-label-md: 100px;
+  --form-label-lg: 120px;
+  --form-label-xl: 130px;
+
+  /* Generic width scale backing the libref-w-* utilities. */
+  --w-100: 100px;
+  --w-110: 110px;
+  --w-120: 120px;
+  --w-140: 140px;
+  --w-160: 160px;
+  --w-180: 180px;
+  --w-200: 200px;
+  --w-220: 220px;
+  --w-260: 260px;
+  --w-280: 280px;
+  --w-320: 320px;
+  --w-420: 420px;
+
+  /* Scroll containers and disabled states. */
+  --max-h-sm: 12rem;
+  --max-h-lg: 20rem;
+  --opacity-disabled: 0.6;
+
+  /* Size, stacking, breakpoints, motion and focus. */
+  --size-dot: 8px;
+  --z-header: 100;
+  --z-sidebar: 90;
+  --z-dialog: 200;
+  --z-toast: 300;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 1024px;
+  --breakpoint-lg: 1200px;
+  --duration-fast: 0.15s;
+  --duration-base: 0.3s;
+  --ease-base: ease;
+  --transition-base: all var(--duration-base) var(--ease-base);
+  --focus-ring: 0 0 0 2px var(--brand-light);
+
   /* Element Plus theme mapping */
   --el-color-primary: var(--brand);
   --el-color-success: var(--semantic-success);
@@ -74,10 +134,12 @@
   --el-color-danger: var(--semantic-error);
   --el-color-info: var(--semantic-info);
   --el-bg-color-page: var(--surface-bg);
+  --el-bg-color-overlay: var(--surface-card);
   --el-border-color: var(--border-default);
   --el-border-color-light: var(--border-light);
   --el-text-color-primary: var(--text-primary);
   --el-text-color-regular: var(--text-secondary);
+  --el-text-color-placeholder: var(--text-placeholder);
 }
 
 .dark {
@@ -98,6 +160,8 @@
   --surface-bg: #141414;
   --surface-card: #1d1d1d;
   --surface-hover: #262626;
+  --surface-code: #242424;
+  --surface-overlay: rgba(0, 0, 0, 0.6);
   --text-primary: rgba(255, 255, 255, 0.9);
   --text-secondary: rgba(255, 255, 255, 0.6);
   --text-placeholder: rgba(255, 255, 255, 0.4);
@@ -109,7 +173,7 @@
 /* Shared utilities */
 .libref-page {
   padding: var(--sp-5);
-  max-width: 1200px;
+  max-width: var(--layout-max);
   margin: 0 auto;
 }
 
@@ -125,10 +189,11 @@
 .libref-muted {
   color: var(--text-secondary);
   font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
 }
 
 .libref-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--fs-xs);
 }
 
@@ -177,19 +242,70 @@
 .libref-card h4 {
   margin: 0 0 var(--sp-2);
   font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
 }
 .libref-card h3 { font-size: var(--fs-lg); }
 .libref-card h4 { font-size: var(--fs-base); }
 
+/* Pager row shared by insight and catalog views. */
+.libref-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+/* Request parameter rows shared by request views. */
+.libref-request-row { margin-bottom: var(--sp-2); }
+
+/* Code and preformatted blocks share surface, border and mono type. */
+.libref-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--surface-code);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-small);
+  padding: var(--sp-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+/* Scroll containers for long probe and parameter output. */
+.libref-scroll-sm {
+  max-height: var(--max-h-sm);
+  overflow: auto;
+}
+.libref-scroll-lg {
+  max-height: var(--max-h-lg);
+  overflow: auto;
+}
+
+/* Disabled and resolved rows dim through the shared opacity token. */
+.libref-disabled { opacity: var(--opacity-disabled); }
+
 /* Width utilities. Replace inline `style="width: …"` with these classes. */
 .libref-w-full { width: 100%; }
-.libref-w-100 { width: 100px; }
-.libref-w-110 { width: 110px; }
-.libref-w-120 { width: 120px; }
-.libref-w-140 { width: 140px; }
-.libref-w-160 { width: 160px; }
-.libref-w-200 { width: 200px; }
-.libref-w-220 { width: 220px; }
-.libref-w-280 { width: 280px; }
-.libref-w-320 { width: 320px; }
-.libref-w-420 { width: 420px; }
+.libref-w-100 { width: var(--w-100); }
+.libref-w-110 { width: var(--w-110); }
+.libref-w-120 { width: var(--w-120); }
+.libref-w-140 { width: var(--w-140); }
+.libref-w-160 { width: var(--w-160); }
+.libref-w-180 { width: var(--w-180); }
+.libref-w-200 { width: var(--w-200); }
+.libref-w-220 { width: var(--w-220); }
+.libref-w-260 { width: var(--w-260); }
+.libref-w-280 { width: var(--w-280); }
+.libref-w-320 { width: var(--w-320); }
+.libref-w-420 { width: var(--w-420); }
+
+/* Interactive affordances share brand and surface hover tokens. */
+.libref-header-brand:hover { color: var(--brand-hover); }
+.libref-header-user:hover { color: var(--brand-hover); }
+.libref-evidence-row:hover { background: var(--surface-hover); }
+
+/* Keyboard focus stays visible in both themes. */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}

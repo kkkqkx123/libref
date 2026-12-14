@@ -10,28 +10,54 @@ const css = readFileSync(join(root, 'styles', 'tokens.css'), 'utf8');
 
 const REQUIRED = [
   '--brand',
+  '--brand-hover',
+  '--brand-light',
   '--semantic-info',
+  '--semantic-info-light',
   '--semantic-success',
+  '--semantic-success-light',
   '--semantic-warning',
+  '--semantic-warning-light',
   '--semantic-error',
+  '--semantic-error-light',
   '--confidence-extracted',
   '--confidence-inferred',
   '--confidence-ambiguous',
   '--surface-bg',
   '--surface-card',
+  '--surface-hover',
+  '--surface-code',
+  '--surface-overlay',
   '--text-primary',
   '--text-secondary',
+  '--text-placeholder',
   '--border-default',
+  '--border-light',
+  '--shadow-card',
 ];
 
-// Type scale and spacing tokens are layout invariants; they need not differ
-// between themes, but must be declared once in :root.
+// Type, layout and motion tokens are invariants; they need not differ between
+// themes, but must be declared once in :root.
 const REQUIRED_LIGHT_ONLY = [
   '--fs-xs', '--fs-sm', '--fs-base', '--fs-lg', '--fs-xl',
   '--sp-1', '--sp-1-5', '--sp-2', '--sp-3', '--sp-4', '--sp-4-5', '--sp-5', '--sp-10',
-  '--radius-small', '--radius-base', '--shadow-card',
+  '--radius-small', '--radius-base', '--radius-circle', '--radius-none',
   '--lh-tight', '--lh-body', '--lh-relaxed',
   '--fw-regular', '--fw-medium', '--fw-semibold', '--fw-bold',
+  '--font-sans', '--font-mono',
+  '--layout-max', '--layout-shell-height', '--content-narrow', '--sidebar-width',
+  '--login-width', '--input-min',
+  '--dialog-sm', '--dialog-md', '--dialog-lg', '--dialog-xl',
+  '--form-label-sm', '--form-label-md', '--form-label-lg', '--form-label-xl',
+  '--w-100', '--w-110', '--w-120', '--w-140', '--w-160', '--w-180',
+  '--w-200', '--w-220', '--w-260', '--w-280', '--w-320', '--w-420',
+  '--max-h-sm', '--max-h-lg',
+  '--opacity-disabled',
+  '--size-dot',
+  '--z-header', '--z-sidebar', '--z-dialog', '--z-toast',
+  '--breakpoint-sm', '--breakpoint-md', '--breakpoint-lg',
+  '--duration-fast', '--duration-base', '--ease-base', '--transition-base',
+  '--focus-ring',
 ];
 
 function block(pattern) {
@@ -59,16 +85,25 @@ for (const name of REQUIRED_LIGHT_ONLY) {
 if (!css.includes('--el-color-primary: var(--brand)')) {
   throw new Error('Element Plus primary mapping missing in tokens.css');
 }
+if (!css.includes('--el-text-color-placeholder: var(--text-placeholder)')) {
+  throw new Error('Element Plus placeholder mapping missing in tokens.css');
+}
+if (!css.includes('--el-bg-color-overlay: var(--surface-card)')) {
+  throw new Error('Element Plus overlay mapping missing in tokens.css');
+}
 
 const RAW_COLOR = /(#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\([^)]*\))/g;
 const COLOR_DECL = /\b(?:color|background-color|border-color|fill|stroke)\s*:\s*([^;]+);/g;
 const NAMED_COLOR = /\b(?:black|white|red|green|blue|yellow|orange|purple|gray|grey|transparent)\b/i;
-// Spacing/type declarations must use tokens. Width/height/min-width/max-width
-// are layout sizes and stay as literal px (Element Plus controls vary), and
-// 1px borders are a convention, not a spacing token.
-const SPACING_DECL = /\b(font-size|margin|margin-top|margin-bottom|margin-left|margin-right|padding|padding-top|padding-bottom|padding-left|padding-right|gap|row-gap|column-gap|border-radius|box-shadow|line-height|font-weight|letter-spacing)\s*:\s*([^;]+);/g;
+// Spacing, type and layout declarations must use tokens. Width/height and
+// max/min variants are layout sizes backed by --layout-*, --dialog-*,
+// --w-* and --max-h-*; 1px borders stay a convention, not a spacing token.
+const SPACING_DECL = /\b(font-size|margin|margin-top|margin-bottom|margin-left|margin-right|padding|padding-top|padding-bottom|padding-left|padding-right|gap|row-gap|column-gap|border-radius|box-shadow|line-height|font-weight|letter-spacing|width|min-width|max-width|height|min-height|max-height)\s*:\s*([^;]+);/g;
+const OPACITY_DECL = /\bopacity\s*:\s*([^;]+);/g;
+const FONT_DECL = /\bfont-family\s*:\s*([^;]+);/g;
+const Z_DECL = /\bz-index\s*:\s*([^;]+);/g;
 const INLINE_STYLE = /\s(?:style|:style)\s*=/;
-const TOKEN_REF = /var\(--((?:fs|sp|radius|shadow|lh|fw)-[\w-]+)\)/g;
+const TOKEN_REF = /var\(--((?:fs|sp|radius|shadow|lh|fw|font|layout|content|sidebar|login|input|dialog|form-label|w|max-h|opacity|size|z|breakpoint|duration|ease|transition|focus|surface|text|border|brand|semantic|confidence)-[\w-]+)\)/g;
 const VAR_FALLBACK = /var\(--[\w-]+\s*,/;
 
 function stripComments(text) {
@@ -97,10 +132,10 @@ function checkStyleText(text, where) {
     const prop = m[1];
     const value = m[2].trim();
     // A token-backed value contains var(--...); numeric px/rem without it is drift.
-    // Width/height/max-width and friends stay exempt (Element Plus control sizes),
-    // as do unitless zeros, `auto` positioning and circular `50%` dots.
+    // Unitless zeros, `auto` positioning, `100%` fluid widths and circular
+    // `50%` dots stay exempt only when no px/rem literal is present.
     if (/\d+(?:px|rem)/.test(value) && !/var\(--/.test(value)) {
-      throw new Error(`${where} hardcodes ${prop}: ${value}; use a spacing/type token`);
+      throw new Error(`${where} hardcodes ${prop}: ${value}; use a spacing/layout token`);
     }
     if (prop === 'line-height' && !/var\(--lh-/.test(value)) {
       throw new Error(`${where} hardcodes line-height: ${value}; use a --lh-* token`);
@@ -111,13 +146,36 @@ function checkStyleText(text, where) {
     if (prop === 'border-radius' && !/var\(--radius-/.test(value) && value !== '0' && value !== '50%') {
       throw new Error(`${where} hardcodes border-radius: ${value}; use a --radius-* token`);
     }
-    if (prop === 'box-shadow' && !/var\(--shadow-/.test(value) && value !== 'none') {
-      throw new Error(`${where} hardcodes box-shadow: ${value}; use a --shadow-* token`);
+    if (prop === 'box-shadow' && !/var\(--shadow-/.test(value) && !/var\(--focus-/.test(value) && value !== 'none') {
+      throw new Error(`${where} hardcodes box-shadow: ${value}; use a --shadow-* or --focus-* token`);
+    }
+    if ((prop === 'width' || prop === 'min-width' || prop === 'max-width' ||
+      prop === 'height' || prop === 'min-height' || prop === 'max-height') &&
+      /\d+(?:px|rem)/.test(value) && !/var\(--(?:layout|content|sidebar|login|input|dialog|form-label|w|max-h|size)-/.test(value)) {
+      throw new Error(`${where} hardcodes ${prop}: ${value}; use a layout/size token`);
     }
     // Guard against a bad bulk rewrite that left the property name as its own
     // value (e.g. `margin: margin`), which is invalid CSS yet parses cleanly.
     if (/^[a-z-]+$/i.test(value) && value !== 'auto' && value !== 'normal' && value !== 'inherit') {
       throw new Error(`${where} has malformed ${m[1]}: ${value}`);
+    }
+  }
+  for (const m of stripped.matchAll(OPACITY_DECL)) {
+    const value = m[1].trim();
+    if (!/var\(--opacity-/.test(value)) {
+      throw new Error(`${where} hardcodes opacity: ${value}; use a --opacity-* token`);
+    }
+  }
+  for (const m of stripped.matchAll(FONT_DECL)) {
+    const value = m[1].trim();
+    if (!/var\(--font-/.test(value)) {
+      throw new Error(`${where} hardcodes font-family: ${value}; use a --font-* token`);
+    }
+  }
+  for (const m of stripped.matchAll(Z_DECL)) {
+    const value = m[1].trim();
+    if (!/var\(--z-/.test(value)) {
+      throw new Error(`${where} hardcodes z-index: ${value}; use a --z-* token`);
     }
   }
   for (const m of stripped.matchAll(TOKEN_REF)) {
@@ -158,6 +216,55 @@ function checkShellLayout(text, where) {
   }
 }
 
+function checkTemplateProps(text, where) {
+  // Dialog, form label and sidebar widths are layout tokens; template props
+  // must reference them so the visual scale stays in one place.
+  for (const m of text.matchAll(/<el-dialog\b[^>]*\bwidth="([^"]+)"/g)) {
+    const value = m[1].trim();
+    if (!/^var\(--dialog-(sm|md|lg|xl)\)$/.test(value)) {
+      throw new Error(`${where} uses dialog width="${value}"; use var(--dialog-sm|md|lg|xl)`);
+    }
+  }
+  for (const m of text.matchAll(/\blabel-width="([^"]+)"/g)) {
+    const value = m[1].trim();
+    if (!/^var\(--form-label-(sm|md|lg|xl)\)$/.test(value)) {
+      throw new Error(`${where} uses label-width="${value}"; use var(--form-label-sm|md|lg|xl)`);
+    }
+  }
+  for (const m of text.matchAll(/<el-aside\b[^>]*\bwidth="([^"]+)"/g)) {
+    const value = m[1].trim();
+    if (!/^var\(--sidebar-width\)$/.test(value)) {
+      throw new Error(`${where} uses aside width="${value}"; use var(--sidebar-width)`);
+    }
+  }
+  for (const m of text.matchAll(/<el-drawer\b[^>]*\bsize="([^"]+)"/g)) {
+    const value = m[1].trim();
+    if (!/^var\(--dialog-(sm|md|lg|xl)\)$/.test(value)) {
+      throw new Error(`${where} uses drawer size="${value}"; use var(--dialog-sm|md|lg|xl)`);
+    }
+  }
+}
+
+function checkClassPrefix(text, where) {
+  // Custom classes stay namespaced; unprefixed names drift out of the system.
+  const styles = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+  if (!styles) return;
+  const stripped = stripComments(styles);
+  for (const m of stripped.matchAll(/\.([a-zA-Z][\w-]*)/g)) {
+    const name = m[1];
+    if (name === 'dark') continue;
+    if (name.startsWith('el-')) continue;
+    if (!name.startsWith('libref-')) {
+      throw new Error(`${where} uses unprefixed class .${name}; prefix custom classes with libref-`);
+    }
+  }
+}
+
+const definedWidths = new Set(
+  [...utilities.matchAll(/\.libref-w-([\w-]+)/g)].map((m) => `libref-w-${m[1]}`),
+);
+const usedWidths = new Map();
+
 function walk(dir) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
@@ -168,9 +275,23 @@ function walk(dir) {
     if (!/\.(vue|ts)$/.test(entry) || entry.endsWith('.d.ts') || entry.endsWith('.spec.ts')) continue;
     const text = readFileSync(full, 'utf8');
     checkStyleText(text, full);
-    if (full.endsWith('.vue')) checkShellLayout(text, full);
+    if (full.endsWith('.vue')) {
+      checkShellLayout(text, full);
+      checkTemplateProps(text, full);
+      checkClassPrefix(text, full);
+      for (const m of text.matchAll(/libref-w-[\w-]+/g)) {
+        const name = m[0];
+        if (!usedWidths.has(name)) usedWidths.set(name, full);
+      }
+    }
   }
 }
 walk(root);
+
+for (const [name, where] of usedWidths) {
+  if (!definedWidths.has(name)) {
+    throw new Error(`${where} uses undefined utility .${name}; declare it in tokens.css`);
+  }
+}
 
 console.log('design tokens: ok');

@@ -96,7 +96,7 @@
       </template>
     </template>
 
-    <el-dialog v-model="pagesOpen" :title="pagesTitle" width="640px" @closed="resetPages">
+    <el-dialog v-model="pagesOpen" :title="pagesTitle" width="var(--dialog-md)" @closed="resetPages">
       <LoadingPanel v-if="pagesLoading" />
       <ErrorState v-else-if="pagesError" :message="pagesError" :request-id="pagesRequestId" @retry="loadPages" />
       <template v-else>
@@ -126,7 +126,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="depsOpen" :title="depsTitle" width="720px" @closed="resetDeps">
+    <el-dialog v-model="depsOpen" :title="depsTitle" width="var(--dialog-lg)" @closed="resetDeps">
       <el-form :inline="true" @submit.prevent="loadDeps">
         <el-form-item :label="messages.catalog.depEcosystem">
           <el-input v-model="depEcosystem" clearable @change="loadDeps" class="libref-w-160" />
@@ -145,7 +145,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="linkStatsOpen" :title="linkStatsTitle" width="720px" @closed="resetLinkStats">
+    <el-dialog v-model="linkStatsOpen" :title="linkStatsTitle" width="var(--dialog-lg)" @closed="resetLinkStats">
       <LoadingPanel v-if="linkStatsLoading" />
       <ErrorState v-else-if="linkStatsError" :message="linkStatsError" :request-id="linkStatsRequestId" @retry="loadLinkStats" />
       <template v-else>
@@ -485,11 +485,5 @@ void reload();
 }
 .libref-inline-action {
   margin-left: var(--sp-3);
-}
-.libref-pager {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  margin-top: var(--sp-3);
 }
 </style>

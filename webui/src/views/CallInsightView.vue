@@ -173,12 +173,3 @@ function forwardFeedback(row: Row): void {
   });
 }
 </script>
-
-<style scoped>
-.libref-pager {
-  display: flex;
-  gap: var(--sp-3);
-  align-items: center;
-  margin-top: var(--sp-3);
-}
-</style>

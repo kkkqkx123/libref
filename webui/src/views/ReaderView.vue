@@ -58,7 +58,7 @@
       <div class="libref-card">
         <h3>{{ page.title || page.url }}</h3>
         <p class="libref-muted">{{ page.library }} {{ page.version }} {{ page.path }}</p>
-        <pre class="libref-reader-body">{{ page.content }}</pre>
+        <pre class="libref-pre">{{ page.content }}</pre>
       </div>
       <div v-if="docInsightEntries.length > 0" class="libref-card">
         <h4>{{ messages.reader.docFeatures }}</h4>
@@ -337,15 +337,6 @@ if (url.value) void load();
 </script>
 
 <style scoped>
-.libref-reader-body {
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-size: var(--fs-base);
-  line-height: var(--lh-relaxed);
-  background: var(--surface-bg);
-  border-radius: var(--radius-small);
-  padding: var(--sp-3);
-}
 .libref-reader-nav {
   display: flex;
   gap: var(--sp-2);

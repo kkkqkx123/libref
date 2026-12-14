@@ -16,7 +16,7 @@
           {{ messages.requests.source }} {{ item.source || messages.common.none }}
         </div>
         <div class="libref-muted">{{ messages.requests.params }}</div>
-        <pre class="libref-request-params">{{ formatParams(item.params) }}</pre>
+        <pre class="libref-pre libref-scroll-sm">{{ formatParams(item.params) }}</pre>
         <div class="libref-review-actions">
           <el-button type="success" size="small" @click="act(item, 'approve')">{{ messages.requests.approve }}</el-button>
           <el-button type="warning" size="small" @click="act(item, 'reject')">{{ messages.requests.reject }}</el-button>
@@ -101,13 +101,3 @@ async function act(item: IndexRequest, action: 'approve' | 'reject'): Promise<vo
 
 void reload();
 </script>
-
-<style scoped>
-.libref-request-row { margin-bottom: var(--sp-2); }
-.libref-request-params {
-  margin: var(--sp-1) 0;
-  max-height: 12rem;
-  overflow: auto;
-  font-size: var(--fs-sm);
-}
-</style>

@@ -423,6 +423,6 @@ if (route.query.view || route.query.pattern || route.query.facet) void load();
 
 <style scoped>
 .libref-health-grid {
-  max-width: 640px;
+  max-width: var(--content-narrow);
 }
 </style>

@@ -25,6 +25,8 @@ defineProps<{ title: string; description?: string }>();
 .libref-page-title {
   margin: 0 0 var(--sp-1);
   font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
 }
 .libref-page-actions {
   display: flex;

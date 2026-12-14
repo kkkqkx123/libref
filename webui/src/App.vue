@@ -53,12 +53,14 @@ body,
 body {
   background: var(--surface-bg);
   color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-weight: var(--fw-regular);
 }
 </style>
 
 <style scoped>
 .libref-root {
-  height: 100vh;
+  height: var(--layout-shell-height);
   flex-direction: column;
 }
 .libref-main {
@@ -66,6 +68,6 @@ body {
   overflow-y: auto;
 }
 .libref-health-banner {
-  border-radius: 0;
+  border-radius: var(--radius-none);
 }
 </style>

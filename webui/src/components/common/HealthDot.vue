@@ -19,11 +19,12 @@ const tone = computed(() => `libref-health-${props.state}`);
   align-items: center;
   gap: var(--sp-1-5);
   font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
 }
 .libref-health-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: var(--size-dot);
+  height: var(--size-dot);
+  border-radius: var(--radius-circle);
   background: var(--text-placeholder);
 }
 .libref-health-ok .libref-health-dot {

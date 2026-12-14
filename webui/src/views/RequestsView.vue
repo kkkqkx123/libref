@@ -2,7 +2,7 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.requests" :description="messages.requests.description" />
     <div class="libref-card">
-      <el-form :model="form" label-width="130px" @submit.prevent="submit">
+      <el-form :model="form" label-width="var(--form-label-xl)" @submit.prevent="submit">
         <el-form-item :label="messages.common.kind">
           <el-radio-group v-model="form.kind">
             <el-radio-button value="repo">{{ messages.common.repo }}</el-radio-button>
@@ -112,8 +112,8 @@
           <el-button :loading="registering" @click="registerSource">{{ messages.requests.registerSource }}</el-button>
         </el-form-item>
       </el-form>
-      <pre v-if="probeResult" class="libref-probe-result">{{ probeResult }}</pre>
-      <pre v-if="sourceResult" class="libref-probe-result">{{ sourceResult }}</pre>
+      <pre v-if="probeResult" class="libref-pre libref-scroll-lg libref-mt-2">{{ probeResult }}</pre>
+      <pre v-if="sourceResult" class="libref-pre libref-scroll-lg libref-mt-2">{{ sourceResult }}</pre>
     </div>
 
     <LoadingPanel v-if="loading && items.length === 0" />
@@ -154,8 +154,8 @@
         </div>
       </div>
     </template>
-    <el-dialog v-model="detailOpen" :title="messages.requests.detailTitle" width="760px">
-      <pre class="libref-probe-result">{{ detailText }}</pre>
+    <el-dialog v-model="detailOpen" :title="messages.requests.detailTitle" width="var(--dialog-xl)">
+      <pre class="libref-pre libref-scroll-lg">{{ detailText }}</pre>
     </el-dialog>
   </div>
 </template>
@@ -496,14 +496,3 @@ function reapply(item: IndexRequest): void {
 
 void reload();
 </script>
-
-<style scoped>
-.libref-request-row { margin-bottom: var(--sp-2); }
-.libref-probe-result {
-  margin: var(--sp-2) 0 0;
-  max-height: 20rem;
-  overflow: auto;
-  font-size: var(--fs-xs);
-  white-space: pre-wrap;
-}
-</style>

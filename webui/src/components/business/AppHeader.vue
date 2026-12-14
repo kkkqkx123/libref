@@ -78,7 +78,7 @@ function onCommand(command: string): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-default);
 }
 .libref-header-brand {
   font-weight: var(--fw-bold);

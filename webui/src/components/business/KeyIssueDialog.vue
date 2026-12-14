@@ -1,6 +1,6 @@
 <template>
-  <el-dialog v-model="visible"  :title="messages.admin.issueKey" width="480px">
-    <el-form :model="form" label-width="90px">
+  <el-dialog v-model="visible" :title="messages.admin.issueKey" width="var(--dialog-sm)">
+    <el-form :model="form" label-width="var(--form-label-sm)">
       <el-form-item :label="messages.common.name">
         <el-input v-model="form.name"  :placeholder="messages.admin.namePlaceholder" />
       </el-form-item>
@@ -29,10 +29,10 @@
             :value="role.value"
           />
         </el-select>
-        <div v-if="conflicts.length > 0" class="role-conflict">
+        <div v-if="conflicts.length > 0" class="libref-role-conflict">
           {{ messages.admin.roleConflict(conflicts[0].join(' + ')) }}
         </div>
-        <div v-else class="role-hint">{{ messages.admin.roleSeparationHint }}</div>
+        <div v-else class="libref-role-hint">{{ messages.admin.roleSeparationHint }}</div>
       </el-form-item>
       <el-form-item :label="messages.admin.expires">
         <el-date-picker
@@ -102,13 +102,13 @@ async function submit(): Promise<void> {
 </script>
 
 <style scoped>
-.role-conflict {
+.libref-role-conflict {
   margin-top: var(--sp-1);
   font-size: var(--fs-xs);
   color: var(--semantic-error);
 }
 
-.role-hint {
+.libref-role-hint {
   margin-top: var(--sp-1);
   font-size: var(--fs-xs);
   color: var(--text-secondary);

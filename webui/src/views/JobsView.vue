@@ -37,12 +37,12 @@
       </el-table>
     </template>
 
-    <el-drawer v-model="detailOpen"  :title="messages.jobs.detailTitle" size="480px" @closed="closeDetail">
+    <el-drawer v-model="detailOpen" :title="messages.jobs.detailTitle" size="var(--dialog-sm)" @closed="closeDetail">
       <LoadingPanel v-if="detailLoading" />
       <template v-else-if="detail">
         <KeyValue :entries="detailEntries" />
         <h4>{{ messages.jobs.result }}</h4>
-        <pre class="libref-mono libref-result-pre">{{ detailText }}</pre>
+        <pre class="libref-pre">{{ detailText }}</pre>
         <div class="libref-detail-actions">
           <el-button
             v-if="canCreate && (detail.status === 'pending' || detail.status === 'running')"
@@ -56,8 +56,8 @@
       </template>
     </el-drawer>
 
-    <el-dialog v-model="createOpen" :title="messages.jobs.createTitle" width="720px">
-      <el-form :model="createForm" label-width="120px">
+    <el-dialog v-model="createOpen" :title="messages.jobs.createTitle" width="var(--dialog-lg)">
+      <el-form :model="createForm" label-width="var(--form-label-lg)">
         <el-form-item :label="messages.common.kind">
           <el-select v-model="createForm.kind">
             <el-option value="mine_patterns" :label="messages.jobs.minePatterns" />
@@ -412,13 +412,6 @@ void reload().then(() => {
 </script>
 
 <style scoped>
-.libref-result-pre {
-  white-space: pre-wrap;
-  word-break: break-word;
-  background: var(--surface-bg);
-  border-radius: var(--radius-small);
-  padding: var(--sp-3);
-}
 .libref-detail-actions {
   margin-top: var(--sp-4);
 }

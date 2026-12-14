@@ -157,8 +157,8 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="quotaDialog" :title="quotaEditing ? messages.admin.quotaTab : messages.admin.quotaNew" width="480px">
-      <el-form label-width="120px">
+    <el-dialog v-model="quotaDialog" :title="quotaEditing ? messages.admin.quotaTab : messages.admin.quotaNew" width="var(--dialog-sm)">
+      <el-form label-width="var(--form-label-lg)">
         <el-form-item :label="messages.admin.quotaResource">
           <el-select v-model="quotaForm.resource" filterable allow-create class="libref-w-full">
             <el-option v-for="r in quotaResources" :key="r" :label="r" :value="r" />
