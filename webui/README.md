@@ -10,6 +10,8 @@ hand.
 ```sh
 npm install
 npm run dev        # serves on :5173, calls the API at VITE_API_BASE
+npm run dev:mock   # same entry point under the legacy `mock` mode name
+npm run dev:preview # same UI against the in-repo preview backend, no service needed
 ```
 
 `VITE_API_BASE` defaults to the same origin in production builds and points at
@@ -22,6 +24,19 @@ so no dev proxy is configured).
 npm test           # vitest: unit and component specs under src/**/*.spec.ts
 npm run check      # vue-tsc, message catalogue check, design token check
 npm run build      # type check then production build into dist/
+### Preview mode
+
+```sh
+npm run dev:preview   # develop against the in-memory preview backend
+npm run build:preview # production bundle wired to the preview backend
+```
+
+Preview mode swaps `src/api/client` for `src/api/client.preview` at build time
+(Vite `--mode preview`, with `--mode mock` kept as a legacy alias), so pages run
+unchanged against seed data that resets on reload.
+Scenario switches live in the URL or localStorage: `?scenario=slow|error|empty`,
+`?fail=<domain>` (catalog, insight, discovery, jobs, review, admin, auth),
+`?latency=<ms>` and `?auth=enforced`. Design: `docs/plan/frontend/mock-api.md`.
 npm run gen:api    # export the OpenAPI snapshot and regenerate src/api/schema.d.ts
 npm run check:api  # regenerate into a temp dir and verify both files are current
 ```
