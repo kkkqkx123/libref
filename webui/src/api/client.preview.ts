@@ -4,6 +4,7 @@
 import { ApiError } from './client';
 import type { ApiMethod, ApiOptions, ApiPath, ResponseOf } from './client';
 import type { ApiErrorCode } from './types';
+import { authStore } from '../stores/auth';
 import { MockFailure, register, routeMock, type MockContext } from '../mock/index';
 import { mockRequestId } from '../mock/scenario';
 import { adminHandlers } from '../mock/handlers/admin';
@@ -27,10 +28,15 @@ register({
 });
 
 function readKey(): string {
+  // The real client sends `authStore.key` (memory); the preview client must
+  // read the same source of truth. `login()` assigns the store before the
+  // in-flight `/me` runs and only persists to storage afterwards, so reading
+  // storage alone would always see the previous key and reject the login.
+  // Storage stays as a fallback for direct seeding (specs, deep links).
   try {
-    return localStorage.getItem('libref.api_key') || '';
+    return authStore.key || localStorage.getItem('libref.api_key') || '';
   } catch {
-    return '';
+    return authStore.key || '';
   }
 }
 

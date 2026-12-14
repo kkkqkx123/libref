@@ -3,6 +3,7 @@
 // illegal transitions loudly, and failure shapes must match the real client.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api, ApiError } from '../api/client.preview';
+import { authStore } from '../stores/auth';
 import { registeredKeys } from './index';
 import { getStore, resetStore } from './store';
 
@@ -364,6 +365,21 @@ describe('diagnostics and scenarios', () => {
     } finally {
       localStorage.removeItem('mockAuth');
       localStorage.removeItem('libref.api_key');
+    }
+  });
+
+  it('accepts the in-memory key before it is persisted (login sequence)', async () => {
+    localStorage.setItem('mockAuth', 'enforced');
+    const previous = authStore.key;
+    // login() assigns the store first and persists afterwards; the in-flight
+    // /me must already carry the fresh key without any storage write.
+    authStore.key = 'fresh-login-key';
+    try {
+      const { data } = await api('/me', {});
+      expect(data.scopes).toContain('read');
+    } finally {
+      authStore.key = previous;
+      localStorage.removeItem('mockAuth');
     }
   });
 
