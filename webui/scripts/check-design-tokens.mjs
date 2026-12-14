@@ -46,6 +46,7 @@ const REQUIRED_LIGHT_ONLY = [
   '--fw-regular', '--fw-medium', '--fw-semibold', '--fw-bold',
   '--font-sans', '--font-mono',
   '--layout-max', '--layout-shell-height', '--content-narrow', '--sidebar-width',
+  '--sidebar-min-width', '--sidebar-max-width', '--sidebar-item-height', '--sidebar-resize-width',
   '--login-width', '--input-min',
   '--dialog-sm', '--dialog-md', '--dialog-lg', '--dialog-xl',
   '--form-label-sm', '--form-label-md', '--form-label-lg', '--form-label-xl',

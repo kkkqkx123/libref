@@ -170,6 +170,10 @@ export const en = {
     admin: 'Admin',
     reader: 'Docs',
   },
+  sidebar: {
+    resizeHint: 'Drag to resize the sidebar',
+    fitHint: 'Double-click to fit content',
+  },
   auth: {
     loginTitle: 'Log in to libref',
     loginDesc: 'Enforced mode uses an API key; dev mode enters without login.',

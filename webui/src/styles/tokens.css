@@ -80,6 +80,10 @@
   --layout-shell-height: 100vh;
   --content-narrow: 640px;
   --sidebar-width: 200px;
+  --sidebar-min-width: 140px;
+  --sidebar-max-width: 320px;
+  --sidebar-item-height: 36px;
+  --sidebar-resize-width: 12px;
   --login-width: 420px;
   --input-min: 180px;
 

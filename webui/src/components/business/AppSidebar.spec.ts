@@ -5,6 +5,7 @@ import AppSidebar from './AppSidebar.vue';
 import { messages } from '../../i18n';
 import { NAV_ROUTES } from '../../router/nav';
 import { authStore } from '../../stores/auth';
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_STORAGE_KEY } from '../../stores/sidebar';
 
 function makeRouter() {
   return createRouter({
@@ -44,6 +45,8 @@ beforeEach(() => {
   authStore.me = null;
   authStore.mode = 'unknown';
   authStore.ready = false;
+  localStorage.clear();
+  document.documentElement.style.removeProperty('--sidebar-width');
 });
 
 describe('AppSidebar', () => {
@@ -103,5 +106,41 @@ describe('AppSidebar', () => {
   it('keeps the reader page out of the sidebar', async () => {
     const wrapper = await mountWith(['read']);
     expect(wrapper.text()).not.toContain(nav().reader);
+  });
+
+  it('renders flat group titles instead of nested sub-menus', async () => {
+    const wrapper = await mountWith([
+      'read',
+      'review:read',
+      'feedback:read',
+      'admin:keys',
+      'admin:config',
+      'ingest:write',
+      'index:request',
+    ]);
+    expect(wrapper.findAll('.libref-sidebar-title')).toHaveLength(4);
+    expect(wrapper.find('.el-sub-menu').exists()).toBe(false);
+  });
+
+  it('exposes a separator carrying the size bounds', async () => {
+    const handle = (await mountWith(['read'])).find('.libref-sidebar-resize');
+    expect(handle.attributes('role')).toBe('separator');
+    expect(handle.attributes('aria-orientation')).toBe('vertical');
+    expect(handle.attributes('tabindex')).toBe('0');
+    expect(handle.attributes('aria-valuemin')).toBe(String(SIDEBAR_MIN_WIDTH));
+    expect(handle.attributes('aria-valuemax')).toBe(String(SIDEBAR_MAX_WIDTH));
+  });
+
+  it('resizes with the keyboard and persists the width', async () => {
+    const handle = (await mountWith(['read'])).find('.libref-sidebar-resize');
+    await handle.trigger('keydown', { key: 'ArrowRight' });
+    expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe('208');
+    expect(document.documentElement.style.getPropertyValue('--sidebar-width')).toBe('208px');
+  });
+
+  it('fits down to the minimum when rows have no measurable width', async () => {
+    const handle = (await mountWith(['read'])).find('.libref-sidebar-resize');
+    await handle.trigger('dblclick');
+    expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe(String(SIDEBAR_MIN_WIDTH));
   });
 });

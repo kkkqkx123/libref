@@ -11,7 +11,7 @@
         :title="messages.health.degradedTitle"
         :description="messages.health.degradedHint(healthStore.failing.join('; '))"
       />
-      <el-container>
+      <el-container class="libref-shell">
         <AppSidebar v-if="showSidebar" />
         <el-main class="libref-main">
           <router-view />
@@ -63,9 +63,14 @@ body {
   height: var(--layout-shell-height);
   flex-direction: column;
 }
+.libref-shell {
+  flex: 1;
+  min-height: 0;
+}
 .libref-main {
   padding: 0;
   overflow-y: auto;
+  min-width: 0;
 }
 .libref-health-banner {
   border-radius: var(--radius-none);

@@ -174,6 +174,10 @@ export const zhCN = {
     admin: '管理',
     reader: '文档',
   },
+  sidebar: {
+    resizeHint: '拖动调整侧栏宽度',
+    fitHint: '双击贴合内容宽度',
+  },
   auth: {
     loginTitle: '登录 libref',
     loginDesc: 'enforced 模式使用 API 密钥登录；开发模式免登录直接进入。',
