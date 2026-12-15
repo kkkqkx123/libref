@@ -953,7 +953,7 @@ class GraphView:
                 for row in self._conn.execute(
                     "SELECT id, pattern, support, version_id, profile_id FROM seq_patterns"
                     f" WHERE {self._version_sql()} AND {profile}{tenant}"
-                    " ORDER BY support DESC, id LIMIT ?",
+                    " ORDER BY support DESC, pattern, id LIMIT ?",
                     [
                         *self._version_ids,
                         *self._profile_ids,
@@ -1010,7 +1010,7 @@ class GraphView:
             "SELECT id, document_id, match_kind, confidence, version_id"
             " FROM doc_api_links"
             f" WHERE api_entity_id = ? AND {self._version_sql()}"
-            f" AND {strong}{tenant} ORDER BY confidence DESC LIMIT ?",
+            f" AND {strong}{tenant} ORDER BY confidence DESC, document_id, id LIMIT ?",
             [
                 node.source_id,
                 *self._version_ids,
@@ -1142,8 +1142,11 @@ class GraphView:
             " FROM doc_feature_node_links l"
             " JOIN doc_api_links a ON a.document_id=l.document_id"
             " AND a.version_id=l.version_id"
+            " JOIN documents d ON d.id=l.document_id"
+            " JOIN api_entities ae ON ae.id=l.api_entity_id"
             f" WHERE a.api_entity_id = ? AND {self._version_sql('l.version_id')}"
-            f" AND {profile} AND {strong}{tenant_l}{tenant_a} LIMIT ?",
+            f" AND {profile} AND {strong}{tenant_l}{tenant_a}"
+            " ORDER BY l.node_path, d.url, ae.qualified_name LIMIT ?",
             [
                 node.source_id,
                 *self._version_ids,
@@ -1180,6 +1183,7 @@ class GraphView:
             return []
         tenant, params = self._tenant_sql("feature_nodes")
         profile = self._profile_sql()
+        tenant_l, params_l = self._tenant_sql("doc_feature_node_links", "l")
         out: list[GraphEdge] = []
         row = self._conn.execute(
             "SELECT id, parent FROM feature_nodes"
@@ -1205,14 +1209,16 @@ class GraphView:
                 )
             )
         rows = self._conn.execute(
-            "SELECT id, api_entity_id FROM doc_feature_node_links"
-            f" WHERE node_path = ? AND {self._version_sql()} AND {profile}{tenant}"
-            " LIMIT ?",
+            "SELECT l.id, l.api_entity_id FROM doc_feature_node_links l"
+            " JOIN documents d ON d.id=l.document_id"
+            " JOIN api_entities ae ON ae.id=l.api_entity_id"
+            f" WHERE l.node_path = ? AND {self._version_sql('l.version_id')} AND {profile}{tenant_l}"
+            " ORDER BY d.url, ae.qualified_name LIMIT ?",
             [
                 node.label,
                 *self._version_ids,
                 *self._profile_ids,
-                *params,
+                *params_l,
                 self._max_fanout,
             ],
         ).fetchall()
@@ -1241,7 +1247,8 @@ class GraphView:
         tenant, params = self._tenant_sql("import_edges")
         rows = self._conn.execute(
             "SELECT id, importer_file, version_id FROM import_edges"
-            f" WHERE target = ? AND {self._version_sql()}{tenant} LIMIT ?",
+            f" WHERE target = ? AND {self._version_sql()}{tenant}"
+            " ORDER BY importer_file LIMIT ?",
             [node.label, *self._version_ids, *params, self._max_fanout],
         ).fetchall()
         out: list[GraphEdge] = []
@@ -1269,7 +1276,8 @@ class GraphView:
         tenant, params = self._tenant_sql("import_edges")
         rows = self._conn.execute(
             "SELECT id, target, version_id FROM import_edges"
-            f" WHERE importer_file = ? AND {self._version_sql()}{tenant} LIMIT ?",
+            f" WHERE importer_file = ? AND {self._version_sql()}{tenant}"
+            " ORDER BY target LIMIT ?",
             [node.file, *self._version_ids, *params, self._max_fanout],
         ).fetchall()
         out: list[GraphEdge] = []
@@ -1354,11 +1362,28 @@ class GraphView:
         tenant, params = self._tenant_sql("doc_link_edges")
         links = self._conn.execute(
             "SELECT id, dst_url, version_id FROM doc_link_edges"
-            f" WHERE src_url = ? AND {self._version_sql()}{tenant} LIMIT ?",
+            f" WHERE src_url = ? AND {self._version_sql()}{tenant}"
+            " ORDER BY dst_url LIMIT ?",
             [node.url, *self._version_ids, *params, self._max_fanout],
         ).fetchall()
+        pending: list[tuple[int, str, int, list]] = []
         for link_id, dst, version_id in links:
-            for target in self._docs_by_url(str(dst)):
+            # Emit chunk rounds across targets instead of one target's full
+            # chunk list: expanding every chunk of the first page would let
+            # a single long page starve the other targets out of the fanout.
+            # Chunk order inside a page follows sort order, so the prefix of
+            # this sequence is deterministic across rebuilds.
+            targets = self._docs_by_url(str(dst))
+            if not targets:
+                continue
+            pending.append((int(link_id), str(dst), int(version_id), targets))
+        for chunk in range(
+            max((len(targets) for _, _, _, targets in pending), default=0)
+        ):
+            for link_id, dst, version_id, targets in pending:
+                if chunk >= len(targets):
+                    continue
+                target = targets[chunk]
                 out.append(
                     self._make_edge(
                         source=node.id,
@@ -1380,7 +1405,7 @@ class GraphView:
             " version_id, profile_id FROM doc_pattern_coverage"
             f" WHERE document_id IN ({marks}) AND {self._version_sql()}"
             f" AND {profile}{tenant}"
-            " ORDER BY support DESC, id LIMIT ?",
+            " ORDER BY support DESC, pattern_hash, id LIMIT ?",
             [
                 *doc_ids,
                 *self._version_ids,
@@ -1443,12 +1468,25 @@ class GraphView:
         tenant, params = self._tenant_sql("doc_link_edges")
         rows = self._conn.execute(
             "SELECT id, src_url, version_id FROM doc_link_edges"
-            f" WHERE dst_url = ? AND {self._version_sql()}{tenant} LIMIT ?",
+            f" WHERE dst_url = ? AND {self._version_sql()}{tenant}"
+            " ORDER BY src_url LIMIT ?",
             [node.url, *self._version_ids, *params, self._max_fanout],
         ).fetchall()
         out: list[GraphEdge] = []
+        pending: list[tuple[int, str, int, list]] = []
         for link_id, src, version_id in rows:
-            for source in self._docs_by_url(str(src)):
+            # Chunk rounds across sources, mirroring the forward direction.
+            sources = self._docs_by_url(str(src))
+            if not sources:
+                continue
+            pending.append((int(link_id), str(src), int(version_id), sources))
+        for chunk in range(
+            max((len(sources) for _, _, _, sources in pending), default=0)
+        ):
+            for link_id, src, version_id, sources in pending:
+                if chunk >= len(sources):
+                    continue
+                source = sources[chunk]
                 out.append(
                     self._make_edge(
                         source=source.id,
@@ -1468,13 +1506,15 @@ class GraphView:
     def _pattern_neighbors(self, node: GraphNode) -> list[GraphEdge]:
         if not node.path or node.version_id is None or node.profile_id is None:
             return []
-        tenant, params = self._tenant_sql("doc_pattern_coverage")
+        tenant, params = self._tenant_sql("doc_pattern_coverage", "c")
         profile = self._profile_sql()
         rows = self._conn.execute(
-            "SELECT id, document_id, covered_kind, support, version_id, profile_id"
-            " FROM doc_pattern_coverage"
-            f" WHERE pattern_hash = ? AND {self._version_sql()} AND {profile}{tenant}"
-            " ORDER BY support DESC LIMIT ?",
+            "SELECT c.id, c.document_id, c.covered_kind, c.support,"
+            " c.version_id, c.profile_id FROM doc_pattern_coverage c"
+            " JOIN documents d ON d.id=c.document_id"
+            f" WHERE c.pattern_hash = ? AND {self._version_sql('c.version_id')}"
+            f" AND {profile}{tenant}"
+            " ORDER BY c.support DESC, d.url LIMIT ?",
             [
                 node.path,
                 *self._version_ids,
@@ -1579,11 +1619,14 @@ class GraphView:
         return []
 
     @staticmethod
-    def _rank(edge: GraphEdge) -> tuple[int, float, str]:
+    def _rank(edge: GraphEdge) -> tuple[int, float]:
+        # No row-id tie-break: Python's sort is stable (even with reverse),
+        # so equal keys keep SQL order, and every SQL site orders by stable
+        # content. Any digest or id tie-break would reintroduce rebuild drift.
         priority = (
             10 if edge.relation in {"call", "inherit", "mentions", "import"} else 1
         )
-        return (priority, edge.weight, edge.id)
+        return (priority, edge.weight)
 
     @staticmethod
     def _target_of(edge: GraphEdge, node_id: str) -> str:

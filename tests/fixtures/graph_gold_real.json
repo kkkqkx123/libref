@@ -3,91 +3,118 @@
   "cases": [
     {
       "name": "real-call-inbound-aggregated",
-      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#66968,66976",
+      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#434e6102783b01b9e64e78b8727432e1d90a5beb,0c7a161e4579687bac2533b121e10ddaca95fd99",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
         "tenant_id": "default",
-        "profile": "usage"
+        "profile": "implementation"
       },
       "mode": "neighbors",
       "entity": "org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.formatErrorMessage",
       "direction": "backward",
       "depth": 1,
-      "relation_types": ["call"],
-      "expected_seed": "api:39300",
-      "expected_nodes": ["api:39283", "api:39286", "api:39300"],
-      "expected_relations": ["call"],
+      "relation_types": [
+        "call"
+      ],
+      "expected_seed": "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.formatErrorMessage",
+      "expected_nodes": [
+        "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.compile",
+        "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.compile.visitMethodCallExpression",
+        "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.formatErrorMessage"
+      ],
+      "expected_relations": [
+        "call"
+      ],
       "expected_evidence_refs": [
-        "call_instances:66968@35:default",
-        "call_instances:66976@35:default"
+        "call_instances:0c7a161e4579687bac2533b121e10ddaca95fd99",
+        "call_instances:434e6102783b01b9e64e78b8727432e1d90a5beb"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "real-call-outbound-aggregated",
-      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#66595,66600",
+      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#520e48eb7b1cdb8c3c75d2c6fe6baa0bd5e8d8f7,1501bfaa7bbadd71033400252d9b150668270b16",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
         "tenant_id": "default",
-        "profile": "usage"
+        "profile": "implementation"
       },
       "mode": "neighbors",
       "entity": "org.gradle.internal.xml.XmlTransformer.doTransform",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["call"],
-      "expected_seed": "api:38895",
-      "expected_nodes": ["api:38895", "api:38903", "api:38904"],
-      "expected_relations": ["call"],
+      "relation_types": [
+        "call"
+      ],
+      "expected_seed": "api:org.gradle.internal.xml.XmlTransformer.doTransform",
+      "expected_nodes": [
+        "api:org.gradle.internal.xml.XmlTransformer.XmlProviderImpl.XmlProviderImpl",
+        "api:org.gradle.internal.xml.XmlTransformer.XmlProviderImpl.apply",
+        "api:org.gradle.internal.xml.XmlTransformer.doTransform"
+      ],
+      "expected_relations": [
+        "call"
+      ],
       "expected_evidence_refs": [
-        "call_instances:66595@35:default",
-        "call_instances:66600@35:default"
+        "call_instances:1501bfaa7bbadd71033400252d9b150668270b16",
+        "call_instances:520e48eb7b1cdb8c3c75d2c6fe6baa0bd5e8d8f7"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": true
     },
     {
       "name": "real-direct-call-path",
-      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#66976",
+      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#0c7a161e4579687bac2533b121e10ddaca95fd99",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
         "tenant_id": "default",
-        "profile": "usage"
+        "profile": "implementation"
       },
       "mode": "path",
       "entity": "org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.compile.visitMethodCallExpression",
       "target": "org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.formatErrorMessage",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["call"],
-      "expected_seed": "api:39286",
+      "relation_types": [
+        "call"
+      ],
+      "expected_seed": "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.compile.visitMethodCallExpression",
       "expected_found": true,
-      "expected_nodes": ["api:39286", "api:39300"],
-      "expected_relations": ["call"],
-      "expected_evidence_refs": ["call_instances:66976@35:default"],
+      "expected_nodes": [
+        "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.compile.visitMethodCallExpression",
+        "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.formatErrorMessage"
+      ],
+      "expected_relations": [
+        "call"
+      ],
+      "expected_evidence_refs": [
+        "call_instances:0c7a161e4579687bac2533b121e10ddaca95fd99"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": true
     },
     {
       "name": "real-path-miss",
-      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#66595",
+      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#520e48eb7b1cdb8c3c75d2c6fe6baa0bd5e8d8f7",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
         "tenant_id": "default",
-        "profile": "usage"
+        "profile": "implementation"
       },
       "mode": "path",
       "entity": "org.gradle.internal.xml.XmlTransformer.doTransform",
       "target": "org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.formatErrorMessage",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["call"],
-      "expected_seed": "api:38895",
+      "relation_types": [
+        "call"
+      ],
+      "expected_seed": "api:org.gradle.internal.xml.XmlTransformer.doTransform",
       "expected_found": false,
       "expected_nodes": [],
       "expected_relations": [],
@@ -97,97 +124,130 @@
     },
     {
       "name": "real-reverse-import",
-      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:import_edges#15676",
+      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:import_edges#subprojects/core/src/testFixtures/groovy/org/gradle/api/tasks/AbstractSpockTaskTest.groovy:org.gradle.api.internal.AbstractTask",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
         "tenant_id": "default",
-        "profile": "usage"
+        "profile": "implementation"
       },
       "mode": "neighbors",
       "entity": "org.gradle.api.internal.AbstractTask",
       "direction": "backward",
       "depth": 1,
-      "relation_types": ["import"],
-      "expected_seed": "api:26443",
-      "expected_nodes": [
-        "api:26443",
-        "file:35:subprojects/core/src/testFixtures/groovy/org/gradle/api/tasks/AbstractSpockTaskTest.groovy"
+      "relation_types": [
+        "import"
       ],
-      "expected_relations": ["import"],
-      "expected_evidence_refs": ["import_edges:15676@35:default"],
+      "expected_seed": "api:org.gradle.api.internal.AbstractTask",
+      "expected_nodes": [
+        "api:org.gradle.api.internal.AbstractTask",
+        "file:subprojects/core/src/testFixtures/groovy/org/gradle/api/tasks/AbstractSpockTaskTest.groovy"
+      ],
+      "expected_relations": [
+        "import"
+      ],
+      "expected_evidence_refs": [
+        "import_edges:subprojects/core/src/testFixtures/groovy/org/gradle/api/tasks/AbstractSpockTaskTest.groovy:org.gradle.api.internal.AbstractTask"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "real-file-level-impact",
-      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#49962,49968",
+      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#4416d6f363c8bcf46ca365e45ef4c2204d3fbfc1,9e252c519ffbabb1a052cda428d7f3405cf5a077",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
         "tenant_id": "default",
-        "profile": "usage"
+        "profile": "implementation"
       },
       "mode": "impact",
       "entity": "org.gradle.internal.scopeids.CrossVersionScopeIdsIntegrationTest.runEarlier",
-      "relation_types": ["call"],
-      "expected_seed": "api:26378",
-      "expected_nodes": [
-        "api:26378",
-        "file:35:subprojects/core/src/crossVersionTest/groovy/org/gradle/internal/scopeids/CrossVersionScopeIdsIntegrationTest.groovy"
+      "relation_types": [
+        "call"
       ],
-      "expected_relations": ["call"],
-      "expected_evidence_refs": ["call_instances:49962@35:default"],
+      "expected_seed": "api:org.gradle.internal.scopeids.CrossVersionScopeIdsIntegrationTest.runEarlier",
+      "expected_nodes": [
+        "api:org.gradle.internal.scopeids.CrossVersionScopeIdsIntegrationTest.runEarlier",
+        "file:subprojects/core/src/crossVersionTest/groovy/org/gradle/internal/scopeids/CrossVersionScopeIdsIntegrationTest.groovy"
+      ],
+      "expected_relations": [
+        "call"
+      ],
+      "expected_evidence_refs": [
+        "call_instances:4416d6f363c8bcf46ca365e45ef4c2204d3fbfc1"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "real-usage-context",
-      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#66968,66976",
+      "source_ref": "tests/e2e/bench/data/bench.db@gradle/v9.9.1:call_instances#434e6102783b01b9e64e78b8727432e1d90a5beb,0c7a161e4579687bac2533b121e10ddaca95fd99",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
         "tenant_id": "default",
-        "profile": "usage"
+        "profile": "implementation"
       },
       "mode": "usage",
       "entity": "org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.formatErrorMessage",
-      "relation_types": ["call"],
-      "expected_seed": "api:39300",
-      "expected_nodes": ["api:39283", "api:39286", "api:39300"],
-      "expected_relations": ["call"],
+      "relation_types": [
+        "call"
+      ],
+      "expected_seed": "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.formatErrorMessage",
+      "expected_nodes": [
+        "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.compile",
+        "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.compile.visitMethodCallExpression",
+        "api:org.gradle.plugin.use.internal.PluginUseScriptBlockMetadataCompiler.formatErrorMessage"
+      ],
+      "expected_relations": [
+        "call"
+      ],
       "expected_evidence_refs": [
-        "call_instances:66968@35:default",
-        "call_instances:66976@35:default"
+        "call_instances:0c7a161e4579687bac2533b121e10ddaca95fd99",
+        "call_instances:434e6102783b01b9e64e78b8727432e1d90a5beb"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "real-httpx-multi-scope",
-      "source_ref": "tests/e2e/bench/data/bench.db@httpx/7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016:call_instances#6-12",
+      "source_ref": "tests/e2e/bench/data/bench.db@httpx/7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016:call_instances#01874e2cb2dbe738cd50ce15b928191d8be2ec33,0b2d6ead5e914f7129afbc25ffde2ddcba84abdc,e324b1dec79d2adb76b157d7b4c6bea6901d687e,e0cb7a2b13ca2732838261736fcdc17d61822b4f,4e62cc91793559e5b58b1d1a325cd258eb3300e6,45502a3cea63e225109e20b55c541f0f30fbf9b0,f46ae305ed6d117a5bbf431f37888aec216bf6b5",
       "scope": {
         "library": "httpx",
         "version": "7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016",
         "tenant_id": "default",
-        "profile": "usage"
+        "profile": "implementation"
       },
       "mode": "neighbors",
       "entity": "httpx._api.request",
       "direction": "backward",
       "depth": 1,
-      "relation_types": ["call"],
-      "expected_seed": "api:2",
-      "expected_nodes": ["api:2", "api:5", "api:6", "api:7", "api:8", "api:9", "api:10", "api:11"],
-      "expected_relations": ["call"],
+      "relation_types": [
+        "call"
+      ],
+      "expected_seed": "api:httpx._api.request",
+      "expected_nodes": [
+        "api:httpx._api.delete",
+        "api:httpx._api.get",
+        "api:httpx._api.head",
+        "api:httpx._api.options",
+        "api:httpx._api.patch",
+        "api:httpx._api.post",
+        "api:httpx._api.put",
+        "api:httpx._api.request"
+      ],
+      "expected_relations": [
+        "call"
+      ],
       "expected_evidence_refs": [
-        "call_instances:6@2:default",
-        "call_instances:7@2:default",
-        "call_instances:8@2:default",
-        "call_instances:9@2:default",
-        "call_instances:10@2:default",
-        "call_instances:11@2:default",
-        "call_instances:12@2:default"
+        "call_instances:01874e2cb2dbe738cd50ce15b928191d8be2ec33",
+        "call_instances:0b2d6ead5e914f7129afbc25ffde2ddcba84abdc",
+        "call_instances:45502a3cea63e225109e20b55c541f0f30fbf9b0",
+        "call_instances:4e62cc91793559e5b58b1d1a325cd258eb3300e6",
+        "call_instances:e0cb7a2b13ca2732838261736fcdc17d61822b4f",
+        "call_instances:e324b1dec79d2adb76b157d7b4c6bea6901d687e",
+        "call_instances:f46ae305ed6d117a5bbf431f37888aec216bf6b5"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false

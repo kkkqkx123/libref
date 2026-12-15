@@ -30,6 +30,7 @@ _EVIDENCE_TABLES = frozenset(
         "import_edges",
         "doc_link_edges",
         "doc_pattern_coverage",
+        "doc_consistency",
     }
 )
 _ROW_TABLES = _EVIDENCE_TABLES | {"documents"}
@@ -42,6 +43,380 @@ _PROFILE_TABLES = frozenset(
         "doc_pattern_coverage",
     }
 )
+
+
+def _profile_names(conn) -> dict[int, str]:
+    """Profile id to name; gold pins names so rebuilds never invalidate them."""
+    return {
+        int(row[0]): str(row[1])
+        for row in conn.execute("SELECT id, name FROM mining_profiles").fetchall()
+    }
+
+
+def _version_id(conn, *, library: str, version: str, tenant: str) -> int | None:
+    """Version id for one library version; None when the scope is absent."""
+    row = conn.execute(
+        "SELECT v.id FROM versions v JOIN libraries l ON l.id=v.library_id"
+        " WHERE l.name=? AND v.version=?",
+        (str(library), str(version)),
+    ).fetchone()
+    return int(row[0]) if row is not None else None
+
+
+def _profile_id(conn, *, version_id: int, profile: str) -> int | None:
+    """Usage-family profile id inside one version; None when not mined."""
+    row = conn.execute(
+        "SELECT id FROM mining_profiles WHERE version_id=? AND name=?",
+        (int(version_id), str(profile)),
+    ).fetchone()
+    return int(row[0]) if row is not None else None
+
+
+def resolve_stable_evidence(
+    conn,
+    *,
+    library: str,
+    version: str,
+    tenant: str,
+    profile: str,
+    table: str,
+    key: str,
+) -> list[int]:
+    """Row ids for one stable evidence key; empty when the fact is gone."""
+    version_id = _version_id(conn, library=library, version=version, tenant=tenant)
+    if version_id is None:
+        return []
+    if table == "api_entities":
+        rows = conn.execute(
+            "SELECT id FROM api_entities WHERE version_id=? AND qualified_name=?",
+            (version_id, key),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "call_instances":
+        rows = conn.execute(
+            "SELECT id FROM call_instances WHERE version_id=? AND call_uid=?",
+            (version_id, key),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "seq_patterns":
+        profile_name, _, pattern_hash = key.partition(":")
+        pid = _profile_id(conn, version_id=version_id, profile=profile_name)
+        if pid is None:
+            return []
+        rows = conn.execute(
+            "SELECT id FROM seq_patterns WHERE version_id=?"
+            " AND profile_id=? AND pattern_hash=?",
+            (version_id, pid, pattern_hash),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "doc_api_links":
+        head, _, kind = key.rpartition(":")
+        url, _, name = head.rpartition(":")
+        rows = conn.execute(
+            "SELECT l.id FROM doc_api_links l JOIN documents d ON d.id=l.document_id"
+            " JOIN api_entities ae ON ae.id=l.api_entity_id"
+            " WHERE l.version_id=? AND d.url=? AND ae.qualified_name=?"
+            " AND l.match_kind=?",
+            (version_id, url, name, kind),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "doc_pattern_coverage":
+        url, _, pattern_hash = key.rpartition(":")
+        rows = conn.execute(
+            "SELECT l.id FROM doc_pattern_coverage l"
+            " JOIN documents d ON d.id=l.document_id"
+            " WHERE l.version_id=? AND d.url=? AND l.pattern_hash=?",
+            (version_id, url, pattern_hash),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "doc_feature_node_links":
+        head, _, path = key.rpartition(":")
+        url, _, name = head.rpartition(":")
+        rows = conn.execute(
+            "SELECT l.id FROM doc_feature_node_links l"
+            " JOIN documents d ON d.id=l.document_id"
+            " JOIN api_entities ae ON ae.id=l.api_entity_id"
+            " WHERE l.version_id=? AND d.url=? AND ae.qualified_name=?"
+            " AND l.node_path=?",
+            (version_id, url, name, path),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "feature_nodes":
+        profile_name, _, path = key.partition(":")
+        pid = _profile_id(conn, version_id=version_id, profile=profile_name)
+        if pid is None:
+            return []
+        rows = conn.execute(
+            "SELECT id FROM feature_nodes WHERE version_id=?"
+            " AND profile_id=? AND (path=? OR parent=?)",
+            (version_id, pid, path, path),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "api_clusters":
+        profile_name, _, member = key.partition(":")
+        pid = _profile_id(conn, version_id=version_id, profile=profile_name)
+        if pid is None:
+            return []
+        rows = conn.execute(
+            "SELECT id FROM api_clusters WHERE version_id=?"
+            " AND profile_id=? AND member=?",
+            (version_id, pid, member),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "doc_link_edges":
+        src, _, dst = key.partition(">")
+        rows = conn.execute(
+            "SELECT id FROM doc_link_edges WHERE version_id=?"
+            " AND src_url=? AND dst_url=?",
+            (version_id, src, dst),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "doc_consistency":
+        url, _, facet = key.rpartition(":")
+        rows = conn.execute(
+            "SELECT l.id FROM doc_consistency l"
+            " JOIN documents d ON d.id=l.document_id"
+            " WHERE l.version_id=? AND d.url=? AND l.facet=?",
+            (version_id, url, facet),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "documents":
+        rows = conn.execute(
+            "SELECT id FROM documents WHERE version_id=? AND url=?",
+            (version_id, key),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    if table == "import_edges":
+        importer, _, target = key.rpartition(":")
+        rows = conn.execute(
+            "SELECT id FROM import_edges WHERE version_id=?"
+            " AND importer_file=? AND target=?",
+            (version_id, importer, target),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    return []
+
+
+def resolve_stable_node(
+    conn,
+    *,
+    library: str,
+    version: str,
+    tenant: str,
+    profile: str,
+    stable: str,
+) -> list[int]:
+    """Row ids backing one stable node; file nodes have no rows."""
+    kind, _, rest = str(stable).partition(":")
+    if kind == "api":
+        return resolve_stable_evidence(
+            conn,
+            library=library,
+            version=version,
+            tenant=tenant,
+            profile=profile,
+            table="api_entities",
+            key=rest,
+        )
+    if kind == "doc":
+        return resolve_stable_evidence(
+            conn,
+            library=library,
+            version=version,
+            tenant=tenant,
+            profile=profile,
+            table="documents",
+            key=rest,
+        )
+    if kind == "file":
+        return []
+    if kind == "pattern":
+        profile_name, _, digest = rest.partition(":")
+        return resolve_stable_evidence(
+            conn,
+            library=library,
+            version=version,
+            tenant=tenant,
+            profile=profile_name,
+            table="seq_patterns",
+            key=f"{profile_name}:{digest}",
+        )
+    if kind == "cluster":
+        profile_name, _, members = rest.partition(":")
+        out: list[int] = []
+        for member in members.split("+"):
+            out.extend(
+                resolve_stable_evidence(
+                    conn,
+                    library=library,
+                    version=version,
+                    tenant=tenant,
+                    profile=profile_name,
+                    table="api_clusters",
+                    key=f"{profile_name}:{member}",
+                )
+            )
+        return out
+    if kind == "feature":
+        return resolve_stable_evidence(
+            conn,
+            library=library,
+            version=version,
+            tenant=tenant,
+            profile=profile,
+            table="feature_nodes",
+            key=rest,
+        )
+    return []
+
+
+def stabilize_node_id(conn, node_id: str) -> str:
+    """Map a service node id to its rebuild-stable identity."""
+    text = str(node_id or "")
+    kind, _, rest = text.partition(":")
+    try:
+        if kind == "api":
+            row = conn.execute(
+                "SELECT qualified_name FROM api_entities WHERE id=?", (int(rest),)
+            ).fetchone()
+            return f"api:{row[0]}" if row else text
+        if kind == "doc":
+            row = conn.execute(
+                "SELECT url FROM documents WHERE id=?", (int(rest),)
+            ).fetchone()
+            return f"doc:{row[0]}" if row else text
+        if kind == "file":
+            _version, _, path = rest.partition(":")
+            return f"file:{path}"
+        if kind in ("pattern", "feature"):
+            profile_id, _, tail = rest.partition(":")
+            names = _profile_names(conn)
+            return f"{kind}:{names.get(int(profile_id), profile_id)}:{tail}"
+        if kind == "cluster":
+            profile_id, _, cluster_id = rest.partition(":")
+            names = _profile_names(conn)
+            members = sorted(
+                str(row[0])
+                for row in conn.execute(
+                    "SELECT member FROM api_clusters"
+                    " WHERE profile_id=? AND cluster_id=?",
+                    (int(profile_id), int(cluster_id)),
+                ).fetchall()
+            )
+            return (
+                f"cluster:{names.get(int(profile_id), profile_id)}:{'+'.join(members)}"
+            )
+    except TypeError, ValueError:
+        return text
+    return text
+
+
+def stabilize_evidence_ref(conn, ref: str) -> str:
+    """Map a service evidence ref to its rebuild-stable identity."""
+    table, separator, marker = str(ref or "").partition(":")
+    if not separator or table not in _EVIDENCE_TABLES | {"documents"}:
+        return str(ref)
+    row_id, _, _scope = marker.partition("@")
+    try:
+        row = int(row_id)
+    except TypeError, ValueError:
+        return str(ref)
+    try:
+        if table == "api_entities":
+            hit = conn.execute(
+                "SELECT qualified_name FROM api_entities WHERE id=?", (row,)
+            ).fetchone()
+            return f"api_entities:{hit[0]}" if hit else str(ref)
+        if table == "call_instances":
+            hit = conn.execute(
+                "SELECT call_uid FROM call_instances WHERE id=?", (row,)
+            ).fetchone()
+            return f"call_instances:{hit[0]}" if hit else str(ref)
+        if table == "seq_patterns":
+            hit = conn.execute(
+                "SELECT profile_id, pattern_hash FROM seq_patterns WHERE id=?",
+                (row,),
+            ).fetchone()
+            if not hit:
+                return str(ref)
+            return (
+                f"seq_patterns:{_profile_names(conn).get(int(hit[0]), hit[0])}:{hit[1]}"
+            )
+        if table == "doc_api_links":
+            hit = conn.execute(
+                "SELECT d.url, ae.qualified_name, l.match_kind"
+                " FROM doc_api_links l JOIN documents d ON d.id=l.document_id"
+                " JOIN api_entities ae ON ae.id=l.api_entity_id WHERE l.id=?",
+                (row,),
+            ).fetchone()
+            return f"doc_api_links:{hit[0]}:{hit[1]}:{hit[2]}" if hit else str(ref)
+        if table == "doc_pattern_coverage":
+            hit = conn.execute(
+                "SELECT d.url, l.pattern FROM doc_pattern_coverage l"
+                " JOIN documents d ON d.id=l.document_id WHERE l.id=?",
+                (row,),
+            ).fetchone()
+            if not hit:
+                return str(ref)
+            import json as _json
+
+            from libref.mining.induction import pattern_hash as _pattern_hash
+
+            return f"doc_pattern_coverage:{hit[0]}:{_pattern_hash([str(n) for n in _json.loads(str(hit[1]))])}"
+        if table == "doc_feature_node_links":
+            hit = conn.execute(
+                "SELECT d.url, ae.qualified_name, l.node_path"
+                " FROM doc_feature_node_links l"
+                " JOIN documents d ON d.id=l.document_id"
+                " JOIN api_entities ae ON ae.id=l.api_entity_id WHERE l.id=?",
+                (row,),
+            ).fetchone()
+            return (
+                f"doc_feature_node_links:{hit[0]}:{hit[1]}:{hit[2]}"
+                if hit
+                else str(ref)
+            )
+        if table == "feature_nodes":
+            hit = conn.execute(
+                "SELECT profile_id, path FROM feature_nodes WHERE id=?", (row,)
+            ).fetchone()
+            if not hit:
+                return str(ref)
+            return f"feature_nodes:{_profile_names(conn).get(int(hit[0]), hit[0])}:{hit[1]}"
+        if table == "api_clusters":
+            hit = conn.execute(
+                "SELECT profile_id, member FROM api_clusters WHERE id=?", (row,)
+            ).fetchone()
+            if not hit:
+                return str(ref)
+            return (
+                f"api_clusters:{_profile_names(conn).get(int(hit[0]), hit[0])}:{hit[1]}"
+            )
+        if table == "doc_link_edges":
+            hit = conn.execute(
+                "SELECT src_url, dst_url FROM doc_link_edges WHERE id=?", (row,)
+            ).fetchone()
+            return f"doc_link_edges:{hit[0]}>{hit[1]}" if hit else str(ref)
+        if table == "doc_consistency":
+            hit = conn.execute(
+                "SELECT d.url, l.facet FROM doc_consistency l"
+                " JOIN documents d ON d.id=l.document_id WHERE l.id=?",
+                (row,),
+            ).fetchone()
+            return f"doc_consistency:{hit[0]}:{hit[1]}" if hit else str(ref)
+        if table == "documents":
+            hit = conn.execute(
+                "SELECT url FROM documents WHERE id=?", (row,)
+            ).fetchone()
+            return f"documents:{hit[0]}" if hit else str(ref)
+        if table == "import_edges":
+            hit = conn.execute(
+                "SELECT importer_file, target FROM import_edges WHERE id=?", (row,)
+            ).fetchone()
+            return f"import_edges:{hit[0]}:{hit[1]}" if hit else str(ref)
+    except TypeError, ValueError:
+        return str(ref)
+    return str(ref)
 
 
 class GraphQueryService:
@@ -495,13 +870,17 @@ class GraphQueryService:
         if result is None:
             return base
         edges = result["edges"]
-        nodes = {str(node["id"]) for node in result["nodes"]}
-        relations = {str(edge["relation"]) for edge in edges}
-        refs = [str(edge["evidence_ref"]) for edge in edges]
+        raw_refs = [str(edge["evidence_ref"]) for edge in edges]
         traceable = sum(
             self._trace_evidence(ref, edge=edge)
-            for ref, edge in zip(refs, edges, strict=True)
+            for ref, edge in zip(raw_refs, edges, strict=True)
         )
+        # Row ids change on every rebuild; compare rebuild-stable identities.
+        nodes = {
+            stabilize_node_id(self._conn, str(node["id"])) for node in result["nodes"]
+        }
+        relations = {str(edge["relation"]) for edge in edges}
+        refs = [stabilize_evidence_ref(self._conn, ref) for ref in raw_refs]
         row_nodes = [
             node
             for node in result["nodes"]
@@ -512,13 +891,17 @@ class GraphQueryService:
             self._trace_evidence(str(node["evidence_ref"])) for node in row_nodes
         )
         synthetic_nodes = [
-            str(node["id"]) for node in result["nodes"] if node not in row_nodes
+            stabilize_node_id(self._conn, str(node["id"]))
+            for node in result["nodes"]
+            if node not in row_nodes
         ]
         node_precision, node_recall = self._set_scores(expected_nodes, nodes)
         relation_precision, relation_recall = self._set_scores(
             expected_relations, relations
         )
-        actual_seed = str(result.get("seed", {}).get("id", ""))
+        actual_seed = stabilize_node_id(
+            self._conn, str(result.get("seed", {}).get("id", ""))
+        )
         seed_resolved = bool(expected_seed) and actual_seed == expected_seed
         found = bool(result.get("found", True))
         found_ok = expected_found is None or found == expected_found
@@ -537,7 +920,13 @@ class GraphQueryService:
             and relations == expected_relations
             and evidence_ok
             and truncation_ok
-            and (not seed_only or all(edge["source"] == actual_seed for edge in edges))
+            and (
+                not seed_only
+                or all(
+                    stabilize_node_id(self._conn, str(edge["source"])) == actual_seed
+                    for edge in edges
+                )
+            )
         )
         return {
             **base,

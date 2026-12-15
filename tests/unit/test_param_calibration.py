@@ -197,6 +197,7 @@ def test_sweep_covers_every_tunable_group(monkeypatch, tmp_path) -> None:
         "assemble_window",
         "rerank_depth",
         "mining_weight",
+        "single_lane",
     } <= retrieval_groups
     for group in retrieval_groups:
         names = [v["name"] for v in RETRIEVAL_VARIANTS if v["group"] == group]

@@ -61,6 +61,193 @@ DATASET_MEMBERS = frozenset(
         "graph-gold.db-wal",
     }
 )
+
+# Full-text search never serves graph queries; the slim copy drops it so the
+# derived database stays a small version-scoped read model instead of a full
+# frozen-library duplicate.
+_FTS_DROP = (
+    "documents_fts",
+    "documents_fts_data",
+    "documents_fts_idx",
+    "documents_fts_docsize",
+    "documents_fts_config",
+)
+_FTS_TRIGGERS = (
+    "documents_fts_after_insert",
+    "documents_fts_after_delete",
+    "documents_fts_after_update",
+)
+
+
+def _slim_copy(
+    source_db: Path, out_db: Path, doc_version_id: int, source_version_id: int
+) -> dict[str, int]:
+    """Build a version-scoped database holding only the two gold versions.
+
+    A full-library copy exists only to be filtered down again; copying the
+    two versions directly keeps the derived database small and makes rebuilds
+    cheap. Tables without a version column are copied only when the gold
+    queries need them (libraries, the one entity-source binding).
+    """
+    from libref.db import apply_migrations, open_db
+
+    if out_db.exists():
+        out_db.unlink()
+    conn = open_db(out_db)
+    try:
+        apply_migrations(conn)
+        # Bulk copy skips topological ordering; constraints are verified
+        # after the copy instead of row by row.
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute(f"ATTACH DATABASE '{source_db}' AS src")
+        try:
+            wanted = sorted({int(doc_version_id), int(source_version_id)})
+            marks = ",".join("?" for _ in wanted)
+            copied: dict[str, int] = {}
+            # Libraries and versions rows first so versioned rows keep owners.
+            lib_cols = [
+                str(row[1])
+                for row in conn.execute("PRAGMA table_info(libraries)").fetchall()
+            ]
+            lib_shared = [
+                name
+                for name in lib_cols
+                if name
+                in {
+                    str(row[1])
+                    for row in conn.execute(
+                        "PRAGMA src.table_info(libraries)"
+                    ).fetchall()
+                }
+            ]
+            lib_names = ", ".join(lib_shared)
+            conn.execute(
+                f"INSERT INTO libraries ({lib_names}) SELECT {lib_names}"
+                " FROM src.libraries"
+                " WHERE id IN (SELECT library_id FROM src.versions"
+                f" WHERE id IN ({marks}))",
+                wanted,
+            )
+            ver_cols = [
+                str(row[1])
+                for row in conn.execute("PRAGMA table_info(versions)").fetchall()
+            ]
+            ver_shared = [
+                name
+                for name in ver_cols
+                if name
+                in {
+                    str(row[1])
+                    for row in conn.execute(
+                        "PRAGMA src.table_info(versions)"
+                    ).fetchall()
+                }
+            ]
+            ver_names = ", ".join(ver_shared)
+            cursor = conn.execute(
+                f"INSERT INTO versions ({ver_names}) SELECT {ver_names}"
+                f" FROM src.versions WHERE id IN ({marks})",
+                wanted,
+            )
+            copied["versions"] = int(cursor.rowcount or 0)
+            src_tables = [
+                str(row[0])
+                for row in conn.execute(
+                    "SELECT name FROM src.sqlite_master"
+                    " WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                ).fetchall()
+            ]
+            for table in src_tables:
+                if table in _FTS_DROP or table in ("libraries", "versions"):
+                    continue
+                dest_cols = [
+                    str(row[1])
+                    for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
+                ]
+                src_cols = {
+                    str(row[1])
+                    for row in conn.execute(
+                        f"PRAGMA src.table_info({table})"
+                    ).fetchall()
+                }
+                # Copy the shared columns only: the frozen library may lag
+                # or lead the checked-in migrations by a few columns.
+                shared = [name for name in dest_cols if name in src_cols]
+                if not shared:
+                    continue
+                names = ", ".join(shared)
+                if "version_id" in shared:
+                    cursor = conn.execute(
+                        f"INSERT INTO {table} ({names}) SELECT {names}"
+                        f" FROM src.{table} WHERE version_id IN ({marks})",
+                        wanted,
+                    )
+                    copied[table] = int(cursor.rowcount or 0)
+                elif table == "entity_source_bindings":
+                    bind_cols = [
+                        str(row[1])
+                        for row in conn.execute(
+                            "PRAGMA table_info(entity_source_bindings)"
+                        ).fetchall()
+                    ]
+                    bind_shared = [
+                        name
+                        for name in bind_cols
+                        if name
+                        in {
+                            str(row[1])
+                            for row in conn.execute(
+                                "PRAGMA src.table_info(entity_source_bindings)"
+                            ).fetchall()
+                        }
+                    ]
+                    bind_names = ", ".join(bind_shared)
+                    cursor = conn.execute(
+                        f"INSERT INTO entity_source_bindings ({bind_names})"
+                        f" SELECT {bind_names} FROM src.entity_source_bindings"
+                        " WHERE doc_version_id=? AND source_version_id=?",
+                        (int(doc_version_id), int(source_version_id)),
+                    )
+                    copied[table] = int(cursor.rowcount or 0)
+            for trigger in _FTS_TRIGGERS:
+                conn.execute(f"DROP TRIGGER IF EXISTS {trigger}")
+            for table in _FTS_DROP:
+                conn.execute(f"DROP TABLE IF EXISTS {table}")
+            violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+            if violations:
+                raise ValueError(
+                    f"slim copy breaks {len(violations)} foreign keys: {violations[:3]}"
+                )
+            for (table,) in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+                " AND sql LIKE '%AUTOINCREMENT%'"
+            ).fetchall():
+                top = conn.execute(f"SELECT max(id) FROM {table}").fetchone()[0]
+                conn.execute(
+                    "UPDATE sqlite_sequence SET seq=? WHERE name=?",
+                    (int(top or 0), str(table)),
+                )
+                if (
+                    conn.execute(
+                        "SELECT seq FROM sqlite_sequence WHERE name=?", (str(table),)
+                    ).fetchone()
+                    is None
+                ):
+                    conn.execute(
+                        "INSERT INTO sqlite_sequence(name, seq) VALUES(?, ?)",
+                        (str(table), int(top or 0)),
+                    )
+            conn.commit()
+            return copied
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.execute("DETACH DATABASE src")
+    finally:
+        conn.close()
+
+
 _MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 
@@ -174,15 +361,24 @@ def _remap_profiles(
 def _remap_versions(
     conn, doc_version_id: int, source_version_id: int, tenant_id: str
 ) -> dict[str, int]:
+    """Move doc rows onto the source version; discard stale source doc rows.
+
+    Decision: discard, not archive isolation. Code versions own no documents,
+    so any row in a non-profile doc table at the source version is a stale
+    artifact of implementation mining derived refresh and must not survive
+    into the version-scoped read model. Profile-scoped tables isolate by
+    profile (the profile merge above already rejects true collisions), so the
+    old whole-version existence check is dropped for them: counting every
+    implementation row as a collision made every rebuild fail."""
     counts: dict[str, int] = {}
     for table in DOC_EXCLUSIVE_TABLES + MIXED_TABLES:
-        if table in DOC_EXCLUSIVE_TABLES:
-            existing = conn.execute(
-                f"SELECT count(*) FROM {table} WHERE version_id=?",
+        if table in DOC_EXCLUSIVE_TABLES and table not in PROFILE_TABLES:
+            discarded = conn.execute(
+                f"DELETE FROM {table} WHERE version_id=?",
                 (source_version_id,),
-            ).fetchone()[0]
-            if existing:
-                raise ValueError(f"{table} already has {existing} source-version rows")
+            )
+            if discarded.rowcount:
+                counts[f"{table}.discarded_source"] = int(discarded.rowcount or 0)
         params: list[Any] = [source_version_id, doc_version_id]
         sql = f"UPDATE {table} SET version_id=? WHERE version_id=?"
         if _has_column(conn, table, "tenant_id"):
@@ -349,11 +545,36 @@ def build(
 
     if not source_db.is_file():
         raise ValueError(f"source database is missing: {source_db}")
+    # Working copies live in WAL mode: checkpoint first so the file hash
+    # sees the same content every reader sees (uncheckpointed frames would
+    # make the recorded hash drift without any logical change). The frozen
+    # library itself is never touched.
+    try:
+        if source_db.resolve() != (ROOT / "tests/e2e/bench/data/bench.db").resolve():
+            checkpoint = open_db(source_db)
+            try:
+                checkpoint.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                checkpoint.commit()
+            finally:
+                checkpoint.close()
+    except Exception as exc:  # noqa: BLE001 -- read-only sources keep best-effort hash
+        import logging as _logging
+
+        _logging.getLogger(__name__).warning(
+            "source checkpoint skipped for %s: %s", source_db, exc
+        )
     binding_source = _sha256(source_db)
     _prepare_out(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_db = out_dir / "graph-gold.db"
-    shutil.copy2(source_db, out_db)
+    probe = open_db(source_db)
+    try:
+        early = _binding(probe, library, doc_version, tenant_id)
+    finally:
+        probe.close()
+    copied = _slim_copy(
+        source_db, out_db, int(early["doc_version_id"]), int(early["source_version_id"])
+    )
     conn = open_db(out_db)
     started = time.monotonic()
     try:
@@ -381,10 +602,12 @@ def build(
         "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "source_db": str(source_db),
         "source_db_sha256": binding_source,
+        "copy_mode": "slim-version-scoped",
         "library": library,
         "tenant_id": tenant_id,
         **binding,
         "profile_map": {str(k): v for k, v in sorted(profile_map.items())},
+        "copied_rows": copied,
         "remapped_rows": counts,
         "doc_link_edges": links,
         "normalized_base_rows": normalized_bases,

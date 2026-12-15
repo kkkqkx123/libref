@@ -483,6 +483,41 @@
       "tier": "pool",
       "max_files": 80,
       "max_build_ms": 90000
+    },
+    {
+      "project": "stb",
+      "kind": "code",
+      "library": "stb",
+      "ecosystem": "custom",
+      "repo_url": "https://github.com/nothings/stb",
+      "subdir": "",
+      "note": "极小库：C 单头文件库，语言回归下限，构建耗时与内存下限样本",
+      "languages": [
+        "c"
+      ],
+      "tier": "main",
+      "max_files": 10,
+      "max_build_ms": 30000
+    },
+    {
+      "project": "spring-boot",
+      "kind": "code",
+      "library": "spring-boot",
+      "ecosystem": "maven",
+      "repo_url": "https://github.com/spring-projects/spring-boot",
+      "subdir": "spring-boot-project/spring-boot",
+      "ref": "v3.2.5",
+      "note": "大多模块仓：多模块 Maven 仓子集，构建耗时与内存门禁上限样本",
+      "languages": [
+        "java"
+      ],
+      "exclude_patterns": [
+        "(^|/)src/test/",
+        "(^|/)tests/"
+      ],
+      "tier": "main",
+      "max_files": 2000,
+      "max_build_ms": 600000
     }
   ]
 }

@@ -493,7 +493,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "mount transports by URL prefix",
-      "targets": ["https://www.python-httpx.org/advanced/transports/"],
+      "targets": [
+        "https://www.python-httpx.org/advanced/transports/"
+      ],
       "heading": "Mounting transports",
       "scope": "global"
     },
@@ -503,9 +505,98 @@
       "query_lang": "en",
       "split": "dev",
       "query": "NO_PROXY host list that bypasses the proxy",
-      "targets": ["https://www.python-httpx.org/environment_variables/"],
+      "targets": [
+        "https://www.python-httpx.org/environment_variables/"
+      ],
       "heading": "NO_PROXY",
       "scope": "global"
+    },
+    {
+      "id": "MW-HD-R1",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "send requests with Client and MockTransport in tests",
+      "targets": [
+        "https://www.python-httpx.org/advanced/transports/"
+      ],
+      "heading": "Mock transports"
+    },
+    {
+      "id": "MW-HD-R2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "mount a custom transport and reuse one Client instance",
+      "targets": [
+        "https://www.python-httpx.org/advanced/transports/"
+      ],
+      "heading": "Mounting transports"
+    },
+    {
+      "id": "MW-HD-N1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "SSL_CERT_FILE environment variable",
+      "targets": [
+        "https://www.python-httpx.org/environment_variables/"
+      ],
+      "heading": "SSL_CERT_FILE"
+    },
+    {
+      "id": "MW-HD-N2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "NO_PROXY host list that bypasses the proxy",
+      "targets": [
+        "https://www.python-httpx.org/environment_variables/"
+      ],
+      "heading": "NO_PROXY"
+    },
+    {
+      "id": "MW-HD-R3",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "test an ASGI app with ASGITransport and AsyncClient",
+      "targets": [
+        "https://www.python-httpx.org/advanced/transports/"
+      ],
+      "heading": "ASGI Transport"
+    },
+    {
+      "id": "MW-HD-R4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "call a WSGI app in tests without a live server",
+      "targets": [
+        "https://www.python-httpx.org/advanced/transports/"
+      ]
+    },
+    {
+      "id": "MW-HD-N3",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "ASGITransport configuration for calling into an ASGI app",
+      "targets": [
+        "https://www.python-httpx.org/advanced/transports/"
+      ],
+      "heading": "ASGI Transport"
+    },
+    {
+      "id": "MW-HD-N4",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "disable certificate verification",
+      "targets": [
+        "https://www.python-httpx.org/advanced/ssl/"
+      ],
+      "heading": "Enabling and disabling verification"
     }
   ],
   "httpx/code-7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016": [
@@ -962,7 +1053,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "AsyncClient send handling authentication flows",
-      "targets": ["repo://pypi/httpx/7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016/httpx/_client.py"],
+      "targets": [
+        "repo://pypi/httpx/7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016/httpx/_client.py"
+      ],
       "scope": "global"
     },
     {
@@ -971,7 +1064,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Timeout class with connect read write pool fields",
-      "targets": ["repo://pypi/httpx/7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016/httpx/_config.py"],
+      "targets": [
+        "repo://pypi/httpx/7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016/httpx/_config.py"
+      ],
       "scope": "global"
     }
   ],
@@ -1497,7 +1592,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "z.prettifyError readable error string",
-      "targets": ["https://zod.dev/error-formatting"],
+      "targets": [
+        "https://zod.dev/error-formatting"
+      ],
       "heading": "prettifyError",
       "scope": "global"
     },
@@ -1507,9 +1604,95 @@
       "query_lang": "en",
       "split": "dev",
       "query": "z.treeifyError nested error tree",
-      "targets": ["https://zod.dev/error-formatting"],
+      "targets": [
+        "https://zod.dev/error-formatting"
+      ],
       "heading": "treeifyError",
       "scope": "global"
+    },
+    {
+      "id": "MW-ZD-R1",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "validate an object with string and number fields together",
+      "targets": [
+        "https://zod.dev/api"
+      ]
+    },
+    {
+      "id": "MW-ZD-R2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "combine string number and object schemas in one form payload",
+      "targets": [
+        "https://zod.dev/api"
+      ]
+    },
+    {
+      "id": "MW-ZD-N1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "z.string min max email regex exact checks",
+      "targets": [
+        "https://zod.dev/api"
+      ],
+      "heading": "Defining schemas"
+    },
+    {
+      "id": "MW-ZD-N2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "z.object shape with extra keys handling",
+      "targets": [
+        "https://zod.dev/api"
+      ],
+      "heading": "Defining schemas"
+    },
+    {
+      "id": "MW-ZD-R3",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "report which fields of a nested object failed validation",
+      "targets": [
+        "https://zod.dev/error-formatting"
+      ]
+    },
+    {
+      "id": "MW-ZD-R4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "chain string checks then wrap them in an object schema",
+      "targets": [
+        "https://zod.dev/api"
+      ]
+    },
+    {
+      "id": "MW-ZD-N3",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "z.discriminatedUnion discriminator key options",
+      "targets": [
+        "https://zod.dev/api"
+      ],
+      "heading": "Discriminated unions"
+    },
+    {
+      "id": "MW-ZD-N4",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "z.toJSONSchema convert schema to JSON Schema",
+      "targets": [
+        "https://zod.dev/json-schema"
+      ],
+      "heading": "toJSONSchema"
     }
   ],
   "zod/code-v4.6.7": [
@@ -1954,7 +2137,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "ZodObject def shape parse",
-      "targets": ["repo://npm/zod/v4.6.7/packages/zod/src/v4/core/schemas.ts"],
+      "targets": [
+        "repo://npm/zod/v4.6.7/packages/zod/src/v4/core/schemas.ts"
+      ],
       "scope": "global"
     },
     {
@@ -1963,7 +2148,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "checks for string length and number ranges",
-      "targets": ["repo://npm/zod/v4.6.7/packages/zod/src/v4/core/checks.ts"],
+      "targets": [
+        "repo://npm/zod/v4.6.7/packages/zod/src/v4/core/checks.ts"
+      ],
       "scope": "global"
     }
   ],
@@ -2500,7 +2687,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Safelist basic relaxed sanitize untrusted HTML",
-      "targets": ["https://jsoup.org/cookbook/cleaning-html/safelist-sanitizer"],
+      "targets": [
+        "https://jsoup.org/cookbook/cleaning-html/safelist-sanitizer"
+      ],
       "heading": "Sanitize untrusted HTML",
       "scope": "global"
     },
@@ -2510,9 +2699,196 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Element.absUrl resolve relative URLs against the base URI",
-      "targets": ["https://jsoup.org/cookbook/extracting-data/working-with-urls"],
+      "targets": [
+        "https://jsoup.org/cookbook/extracting-data/working-with-urls"
+      ],
       "heading": "Working with relative",
       "scope": "global"
+    },
+    {
+      "id": "T12-JD-Q1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "Jsoup.connect timeout userAgent header settings",
+      "targets": [
+        "https://jsoup.org/cookbook/input/load-document-from-url"
+      ],
+      "heading": "Load a Document from a URL"
+    },
+    {
+      "id": "T12-JD-Q2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "Connection.execute validateTLSCertificates ignoreHttpErrors",
+      "targets": [
+        "https://jsoup.org/cookbook/input/load-document-from-url"
+      ]
+    },
+    {
+      "id": "T12-JD-S1",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "parse a login form then submit it with cookies kept",
+      "targets": [
+        "https://jsoup.org/cookbook/input/load-document-from-url"
+      ]
+    },
+    {
+      "id": "T12-JD-S2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "extract article title and body text ignoring nav",
+      "targets": [
+        "https://jsoup.org/cookbook/extracting-data/attributes-text-html"
+      ]
+    },
+    {
+      "id": "T12-JD-S3",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "clean pasted rich text keeping only paragraphs and links",
+      "targets": [
+        "https://jsoup.org/cookbook/cleaning-html/safelist-sanitizer"
+      ]
+    },
+    {
+      "id": "T12-JD-S4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "select table rows with alternating classes",
+      "targets": [
+        "https://jsoup.org/cookbook/extracting-data/selector-syntax"
+      ]
+    },
+    {
+      "id": "T12-JD-C1",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何设置请求超时和 UA 头",
+      "targets": [
+        "https://jsoup.org/cookbook/input/load-document-from-url"
+      ]
+    },
+    {
+      "id": "T12-JD-C2",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何提取文章正文并去掉导航栏",
+      "targets": [
+        "https://jsoup.org/cookbook/extracting-data/attributes-text-html"
+      ]
+    },
+    {
+      "id": "T12-JD-C3",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何只保留段落和链接做清洗",
+      "targets": [
+        "https://jsoup.org/cookbook/cleaning-html/safelist-sanitizer"
+      ]
+    },
+    {
+      "id": "T12-JD-C4",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何用选择器取表格奇偶行",
+      "targets": [
+        "https://jsoup.org/cookbook/extracting-data/selector-syntax"
+      ]
+    },
+    {
+      "id": "T12-JD-C5",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何把相对图片地址转成绝对地址",
+      "targets": [
+        "https://jsoup.org/cookbook/extracting-data/working-with-urls"
+      ]
+    },
+    {
+      "id": "T12-JD-C6",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何流式解析大文件避免内存溢出",
+      "targets": [
+        "https://jsoup.org/cookbook/input/streamparser-dom-sax"
+      ]
+    },
+    {
+      "id": "T12-JD-A1",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "terraform backend s3 dynamodb locking",
+      "targets": []
+    },
+    {
+      "id": "T12-JD-A2",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "kubernetes pod disruption budget minAvailable",
+      "targets": []
+    },
+    {
+      "id": "T12-JD-A3",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "airflow dag schedule catchup backfill",
+      "targets": []
+    },
+    {
+      "id": "T12-JD-A4",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "elasticsearch shard allocation awareness",
+      "targets": []
+    },
+    {
+      "id": "T12-JD-A5",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "prometheus histogram bucket quantiles",
+      "targets": []
+    },
+    {
+      "id": "T12-JD-A6",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "kafka streams exactly once semantics",
+      "targets": []
+    },
+    {
+      "id": "T12-JD-A7",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "graphql federation gateway composition",
+      "targets": []
+    },
+    {
+      "id": "T12-JD-A8",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "rust borrow checker lifetime elision",
+      "targets": []
     }
   ],
   "jsoup/code-jsoup-1.24.1": [
@@ -2966,7 +3342,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Element.select css query returns Elements",
-      "targets": ["repo://maven/jsoup/jsoup-1.24.1/src/main/java/org/jsoup/nodes/Element.java"],
+      "targets": [
+        "repo://maven/jsoup/jsoup-1.24.1/src/main/java/org/jsoup/nodes/Element.java"
+      ],
       "scope": "global"
     },
     {
@@ -2975,7 +3353,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "QueryParser parse css selector into Evaluator",
-      "targets": ["repo://maven/jsoup/jsoup-1.24.1/src/main/java/org/jsoup/select/QueryParser.java"],
+      "targets": [
+        "repo://maven/jsoup/jsoup-1.24.1/src/main/java/org/jsoup/select/QueryParser.java"
+      ],
       "scope": "global"
     }
   ],
@@ -3488,7 +3868,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "app.Group prefix handlers",
-      "targets": ["https://docs.gofiber.io/api/app"],
+      "targets": [
+        "https://docs.gofiber.io/api/app"
+      ],
       "heading": "Group",
       "scope": "global"
     },
@@ -3498,9 +3880,51 @@
       "query_lang": "en",
       "split": "dev",
       "query": "c.Bind body into struct",
-      "targets": ["https://docs.gofiber.io/api/ctx"],
+      "targets": [
+        "https://docs.gofiber.io/api/ctx"
+      ],
       "heading": "Bind",
       "scope": "global"
+    },
+    {
+      "id": "NR-FB-D1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "Fiber app listen on port",
+      "targets": [
+        "https://docs.gofiber.io/api/fiber"
+      ]
+    },
+    {
+      "id": "NR-FB-D2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "Fiber middleware logger format",
+      "targets": [
+        "https://docs.gofiber.io/middleware/logger"
+      ]
+    },
+    {
+      "id": "NR-FB-T1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "Fiber router get post handler",
+      "targets": [
+        "https://docs.gofiber.io/guide/routing"
+      ]
+    },
+    {
+      "id": "NR-FB-T2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "Fiber context send JSON response",
+      "targets": [
+        "https://docs.gofiber.io/api/ctx"
+      ]
     }
   ],
   "fiber/code-v3.7.0": [
@@ -3957,7 +4381,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "app Get register route on the router",
-      "targets": ["repo://go/fiber/v3.7.0/app.go"],
+      "targets": [
+        "repo://go/fiber/v3.7.0/app.go"
+      ],
       "scope": "global"
     },
     {
@@ -3966,7 +4392,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "binder mapping struct field tags",
-      "targets": ["repo://go/fiber/v3.7.0/binder/mapping.go"],
+      "targets": [
+        "repo://go/fiber/v3.7.0/binder/mapping.go"
+      ],
       "scope": "global"
     }
   ],
@@ -3977,7 +4405,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "ref 创建响应式引用数据",
-      "targets": ["https://cn.vuejs.org/api/reactivity-core.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ],
       "heading": "ref()"
     },
     {
@@ -3986,7 +4416,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "computed 计算属性声明与缓存",
-      "targets": ["https://cn.vuejs.org/api/reactivity-core.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ],
       "heading": "computed()"
     },
     {
@@ -3995,7 +4427,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "reactive 把对象变成响应式",
-      "targets": ["https://cn.vuejs.org/api/reactivity-core.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ],
       "heading": "reactive()"
     },
     {
@@ -4004,7 +4438,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "watch 侦听一个数据源",
-      "targets": ["https://cn.vuejs.org/api/reactivity-core.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ],
       "heading": "watch()"
     },
     {
@@ -4013,7 +4449,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "watchEffect 自动追踪副作用",
-      "targets": ["https://cn.vuejs.org/api/reactivity-core.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ],
       "heading": "watchEffect()"
     },
     {
@@ -4022,7 +4460,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "provide 向后代组件提供数据",
-      "targets": ["https://cn.vuejs.org/api/composition-api-dependency-injection.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/composition-api-dependency-injection.md"
+      ],
       "heading": "provide()"
     },
     {
@@ -4031,7 +4471,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "inject 在后代组件中注入",
-      "targets": ["https://cn.vuejs.org/api/composition-api-dependency-injection.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/composition-api-dependency-injection.md"
+      ],
       "heading": "inject()"
     },
     {
@@ -4040,7 +4482,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "onMounted 组件挂载后执行回调",
-      "targets": ["https://cn.vuejs.org/api/composition-api-lifecycle.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/composition-api-lifecycle.md"
+      ],
       "heading": "onMounted()"
     },
     {
@@ -4049,7 +4493,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "createApp 创建应用实例",
-      "targets": ["https://cn.vuejs.org/api/application.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/application.md"
+      ],
       "heading": "createApp()"
     },
     {
@@ -4058,7 +4504,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "nextTick 等待 DOM 更新完成",
-      "targets": ["https://cn.vuejs.org/api/general.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/general.md"
+      ],
       "heading": "nextTick()"
     },
     {
@@ -4067,7 +4515,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "shallowRef 浅层响应式引用",
-      "targets": ["https://cn.vuejs.org/api/reactivity-advanced.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-advanced.md"
+      ],
       "heading": "shallowRef()"
     },
     {
@@ -4076,7 +4526,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "Teleport 把弹窗渲染到 body 下",
-      "targets": ["https://cn.vuejs.org/guide/built-ins/teleport.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/built-ins/teleport.md"
+      ],
       "heading": "Teleport"
     },
     {
@@ -4085,7 +4537,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "Suspense 处理异步依赖加载状态",
-      "targets": ["https://cn.vuejs.org/guide/built-ins/suspense.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/built-ins/suspense.md"
+      ],
       "heading": "Suspense"
     },
     {
@@ -4094,7 +4548,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "KeepAlive 缓存失活组件实例",
-      "targets": ["https://cn.vuejs.org/guide/built-ins/keep-alive.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/built-ins/keep-alive.md"
+      ],
       "heading": "KeepAlive"
     },
     {
@@ -4103,7 +4559,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "useTemplateRef 获取模板引用",
-      "targets": ["https://cn.vuejs.org/api/composition-api-helpers.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/composition-api-helpers.md"
+      ],
       "heading": "useTemplateRef()"
     },
     {
@@ -4112,7 +4570,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "点击事件阻止冒泡用什么修饰符",
-      "targets": ["https://cn.vuejs.org/guide/essentials/event-handling.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/event-handling.md"
+      ],
       "heading": "事件修饰符"
     },
     {
@@ -4121,7 +4581,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "列表循环为什么一定要写 key",
-      "targets": ["https://cn.vuejs.org/guide/essentials/list.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/list.md"
+      ],
       "heading": "通过 key 管理状态"
     },
     {
@@ -4130,7 +4592,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "多个复选框绑定到同一个数组",
-      "targets": ["https://cn.vuejs.org/guide/essentials/forms.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/forms.md"
+      ],
       "heading": "复选框"
     },
     {
@@ -4139,7 +4603,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "监听对象内部嵌套属性变化",
-      "targets": ["https://cn.vuejs.org/guide/essentials/watchers.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/watchers.md"
+      ],
       "heading": "深层侦听器"
     },
     {
@@ -4148,7 +4614,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "不再需要侦听器时怎么停掉它",
-      "targets": ["https://cn.vuejs.org/guide/essentials/watchers.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/watchers.md"
+      ],
       "heading": "停止侦听器"
     },
     {
@@ -4157,7 +4625,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "父子组件之间双向绑定怎么实现",
-      "targets": ["https://cn.vuejs.org/guide/components/v-model.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/components/v-model.md"
+      ],
       "heading": "基本用法"
     },
     {
@@ -4166,7 +4636,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "路由页面按需加载拆分代码",
-      "targets": ["https://cn.vuejs.org/guide/components/async.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/components/async.md"
+      ],
       "heading": "基本用法"
     },
     {
@@ -4175,7 +4647,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "深层嵌套组件传值不想逐层写 props",
-      "targets": ["https://cn.vuejs.org/guide/components/provide-inject.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/components/provide-inject.md"
+      ],
       "heading": "Provide (提供)"
     },
     {
@@ -4184,7 +4658,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "多个组件在同一个挂载点来回切换",
-      "targets": ["https://cn.vuejs.org/guide/essentials/component-basics.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/component-basics.md"
+      ],
       "heading": "动态组件"
     },
     {
@@ -4193,7 +4669,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "服务端渲染后页面闪烁水合报错",
-      "targets": ["https://cn.vuejs.org/guide/scaling-up/ssr.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/scaling-up/ssr.md"
+      ],
       "heading": "激活不匹配"
     },
     {
@@ -4202,7 +4680,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "小项目跨组件共享状态不用引入库",
-      "targets": ["https://cn.vuejs.org/guide/scaling-up/state-management.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/scaling-up/state-management.md"
+      ],
       "heading": "简单状态管理"
     },
     {
@@ -4211,7 +4691,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "组合式 API 里给组件 props 写类型",
-      "targets": ["https://cn.vuejs.org/guide/typescript/composition-api.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/typescript/composition-api.md"
+      ],
       "heading": "为组件的 props 标注类型"
     },
     {
@@ -4220,7 +4702,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "封装自动聚焦输入框的自定义指令",
-      "targets": ["https://cn.vuejs.org/guide/reusability/custom-directives.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/reusability/custom-directives.md"
+      ],
       "heading": "指令钩子"
     },
     {
@@ -4229,7 +4713,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "how to register a global component",
-      "targets": ["https://cn.vuejs.org/guide/components/registration.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/components/registration.md"
+      ],
       "heading": "全局注册"
     },
     {
@@ -4238,7 +4724,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "reactive state with ref and computed values",
-      "targets": ["https://cn.vuejs.org/guide/essentials/reactivity-fundamentals.md"]
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/reactivity-fundamentals.md"
+      ]
     },
     {
       "id": "VD31",
@@ -4246,7 +4734,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "lifecycle hooks mounted updated unmounted",
-      "targets": ["https://cn.vuejs.org/guide/essentials/lifecycle.md"]
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/lifecycle.md"
+      ]
     },
     {
       "id": "VD32",
@@ -4254,7 +4744,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "conditional rendering v-if versus v-show",
-      "targets": ["https://cn.vuejs.org/guide/essentials/conditional.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/conditional.md"
+      ],
       "heading": "v-if vs. v-show"
     },
     {
@@ -4263,7 +4755,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "form input binding checkbox and select",
-      "targets": ["https://cn.vuejs.org/guide/essentials/forms.md"]
+      "targets": [
+        "https://cn.vuejs.org/guide/essentials/forms.md"
+      ]
     },
     {
       "id": "VD34",
@@ -4271,7 +4765,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "props validation required type default",
-      "targets": ["https://cn.vuejs.org/guide/components/props.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/components/props.md"
+      ],
       "heading": "Prop 校验"
     },
     {
@@ -4280,7 +4776,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "slots outlet fallback default content",
-      "targets": ["https://cn.vuejs.org/guide/components/slots.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/components/slots.md"
+      ],
       "heading": "默认内容"
     },
     {
@@ -4289,7 +4787,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "teleport modal dialog to body element",
-      "targets": ["https://cn.vuejs.org/guide/built-ins/teleport.md"]
+      "targets": [
+        "https://cn.vuejs.org/guide/built-ins/teleport.md"
+      ]
     },
     {
       "id": "VD37",
@@ -4297,7 +4797,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "provide inject dependency across levels",
-      "targets": ["https://cn.vuejs.org/guide/components/provide-inject.md"]
+      "targets": [
+        "https://cn.vuejs.org/guide/components/provide-inject.md"
+      ]
     },
     {
       "id": "VD38",
@@ -4305,7 +4807,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "transition css classes enter leave",
-      "targets": ["https://cn.vuejs.org/guide/built-ins/transition.md"],
+      "targets": [
+        "https://cn.vuejs.org/guide/built-ins/transition.md"
+      ],
       "heading": "CSS 过渡 class"
     },
     {
@@ -4378,7 +4882,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "computed 计算属性声明与缓存",
-      "targets": ["https://cn.vuejs.org/api/reactivity-core.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ],
       "heading": "computed()",
       "scope": "global"
     },
@@ -4388,12 +4894,173 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "createApp 创建应用实例",
-      "targets": ["https://cn.vuejs.org/api/application.md"],
+      "targets": [
+        "https://cn.vuejs.org/api/application.md"
+      ],
       "heading": "createApp()",
       "scope": "global"
+    },
+    {
+      "id": "MW-VD-R1",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "render a list with h and handle updates with watchEffect",
+      "targets": [
+        "https://cn.vuejs.org/api/render-function.md"
+      ]
+    },
+    {
+      "id": "MW-VD-R2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "create vnodes with h then watch them with watch and computed",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "MW-VD-N1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "computed 计算属性声明与缓存",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "MW-VD-N2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "watch 侦听一个数据源",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "MW-VD-R3",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "define props with defineProps then render with h",
+      "targets": [
+        "https://cn.vuejs.org/api/sfc-script-setup.md"
+      ]
+    },
+    {
+      "id": "MW-VD-R4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "track reactive state with computed and watchEffect together",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "MW-VD-N3",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "ref 创建响应式引用数据",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "MW-VD-N4",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "reactive 把对象变成响应式",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "T13-VD-E1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "h function create vnode with props and children",
+      "targets": [
+        "https://cn.vuejs.org/api/render-function.md"
+      ]
+    },
+    {
+      "id": "T13-VD-E2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "watch a ref and run side effects on change",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "T13-VD-E3",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "defineProps with type-only declarations",
+      "targets": [
+        "https://cn.vuejs.org/api/sfc-script-setup.md"
+      ]
+    },
+    {
+      "id": "T13-VD-E4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "share state with provide and inject across tree",
+      "targets": [
+        "https://cn.vuejs.org/api/composition-api-dependency-injection.md"
+      ]
+    },
+    {
+      "id": "T13-VD-E5",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "computed getter with cached evaluation",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "T13-VD-E6",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "run cleanup when a watcher is stopped",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "T13-VD-E7",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "watchEffect auto track reactive deps",
+      "targets": [
+        "https://cn.vuejs.org/api/reactivity-core.md"
+      ]
+    },
+    {
+      "id": "T13-VD-E8",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "render slots with h and resolve dynamic children",
+      "targets": [
+        "https://cn.vuejs.org/api/render-function.md"
+      ]
     }
-  ]
-  ,
+  ],
   "vue/code-v3.5.45": [
     {
       "id": "VC1",
@@ -4401,7 +5068,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "watch source with deep immediate flush options",
-      "targets": ["packages/runtime-core/src/apiWatch.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiWatch.ts"
+      ]
     },
     {
       "id": "VC2",
@@ -4409,7 +5078,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "computed getter setter ref implementation",
-      "targets": ["packages/runtime-core/src/apiComputed.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiComputed.ts"
+      ]
     },
     {
       "id": "VC3",
@@ -4417,7 +5088,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "createApp mount root component registry",
-      "targets": ["packages/runtime-core/src/apiCreateApp.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiCreateApp.ts"
+      ]
     },
     {
       "id": "VC4",
@@ -4425,7 +5098,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "defineComponent options setup overloads",
-      "targets": ["packages/runtime-core/src/apiDefineComponent.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiDefineComponent.ts"
+      ]
     },
     {
       "id": "VC5",
@@ -4433,7 +5108,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "provide inject hasInjectionContext",
-      "targets": ["packages/runtime-core/src/apiInject.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiInject.ts"
+      ]
     },
     {
       "id": "VC6",
@@ -4441,7 +5118,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "onMounted onUnmounted lifecycle hook registration",
-      "targets": ["packages/runtime-core/src/apiLifecycle.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiLifecycle.ts"
+      ]
     },
     {
       "id": "VC7",
@@ -4449,7 +5128,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "useSlots useAttrs setup context helpers",
-      "targets": ["packages/runtime-core/src/apiSetupHelpers.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiSetupHelpers.ts"
+      ]
     },
     {
       "id": "VC8",
@@ -4457,7 +5138,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "defineAsyncComponent loader delay timeout",
-      "targets": ["packages/runtime-core/src/apiAsyncComponent.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiAsyncComponent.ts"
+      ]
     },
     {
       "id": "VC9",
@@ -4465,7 +5148,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "KeepAlive include exclude cached instances",
-      "targets": ["packages/runtime-core/src/components/KeepAlive.ts"]
+      "targets": [
+        "packages/runtime-core/src/components/KeepAlive.ts"
+      ]
     },
     {
       "id": "VC10",
@@ -4473,7 +5158,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Teleport target disabled teleportation",
-      "targets": ["packages/runtime-core/src/components/Teleport.ts"]
+      "targets": [
+        "packages/runtime-core/src/components/Teleport.ts"
+      ]
     },
     {
       "id": "VC11",
@@ -4481,7 +5168,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Suspense async dependencies pending branch",
-      "targets": ["packages/runtime-core/src/components/Suspense.ts"]
+      "targets": [
+        "packages/runtime-core/src/components/Suspense.ts"
+      ]
     },
     {
       "id": "VC12",
@@ -4489,7 +5178,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "scheduler queueJob flushPostFlushCbs",
-      "targets": ["packages/runtime-core/src/scheduler.ts"]
+      "targets": [
+        "packages/runtime-core/src/scheduler.ts"
+      ]
     },
     {
       "id": "VC13",
@@ -4497,7 +5188,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "h createVNode hyperscript helper",
-      "targets": ["packages/runtime-core/src/h.ts"]
+      "targets": [
+        "packages/runtime-core/src/h.ts"
+      ]
     },
     {
       "id": "VC14",
@@ -4505,7 +5198,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "renderList v-for rendering helper",
-      "targets": ["packages/runtime-core/src/helpers/renderList.ts"]
+      "targets": [
+        "packages/runtime-core/src/helpers/renderList.ts"
+      ]
     },
     {
       "id": "VC15",
@@ -4513,7 +5208,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "component emits validator declaration",
-      "targets": ["packages/runtime-core/src/componentEmits.ts"]
+      "targets": [
+        "packages/runtime-core/src/componentEmits.ts"
+      ]
     },
     {
       "id": "VC16",
@@ -4521,7 +5218,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "where do unhandled errors during render go",
-      "targets": ["packages/runtime-core/src/errorHandling.ts"]
+      "targets": [
+        "packages/runtime-core/src/errorHandling.ts"
+      ]
     },
     {
       "id": "VC17",
@@ -4529,7 +5228,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "declaring and validating component inputs",
-      "targets": ["packages/runtime-core/src/componentProps.ts"]
+      "targets": [
+        "packages/runtime-core/src/componentProps.ts"
+      ]
     },
     {
       "id": "VC18",
@@ -4537,7 +5238,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "normalizing slot functions for render",
-      "targets": ["packages/runtime-core/src/componentSlots.ts"]
+      "targets": [
+        "packages/runtime-core/src/componentSlots.ts"
+      ]
     },
     {
       "id": "VC19",
@@ -4545,7 +5248,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "client side takeover of server markup",
-      "targets": ["packages/runtime-core/src/hydration.ts"]
+      "targets": [
+        "packages/runtime-core/src/hydration.ts"
+      ]
     },
     {
       "id": "VC20",
@@ -4553,7 +5258,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "hot reloading components without losing state",
-      "targets": ["packages/runtime-core/src/hmr.ts"]
+      "targets": [
+        "packages/runtime-core/src/hmr.ts"
+      ]
     },
     {
       "id": "VC21",
@@ -4561,7 +5268,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "recording app events in devtools timeline",
-      "targets": ["packages/runtime-core/src/devtools.ts"]
+      "targets": [
+        "packages/runtime-core/src/devtools.ts"
+      ]
     },
     {
       "id": "VC22",
@@ -4569,7 +5278,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "cloning virtual nodes with patch flags",
-      "targets": ["packages/runtime-core/src/vnode.ts"]
+      "targets": [
+        "packages/runtime-core/src/vnode.ts"
+      ]
     },
     {
       "id": "VC23",
@@ -4577,7 +5288,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "core diff and patch entry point",
-      "targets": ["packages/runtime-core/src/renderer.ts"]
+      "targets": [
+        "packages/runtime-core/src/renderer.ts"
+      ]
     },
     {
       "id": "VC24",
@@ -4585,7 +5298,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "template refs inside a loop",
-      "targets": ["packages/runtime-core/src/rendererTemplateRef.ts"]
+      "targets": [
+        "packages/runtime-core/src/rendererTemplateRef.ts"
+      ]
     },
     {
       "id": "VC25",
@@ -4593,7 +5308,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "resolving registered components and directives",
-      "targets": ["packages/runtime-core/src/helpers/resolveAssets.ts"]
+      "targets": [
+        "packages/runtime-core/src/helpers/resolveAssets.ts"
+      ]
     },
     {
       "id": "VC26",
@@ -4601,7 +5318,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "converting event object to handlers",
-      "targets": ["packages/runtime-core/src/helpers/toHandlers.ts"]
+      "targets": [
+        "packages/runtime-core/src/helpers/toHandlers.ts"
+      ]
     },
     {
       "id": "VC27",
@@ -4609,7 +5328,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "v-model composition helper",
-      "targets": ["packages/runtime-core/src/helpers/useModel.ts"]
+      "targets": [
+        "packages/runtime-core/src/helpers/useModel.ts"
+      ]
     },
     {
       "id": "VC28",
@@ -4617,7 +5338,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "migration build compatibility switches",
-      "targets": ["packages/runtime-core/src/compat/compatConfig.ts"]
+      "targets": [
+        "packages/runtime-core/src/compat/compatConfig.ts"
+      ]
     },
     {
       "id": "VC29",
@@ -4625,7 +5348,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "侦听器深层监听与触发时机配置",
-      "targets": ["packages/runtime-core/src/apiWatch.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiWatch.ts"
+      ]
     },
     {
       "id": "VC30",
@@ -4633,7 +5358,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "计算属性声明与缓存实现",
-      "targets": ["packages/runtime-core/src/apiComputed.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiComputed.ts"
+      ]
     },
     {
       "id": "VC31",
@@ -4641,7 +5368,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "创建应用实例并挂载根组件",
-      "targets": ["packages/runtime-core/src/apiCreateApp.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiCreateApp.ts"
+      ]
     },
     {
       "id": "VC32",
@@ -4649,7 +5378,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "异步组件按需加载",
-      "targets": ["packages/runtime-core/src/apiAsyncComponent.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiAsyncComponent.ts"
+      ]
     },
     {
       "id": "VC33",
@@ -4657,7 +5388,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "缓存失活组件的状态",
-      "targets": ["packages/runtime-core/src/components/KeepAlive.ts"]
+      "targets": [
+        "packages/runtime-core/src/components/KeepAlive.ts"
+      ]
     },
     {
       "id": "VC34",
@@ -4665,7 +5398,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "调度器任务队列刷新",
-      "targets": ["packages/runtime-core/src/scheduler.ts"]
+      "targets": [
+        "packages/runtime-core/src/scheduler.ts"
+      ]
     },
     {
       "id": "VC35",
@@ -4673,7 +5408,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "渲染错误捕获与上报",
-      "targets": ["packages/runtime-core/src/errorHandling.ts"]
+      "targets": [
+        "packages/runtime-core/src/errorHandling.ts"
+      ]
     },
     {
       "id": "VC36",
@@ -4681,7 +5418,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "组件属性校验规则",
-      "targets": ["packages/runtime-core/src/componentProps.ts"]
+      "targets": [
+        "packages/runtime-core/src/componentProps.ts"
+      ]
     },
     {
       "id": "VC37",
@@ -4689,7 +5428,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "生命周期钩子注册时机",
-      "targets": ["packages/runtime-core/src/apiLifecycle.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiLifecycle.ts"
+      ]
     },
     {
       "id": "VC38",
@@ -4697,7 +5438,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "依赖注入提供与获取",
-      "targets": ["packages/runtime-core/src/apiInject.ts"]
+      "targets": [
+        "packages/runtime-core/src/apiInject.ts"
+      ]
     },
     {
       "id": "VC39",
@@ -4769,7 +5512,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "createApp mount root component registry",
-      "targets": ["repo://npm/vue/v3.5.45/packages/runtime-core/src/apiCreateApp.ts"],
+      "targets": [
+        "repo://npm/vue/v3.5.45/packages/runtime-core/src/apiCreateApp.ts"
+      ],
       "scope": "global"
     },
     {
@@ -4778,11 +5523,12 @@
       "query_lang": "en",
       "split": "dev",
       "query": "onMounted onUnmounted lifecycle hook registration",
-      "targets": ["repo://npm/vue/v3.5.45/packages/runtime-core/src/apiLifecycle.ts"],
+      "targets": [
+        "repo://npm/vue/v3.5.45/packages/runtime-core/src/apiLifecycle.ts"
+      ],
       "scope": "global"
     }
-  ]
-  ,
+  ],
   "pydantic/docs": [
     {
       "id": "PD1",
@@ -4790,7 +5536,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Field function validation_alias parameter",
-      "targets": ["https://pydantic.dev/docs/validation/latest/api/pydantic/fields/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/fields/index.md"
+      ],
       "heading": "validation_alias"
     },
     {
@@ -4799,7 +5547,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "ConfigDict frozen model setting",
-      "targets": ["https://pydantic.dev/docs/validation/latest/api/pydantic/config/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/config/index.md"
+      ],
       "heading": "frozen"
     },
     {
@@ -4808,7 +5558,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "AliasChoices multiple alias names",
-      "targets": ["https://pydantic.dev/docs/validation/latest/api/pydantic/aliases/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/aliases/index.md"
+      ],
       "heading": "AliasChoices"
     },
     {
@@ -4817,7 +5569,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "PlainValidator function validator",
-      "targets": ["https://pydantic.dev/docs/validation/latest/api/pydantic/functional_validators/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/functional_validators/index.md"
+      ],
       "heading": "PlainValidator"
     },
     {
@@ -4826,7 +5580,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "TypeAdapter parsing data into a type",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/type_adapter/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/type_adapter/index.md"
+      ],
       "heading": "Type Adapter"
     },
     {
@@ -4835,7 +5591,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "HttpUrl constrained URL type",
-      "targets": ["https://pydantic.dev/docs/validation/latest/api/pydantic/networks/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/networks/index.md"
+      ],
       "heading": "HttpUrl"
     },
     {
@@ -4844,7 +5602,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "model_serializer decorator custom output",
-      "targets": ["https://pydantic.dev/docs/validation/latest/api/pydantic/functional_serializers/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/functional_serializers/index.md"
+      ],
       "heading": "model_serializer"
     },
     {
@@ -4853,7 +5613,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "pydantic dataclass decorator",
-      "targets": ["https://pydantic.dev/docs/validation/latest/api/pydantic/dataclasses/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/dataclasses/index.md"
+      ],
       "heading": "Pydantic Dataclasses"
     },
     {
@@ -4862,7 +5624,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "field_serializer when_used parameter",
-      "targets": ["https://pydantic.dev/docs/validation/latest/api/pydantic/functional_serializers/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/functional_serializers/index.md"
+      ],
       "heading": "field_serializer"
     },
     {
@@ -4871,7 +5635,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Strict mode as configuration value",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/strict_mode/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/strict_mode/index.md"
+      ],
       "heading": "Strict Mode"
     },
     {
@@ -4880,7 +5646,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "validate_call decorator function arguments",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/validation_decorator/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/validation_decorator/index.md"
+      ],
       "heading": "Validation Decorator"
     },
     {
@@ -4889,7 +5657,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "discriminated union with callable discriminator",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/unions/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/unions/index.md"
+      ],
       "heading": "Discriminated Unions"
     },
     {
@@ -4898,7 +5668,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "AliasPath nested attribute lookup",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/alias/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/alias/index.md"
+      ],
       "heading": "AliasPath"
     },
     {
@@ -4907,7 +5679,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "model_config extra behavior setting",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/config/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/config/index.md"
+      ],
       "heading": "Configuration"
     },
     {
@@ -4916,7 +5690,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Json type parsing from string",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/json/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/json/index.md"
+      ],
       "heading": "Json Parsing"
     },
     {
@@ -4925,7 +5701,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "migrate V1 validator decorators to V2",
-      "targets": ["https://pydantic.dev/docs/validation/latest/get-started/migration/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/get-started/migration/index.md"
+      ],
       "heading": "@validator"
     },
     {
@@ -4934,7 +5712,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "install optional email validation dependency",
-      "targets": ["https://pydantic.dev/docs/validation/latest/get-started/install/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/get-started/install/index.md"
+      ],
       "heading": "Optional dependencies"
     },
     {
@@ -4943,7 +5723,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "accessing nested model attributes",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/models/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/models/index.md"
+      ],
       "heading": "Nested attributes"
     },
     {
@@ -4952,7 +5734,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "partial JSON parsing for streaming",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/json/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/json/index.md"
+      ],
       "heading": "Partial JSON Parsing"
     },
     {
@@ -4961,7 +5745,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "exclude private attributes from model dump",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/fields/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/fields/index.md"
+      ],
       "heading": "Excluding fields"
     },
     {
@@ -4970,7 +5756,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "settings management from environment variables",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/index.md"
+      ],
       "heading": "The Basics"
     },
     {
@@ -4979,7 +5767,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "tips for faster validation throughput",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/performance/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/performance/index.md"
+      ],
       "heading": "Performance tips"
     },
     {
@@ -4988,7 +5778,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "custom json_schema_extra dict example",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/json_schema/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/json_schema/index.md"
+      ],
       "heading": "Using `json_schema_extra` with a `dict`"
     },
     {
@@ -4997,7 +5789,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "serializing subclass instances as parent",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/serialization/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/serialization/index.md"
+      ],
       "heading": "Serializing subclasses"
     },
     {
@@ -5006,7 +5800,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "models referencing themselves cyclic imports",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/forward_annotations/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/forward_annotations/index.md"
+      ],
       "heading": "Cyclic imports"
     },
     {
@@ -5015,7 +5811,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "order in which field validators run",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/validators/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/validators/index.md"
+      ],
       "heading": "Ordering of validators"
     },
     {
@@ -5024,7 +5822,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "union smart mode versus left to right",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/unions/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/unions/index.md"
+      ],
       "heading": "Smart Mode"
     },
     {
@@ -5033,7 +5833,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "rebuild dataclass schema after definition",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/dataclasses/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/dataclasses/index.md"
+      ],
       "heading": "Rebuilding dataclass schema"
     },
     {
@@ -5042,7 +5844,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "如何定义数据模型并校验输入",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/models/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/models/index.md"
+      ],
       "heading": "Validating data"
     },
     {
@@ -5051,7 +5855,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "字段别名应该怎么配置",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/alias/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/alias/index.md"
+      ],
       "heading": "Alias"
     },
     {
@@ -5060,7 +5866,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "模型有哪些全局配置项",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/config/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/config/index.md"
+      ],
       "heading": "Configuration"
     },
     {
@@ -5069,7 +5877,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "自定义字段校验器怎么写",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/validators/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/validators/index.md"
+      ],
       "heading": "Field validators"
     },
     {
@@ -5078,7 +5888,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "多种类型联合校验怎么区分",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/unions/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/unions/index.md"
+      ],
       "heading": "Unions"
     },
     {
@@ -5087,7 +5899,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "严格模式在哪里开启",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/strict_mode/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/strict_mode/index.md"
+      ],
       "heading": "Strict Mode"
     },
     {
@@ -5096,7 +5910,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "导出模型时排除某些字段",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/fields/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/fields/index.md"
+      ],
       "heading": "Excluding fields"
     },
     {
@@ -5105,7 +5921,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "从环境变量读取配置",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/index.md"
+      ],
       "heading": "The Basics"
     },
     {
@@ -5114,7 +5932,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "模型拷贝复制的方法",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/models/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/models/index.md"
+      ],
       "heading": "Model copy"
     },
     {
@@ -5123,7 +5943,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "校验性能优化有哪些建议",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/performance/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/performance/index.md"
+      ],
       "heading": "Performance tips"
     },
     {
@@ -5196,7 +6018,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Field function validation_alias parameter",
-      "targets": ["https://pydantic.dev/docs/validation/latest/api/pydantic/fields/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/fields/index.md"
+      ],
       "heading": "validation_alias",
       "scope": "global"
     },
@@ -5206,12 +6030,93 @@
       "query_lang": "en",
       "split": "dev",
       "query": "TypeAdapter parsing data into a type",
-      "targets": ["https://pydantic.dev/docs/validation/latest/concepts/type_adapter/index.md"],
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/type_adapter/index.md"
+      ],
       "heading": "Type Adapter",
       "scope": "global"
+    },
+    {
+      "id": "MW-PD-R1",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "validate a payload with TypeAdapter then dump JSON schema",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/type_adapter/index.md"
+      ]
+    },
+    {
+      "id": "MW-PD-R2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "parse data with TypeAdapter validate_python and reuse the adapter",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/type_adapter/index.md"
+      ]
+    },
+    {
+      "id": "MW-PD-N1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "ConfigDict frozen model setting",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/config/index.md"
+      ]
+    },
+    {
+      "id": "MW-PD-N2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "PlainValidator function validator",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/functional_validators/index.md"
+      ]
+    },
+    {
+      "id": "MW-PD-R3",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "validate JSON with TypeAdapter validate_json then export schema",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/type_adapter/index.md"
+      ]
+    },
+    {
+      "id": "MW-PD-R4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "configure ConfigDict extra and validate with TypeAdapter",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/config/index.md"
+      ]
+    },
+    {
+      "id": "MW-PD-N3",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "TypeAdapter parsing data into a type",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/type_adapter/index.md"
+      ]
+    },
+    {
+      "id": "MW-PD-N4",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "Field function validation_alias parameter",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/api/pydantic/fields/index.md"
+      ]
     }
-  ]
-  ,
+  ],
   "pydantic/code-v2.14.3": [
     {
       "id": "PC1",
@@ -5219,7 +6124,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "BaseModel model_validate class method",
-      "targets": ["pydantic/main.py"]
+      "targets": [
+        "pydantic/main.py"
+      ]
     },
     {
       "id": "PC2",
@@ -5227,7 +6134,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Field function validation alias parameter",
-      "targets": ["pydantic/fields.py"]
+      "targets": [
+        "pydantic/fields.py"
+      ]
     },
     {
       "id": "PC3",
@@ -5235,7 +6144,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "TypeAdapter validate_python arbitrary type",
-      "targets": ["pydantic/type_adapter.py"]
+      "targets": [
+        "pydantic/type_adapter.py"
+      ]
     },
     {
       "id": "PC4",
@@ -5243,7 +6154,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "validate_call decorator function arguments",
-      "targets": ["pydantic/validate_call_decorator.py"]
+      "targets": [
+        "pydantic/validate_call_decorator.py"
+      ]
     },
     {
       "id": "PC5",
@@ -5251,7 +6164,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "ConfigDict extra forbid model setting",
-      "targets": ["pydantic/config.py"]
+      "targets": [
+        "pydantic/config.py"
+      ]
     },
     {
       "id": "PC6",
@@ -5259,7 +6174,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "HttpUrl AnyUrl network types",
-      "targets": ["pydantic/networks.py"]
+      "targets": [
+        "pydantic/networks.py"
+      ]
     },
     {
       "id": "PC7",
@@ -5267,7 +6184,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "field_validator mode before classmethod",
-      "targets": ["pydantic/functional_validators.py"]
+      "targets": [
+        "pydantic/functional_validators.py"
+      ]
     },
     {
       "id": "PC8",
@@ -5275,7 +6194,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "model_serializer when_used return type",
-      "targets": ["pydantic/functional_serializers.py"]
+      "targets": [
+        "pydantic/functional_serializers.py"
+      ]
     },
     {
       "id": "PC9",
@@ -5283,7 +6204,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "RootModel generic root model",
-      "targets": ["pydantic/root_model.py"]
+      "targets": [
+        "pydantic/root_model.py"
+      ]
     },
     {
       "id": "PC10",
@@ -5291,7 +6214,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "AliasChoices AliasPath alias definitions",
-      "targets": ["pydantic/aliases.py"]
+      "targets": [
+        "pydantic/aliases.py"
+      ]
     },
     {
       "id": "PC11",
@@ -5299,7 +6224,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "PositiveInt constrained integer type",
-      "targets": ["pydantic/types.py"]
+      "targets": [
+        "pydantic/types.py"
+      ]
     },
     {
       "id": "PC12",
@@ -5307,7 +6234,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "VERSION version number constant",
-      "targets": ["pydantic/version.py"]
+      "targets": [
+        "pydantic/version.py"
+      ]
     },
     {
       "id": "PC13",
@@ -5315,7 +6244,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "pydantic dataclass decorator",
-      "targets": ["pydantic/dataclasses.py"]
+      "targets": [
+        "pydantic/dataclasses.py"
+      ]
     },
     {
       "id": "PC14",
@@ -5323,7 +6254,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "computed_field decorator cached property",
-      "targets": ["pydantic/fields.py"]
+      "targets": [
+        "pydantic/fields.py"
+      ]
     },
     {
       "id": "PC15",
@@ -5331,7 +6264,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "StrictStr strict string type",
-      "targets": ["pydantic/types.py"]
+      "targets": [
+        "pydantic/types.py"
+      ]
     },
     {
       "id": "PC16",
@@ -5339,7 +6274,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "where is model construction metaclass logic",
-      "targets": ["pydantic/_internal/_model_construction.py"]
+      "targets": [
+        "pydantic/_internal/_model_construction.py"
+      ]
     },
     {
       "id": "PC17",
@@ -5347,7 +6284,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "schema generation for arbitrary classes",
-      "targets": ["pydantic/_internal/_generate_schema.py"]
+      "targets": [
+        "pydantic/_internal/_generate_schema.py"
+      ]
     },
     {
       "id": "PC18",
@@ -5355,7 +6294,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "loading validation plugins entry points",
-      "targets": ["pydantic/plugin/_loader.py"]
+      "targets": [
+        "pydantic/plugin/_loader.py"
+      ]
     },
     {
       "id": "PC19",
@@ -5363,7 +6304,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "JSON schema generation customization",
-      "targets": ["pydantic/json_schema.py"]
+      "targets": [
+        "pydantic/json_schema.py"
+      ]
     },
     {
       "id": "PC20",
@@ -5371,7 +6314,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "deprecation warnings for moved imports",
-      "targets": ["pydantic/warnings.py"]
+      "targets": [
+        "pydantic/warnings.py"
+      ]
     },
     {
       "id": "PC21",
@@ -5379,7 +6324,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "migration guide for renamed symbols",
-      "targets": ["pydantic/_migration.py"]
+      "targets": [
+        "pydantic/_migration.py"
+      ]
     },
     {
       "id": "PC22",
@@ -5387,7 +6334,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "color validation hex rgb",
-      "targets": ["pydantic/color.py"]
+      "targets": [
+        "pydantic/color.py"
+      ]
     },
     {
       "id": "PC23",
@@ -5395,7 +6344,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "deprecated parse_obj_as parsing helper",
-      "targets": ["pydantic/deprecated/tools.py"]
+      "targets": [
+        "pydantic/deprecated/tools.py"
+      ]
     },
     {
       "id": "PC24",
@@ -5403,7 +6354,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "mypy plugin configuration hook",
-      "targets": ["pydantic/mypy.py"]
+      "targets": [
+        "pydantic/mypy.py"
+      ]
     },
     {
       "id": "PC25",
@@ -5411,7 +6364,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "generic model parametrization internals",
-      "targets": ["pydantic/_internal/_generics.py"]
+      "targets": [
+        "pydantic/_internal/_generics.py"
+      ]
     },
     {
       "id": "PC26",
@@ -5419,7 +6374,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "experimental pipeline validation API",
-      "targets": ["pydantic/experimental/pipeline.py"]
+      "targets": [
+        "pydantic/experimental/pipeline.py"
+      ]
     },
     {
       "id": "PC27",
@@ -5427,7 +6384,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "discriminated union schema building",
-      "targets": ["pydantic/_internal/_discriminated_union.py"]
+      "targets": [
+        "pydantic/_internal/_discriminated_union.py"
+      ]
     },
     {
       "id": "PC28",
@@ -5435,7 +6394,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "mock validator for incomplete model class",
-      "targets": ["pydantic/_internal/_mock_val_ser.py"]
+      "targets": [
+        "pydantic/_internal/_mock_val_ser.py"
+      ]
     },
     {
       "id": "PC29",
@@ -5443,7 +6404,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "数据模型基类定义与校验",
-      "targets": ["pydantic/main.py"]
+      "targets": [
+        "pydantic/main.py"
+      ]
     },
     {
       "id": "PC30",
@@ -5451,7 +6414,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "字段函数参数说明",
-      "targets": ["pydantic/fields.py"]
+      "targets": [
+        "pydantic/fields.py"
+      ]
     },
     {
       "id": "PC31",
@@ -5459,7 +6424,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "任意类型适配校验",
-      "targets": ["pydantic/type_adapter.py"]
+      "targets": [
+        "pydantic/type_adapter.py"
+      ]
     },
     {
       "id": "PC32",
@@ -5467,7 +6434,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "函数参数校验装饰器",
-      "targets": ["pydantic/validate_call_decorator.py"]
+      "targets": [
+        "pydantic/validate_call_decorator.py"
+      ]
     },
     {
       "id": "PC33",
@@ -5475,7 +6444,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "模型配置字典",
-      "targets": ["pydantic/config.py"]
+      "targets": [
+        "pydantic/config.py"
+      ]
     },
     {
       "id": "PC34",
@@ -5483,7 +6454,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "网络地址类型",
-      "targets": ["pydantic/networks.py"]
+      "targets": [
+        "pydantic/networks.py"
+      ]
     },
     {
       "id": "PC35",
@@ -5491,7 +6464,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "根模型定义",
-      "targets": ["pydantic/root_model.py"]
+      "targets": [
+        "pydantic/root_model.py"
+      ]
     },
     {
       "id": "PC36",
@@ -5499,7 +6474,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "版本号常量",
-      "targets": ["pydantic/version.py"]
+      "targets": [
+        "pydantic/version.py"
+      ]
     },
     {
       "id": "PC37",
@@ -5507,7 +6484,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "数据类装饰器",
-      "targets": ["pydantic/dataclasses.py"]
+      "targets": [
+        "pydantic/dataclasses.py"
+      ]
     },
     {
       "id": "PC38",
@@ -5515,7 +6494,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "严格字符串类型",
-      "targets": ["pydantic/types.py"]
+      "targets": [
+        "pydantic/types.py"
+      ]
     },
     {
       "id": "PC39",
@@ -5587,7 +6568,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "BaseModel model_validate class method",
-      "targets": ["repo://pypi/pydantic/v2.14.3/pydantic/main.py"],
+      "targets": [
+        "repo://pypi/pydantic/v2.14.3/pydantic/main.py"
+      ],
       "scope": "global"
     },
     {
@@ -5596,11 +6579,12 @@
       "query_lang": "en",
       "split": "dev",
       "query": "TypeAdapter validate_python arbitrary type",
-      "targets": ["repo://pypi/pydantic/v2.14.3/pydantic/type_adapter.py"],
+      "targets": [
+        "repo://pypi/pydantic/v2.14.3/pydantic/type_adapter.py"
+      ],
       "scope": "global"
     }
-  ]
-  ,
+  ],
   "FluentValidation/docs": [
     {
       "id": "FD1",
@@ -5608,7 +6592,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "RuleFor chaining validators",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/start.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/start.html"
+      ],
       "heading": "Chaining validators"
     },
     {
@@ -5617,7 +6603,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "NotNull validator null check",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/built-in-validators.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/built-in-validators.html"
+      ],
       "heading": "NotNull Validator"
     },
     {
@@ -5626,7 +6614,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Email validator email address",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/built-in-validators.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/built-in-validators.html"
+      ],
       "heading": "Email Validator"
     },
     {
@@ -5635,7 +6625,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Predicate validator custom function",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/custom-validators.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/custom-validators.html"
+      ],
       "heading": "Predicate Validator"
     },
     {
@@ -5644,7 +6636,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "TestValidate test helper extension",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/testing.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/testing.html"
+      ],
       "heading": "Using TestValidate"
     },
     {
@@ -5653,7 +6647,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "rule level cascade mode setting",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/cascade.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/cascade.html"
+      ],
       "heading": "Rule-Level Cascade Modes"
     },
     {
@@ -5662,7 +6658,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "WithMessage custom error message",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/localization.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/localization.html"
+      ],
       "heading": "WithMessage"
     },
     {
@@ -5671,7 +6669,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "RuleSets validation groups",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/rulesets.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/rulesets.html"
+      ],
       "heading": "RuleSets"
     },
     {
@@ -5680,7 +6680,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "automatic registration dependency injection",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/di.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/di.html"
+      ],
       "heading": "Automatic registration"
     },
     {
@@ -5689,7 +6691,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "severity warning level setting",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/severity.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/severity.html"
+      ],
       "heading": "Setting the Severity Level"
     },
     {
@@ -5698,7 +6702,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "custom error codes ErrorCode",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/error-codes.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/error-codes.html"
+      ],
       "heading": "Custom Error Codes"
     },
     {
@@ -5707,7 +6713,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "PreValidate hook before validation",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/advanced.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/advanced.html"
+      ],
       "heading": "PreValidate"
     },
     {
@@ -5716,7 +6724,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "IStringLocalizer localization support",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/localization.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/localization.html"
+      ],
       "heading": "IStringLocalizer"
     },
     {
@@ -5725,7 +6735,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "installation NuGet package",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/installation.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/installation.html"
+      ],
       "heading": "Installation"
     },
     {
@@ -5734,7 +6746,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "asynchronous validation await",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/async.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/async.html"
+      ],
       "heading": "Asynchronous Validation"
     },
     {
@@ -5743,7 +6757,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "validating nested complex properties",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/start.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/start.html"
+      ],
       "heading": "Complex Properties"
     },
     {
@@ -5752,7 +6768,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "throwing validation exception on failure",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/start.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/start.html"
+      ],
       "heading": "Throwing Exceptions"
     },
     {
@@ -5761,7 +6779,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "validating collections of complex objects",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/collections.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/collections.html"
+      ],
       "heading": "Collections of Complex Types"
     },
     {
@@ -5770,7 +6790,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "conditional rules When Unless",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/conditions.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/conditions.html"
+      ],
       "heading": "Conditions"
     },
     {
@@ -5779,7 +6801,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "overriding property display name in messages",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/configuring.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/configuring.html"
+      ],
       "heading": "Overriding the Property Name"
     },
     {
@@ -5788,7 +6812,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "reusing rules with Include across validators",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/including-rules.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/including-rules.html"
+      ],
       "heading": "Including Rules"
     },
     {
@@ -5797,7 +6823,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "validating only specific properties",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/specific-properties.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/specific-properties.html"
+      ],
       "heading": "Validating specific properties"
     },
     {
@@ -5806,7 +6834,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "attaching custom state to failures",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/custom-state.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/custom-state.html"
+      ],
       "heading": "Custom State"
     },
     {
@@ -5815,7 +6845,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "breaking changes upgrading version 11",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/upgrading-to-11.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/upgrading-to-11.html"
+      ],
       "heading": "11.0 Upgrade Guide"
     },
     {
@@ -5824,7 +6856,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "removed APIs upgrading version 12",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/upgrading-to-12.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/upgrading-to-12.html"
+      ],
       "heading": "12.0 Upgrade Guide"
     },
     {
@@ -5833,7 +6867,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "mocking validators in unit tests",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/testing.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/testing.html"
+      ],
       "heading": "Mocking"
     },
     {
@@ -5842,7 +6878,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "cascade mode continue or stop",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/cascade.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/cascade.html"
+      ],
       "heading": "Setting the Cascade mode"
     },
     {
@@ -5851,7 +6889,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "clientside jquery unobtrusive validation",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/aspnet.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/aspnet.html"
+      ],
       "heading": "Clientside Validation"
     },
     {
@@ -5860,7 +6900,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "如何链式定义校验规则",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/start.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/start.html"
+      ],
       "heading": "Chaining validators"
     },
     {
@@ -5869,7 +6911,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "非空校验应该怎么写",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/built-in-validators.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/built-in-validators.html"
+      ],
       "heading": "NotNull Validator"
     },
     {
@@ -5878,7 +6922,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "邮箱格式校验器",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/built-in-validators.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/built-in-validators.html"
+      ],
       "heading": "Email Validator"
     },
     {
@@ -5887,7 +6933,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "异步校验方法",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/async.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/async.html"
+      ],
       "heading": "Asynchronous Validation"
     },
     {
@@ -5896,7 +6944,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "校验器的单元测试写法",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/testing.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/testing.html"
+      ],
       "heading": "Using TestValidate"
     },
     {
@@ -5905,7 +6955,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "条件校验规则",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/conditions.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/conditions.html"
+      ],
       "heading": "Conditions"
     },
     {
@@ -5914,7 +6966,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "自定义错误消息文本",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/configuring.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/configuring.html"
+      ],
       "heading": "Overriding the Message"
     },
     {
@@ -5923,7 +6977,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "集合中每个元素校验",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/collections.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/collections.html"
+      ],
       "heading": "Collections"
     },
     {
@@ -5932,7 +6988,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "校验严重级别警告",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/severity.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/severity.html"
+      ],
       "heading": "Setting the Severity Level"
     },
     {
@@ -5941,7 +6999,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "NuGet 安装包命令",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/installation.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/installation.html"
+      ],
       "heading": "Installation"
     },
     {
@@ -6014,7 +7074,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "RuleFor chaining validators",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/start.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/start.html"
+      ],
       "heading": "Chaining validators",
       "scope": "global"
     },
@@ -6024,12 +7086,227 @@
       "query_lang": "en",
       "split": "dev",
       "query": "TestValidate test helper extension",
-      "targets": ["https://docs.fluentvalidation.net/en/latest/testing.html"],
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/testing.html"
+      ],
       "heading": "Using TestValidate",
       "scope": "global"
+    },
+    {
+      "id": "T12-FD-Q1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "WhenAll validator composing multiple rules",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/built-in-validators.html"
+      ]
+    },
+    {
+      "id": "T12-FD-Q2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "WithMessage custom error message placeholder",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/custom-validators.html"
+      ]
+    },
+    {
+      "id": "T12-FD-Q3",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "SetValidator nested validator reuse",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/custom-validators.html"
+      ]
+    },
+    {
+      "id": "T12-FD-S1",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "validate credit card numbers with checksum",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/built-in-validators.html"
+      ]
+    },
+    {
+      "id": "T12-FD-S2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "share one rule set across create and update",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/rulesets.html"
+      ]
+    },
+    {
+      "id": "T12-FD-S3",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "stop on first failure for expensive checks",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/cascade.html"
+      ]
+    },
+    {
+      "id": "T12-FD-S4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "inject a repository into a custom validator",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/custom-validators.html"
+      ]
+    },
+    {
+      "id": "T12-FD-S5",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "localize messages for a second language",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/localization.html"
+      ]
+    },
+    {
+      "id": "T12-FD-C1",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何复用嵌套校验器",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/custom-validators.html"
+      ]
+    },
+    {
+      "id": "T12-FD-C2",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何自定义错误消息模板",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/custom-validators.html"
+      ]
+    },
+    {
+      "id": "T12-FD-C3",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "创建和更新如何共用一套规则",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/rulesets.html"
+      ]
+    },
+    {
+      "id": "T12-FD-C4",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何让高开销校验失败即停",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/cascade.html"
+      ]
+    },
+    {
+      "id": "T12-FD-C5",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何校验信用卡号",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/built-in-validators.html"
+      ]
+    },
+    {
+      "id": "T12-FD-C6",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何做多语言错误消息",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/localization.html"
+      ]
+    },
+    {
+      "id": "T12-FD-C7",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "如何在校验器里注入仓储",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/custom-validators.html"
+      ]
+    },
+    {
+      "id": "T12-FD-A1",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "helm chart values templating helpers",
+      "targets": []
+    },
+    {
+      "id": "T12-FD-A2",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "nomad job spread constraints",
+      "targets": []
+    },
+    {
+      "id": "T12-FD-A3",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "flink checkpoint savepoint restore",
+      "targets": []
+    },
+    {
+      "id": "T12-FD-A4",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "cassandra quorum consistency tuning",
+      "targets": []
+    },
+    {
+      "id": "T12-FD-A5",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "envoy retry circuit breaking",
+      "targets": []
+    },
+    {
+      "id": "T12-FD-A6",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "opentelemetry trace sampling tail",
+      "targets": []
+    },
+    {
+      "id": "T12-FD-A7",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "vite code splitting manual chunks",
+      "targets": []
+    },
+    {
+      "id": "T12-FD-A8",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "flutter widget rebuild keys",
+      "targets": []
     }
-  ]
-  ,
+  ],
   "FluentValidation/code-12.2.0": [
     {
       "id": "FC1",
@@ -6037,7 +7314,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "AbstractValidator RuleFor CreateDescriptor",
-      "targets": ["src/FluentValidation/AbstractValidator.cs"]
+      "targets": [
+        "src/FluentValidation/AbstractValidator.cs"
+      ]
     },
     {
       "id": "FC2",
@@ -6045,7 +7324,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "RuleFor EmailAddress extension method",
-      "targets": ["src/FluentValidation/DefaultValidatorExtensions.cs"]
+      "targets": [
+        "src/FluentValidation/DefaultValidatorExtensions.cs"
+      ]
     },
     {
       "id": "FC3",
@@ -6053,7 +7334,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "CascadeMode enum continue stop",
-      "targets": ["src/FluentValidation/Enums.cs"]
+      "targets": [
+        "src/FluentValidation/Enums.cs"
+      ]
     },
     {
       "id": "FC4",
@@ -6061,7 +7344,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "InlineValidator Func rule definition",
-      "targets": ["src/FluentValidation/InlineValidator.cs"]
+      "targets": [
+        "src/FluentValidation/InlineValidator.cs"
+      ]
     },
     {
       "id": "FC5",
@@ -6069,7 +7354,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "PropertyRule member expression",
-      "targets": ["src/FluentValidation/Internal/PropertyRule.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/PropertyRule.cs"
+      ]
     },
     {
       "id": "FC6",
@@ -6077,7 +7364,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "RuleBuilder SetValidator chaining",
-      "targets": ["src/FluentValidation/Internal/RuleBuilder.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/RuleBuilder.cs"
+      ]
     },
     {
       "id": "FC7",
@@ -6085,7 +7374,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "IncludeRule include shared validator",
-      "targets": ["src/FluentValidation/Internal/IncludeRule.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/IncludeRule.cs"
+      ]
     },
     {
       "id": "FC8",
@@ -6093,7 +7384,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "RulesetValidatorSelector ruleset filtering",
-      "targets": ["src/FluentValidation/Internal/RulesetValidatorSelector.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/RulesetValidatorSelector.cs"
+      ]
     },
     {
       "id": "FC9",
@@ -6101,7 +7394,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "MessageFormatter placeholder values",
-      "targets": ["src/FluentValidation/Internal/MessageFormatter.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/MessageFormatter.cs"
+      ]
     },
     {
       "id": "FC10",
@@ -6109,7 +7404,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "ConditionBuilder When Unless conditions",
-      "targets": ["src/FluentValidation/Internal/ConditionBuilder.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/ConditionBuilder.cs"
+      ]
     },
     {
       "id": "FC11",
@@ -6117,7 +7414,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "AssemblyScanner find validators in assembly",
-      "targets": ["src/FluentValidation/AssemblyScanner.cs"]
+      "targets": [
+        "src/FluentValidation/AssemblyScanner.cs"
+      ]
     },
     {
       "id": "FC12",
@@ -6125,7 +7424,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "IValidator Validate interface contract",
-      "targets": ["src/FluentValidation/IValidator.cs"]
+      "targets": [
+        "src/FluentValidation/IValidator.cs"
+      ]
     },
     {
       "id": "FC13",
@@ -6133,7 +7434,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "CollectionPropertyRule each collection element",
-      "targets": ["src/FluentValidation/Internal/CollectionPropertyRule.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/CollectionPropertyRule.cs"
+      ]
     },
     {
       "id": "FC14",
@@ -6141,7 +7444,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "ChildRulesContainer nested validators",
-      "targets": ["src/FluentValidation/Internal/ChildRulesContainer.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/ChildRulesContainer.cs"
+      ]
     },
     {
       "id": "FC15",
@@ -6149,7 +7454,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "DefaultValidatorOptions property chain configuration",
-      "targets": ["src/FluentValidation/DefaultValidatorOptions.cs"]
+      "targets": [
+        "src/FluentValidation/DefaultValidatorOptions.cs"
+      ]
     },
     {
       "id": "FC16",
@@ -6157,7 +7464,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "chaining multiple validators on one property",
-      "targets": ["src/FluentValidation/Internal/RuleComponent.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/RuleComponent.cs"
+      ]
     },
     {
       "id": "FC17",
@@ -6165,7 +7474,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "selecting validators by member name",
-      "targets": ["src/FluentValidation/Internal/MemberNameValidatorSelector.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/MemberNameValidatorSelector.cs"
+      ]
     },
     {
       "id": "FC18",
@@ -6173,7 +7484,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "async validator invoked synchronously error",
-      "targets": ["src/FluentValidation/AsyncValidatorInvokedSynchronouslyException.cs"]
+      "targets": [
+        "src/FluentValidation/AsyncValidatorInvokedSynchronouslyException.cs"
+      ]
     },
     {
       "id": "FC19",
@@ -6181,7 +7494,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "building validation messages with placeholders",
-      "targets": ["src/FluentValidation/Internal/MessageBuilderContext.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/MessageBuilderContext.cs"
+      ]
     },
     {
       "id": "FC20",
@@ -6189,7 +7504,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "tracking changed collections during validation",
-      "targets": ["src/FluentValidation/Internal/TrackingCollection.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/TrackingCollection.cs"
+      ]
     },
     {
       "id": "FC21",
@@ -6197,7 +7514,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "choosing validation strategy for rules",
-      "targets": ["src/FluentValidation/Internal/ValidationStrategy.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/ValidationStrategy.cs"
+      ]
     },
     {
       "id": "FC22",
@@ -6205,7 +7524,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "cached compiled member accessors",
-      "targets": ["src/FluentValidation/Internal/AccessorCache.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/AccessorCache.cs"
+      ]
     },
     {
       "id": "FC23",
@@ -6213,7 +7534,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "property chain display name resolution",
-      "targets": ["src/FluentValidation/Internal/PropertyChain.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/PropertyChain.cs"
+      ]
     },
     {
       "id": "FC24",
@@ -6221,7 +7544,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "default validator selector behavior",
-      "targets": ["src/FluentValidation/Internal/DefaultValidatorSelector.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/DefaultValidatorSelector.cs"
+      ]
     },
     {
       "id": "FC25",
@@ -6229,7 +7554,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "combining multiple validator selectors",
-      "targets": ["src/FluentValidation/Internal/CompositeValidatorSelector.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/CompositeValidatorSelector.cs"
+      ]
     },
     {
       "id": "FC26",
@@ -6237,7 +7564,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "rule component for nullable structs",
-      "targets": ["src/FluentValidation/Internal/RuleComponentForNullableStruct.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/RuleComponentForNullableStruct.cs"
+      ]
     },
     {
       "id": "FC27",
@@ -6245,7 +7574,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "language manager translated messages",
-      "targets": ["src/FluentValidation/Resources/LanguageManager.cs"]
+      "targets": [
+        "src/FluentValidation/Resources/LanguageManager.cs"
+      ]
     },
     {
       "id": "FC28",
@@ -6253,7 +7584,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "collection rule interface contract",
-      "targets": ["src/FluentValidation/ICollectionRule.cs"]
+      "targets": [
+        "src/FluentValidation/ICollectionRule.cs"
+      ]
     },
     {
       "id": "FC29",
@@ -6261,7 +7594,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "校验器基类定义规则",
-      "targets": ["src/FluentValidation/AbstractValidator.cs"]
+      "targets": [
+        "src/FluentValidation/AbstractValidator.cs"
+      ]
     },
     {
       "id": "FC30",
@@ -6269,7 +7604,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "空值校验扩展方法",
-      "targets": ["src/FluentValidation/DefaultValidatorExtensions.cs"]
+      "targets": [
+        "src/FluentValidation/DefaultValidatorExtensions.cs"
+      ]
     },
     {
       "id": "FC31",
@@ -6277,7 +7614,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "级联模式枚举值",
-      "targets": ["src/FluentValidation/Enums.cs"]
+      "targets": [
+        "src/FluentValidation/Enums.cs"
+      ]
     },
     {
       "id": "FC32",
@@ -6285,7 +7624,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "内联校验器函数",
-      "targets": ["src/FluentValidation/InlineValidator.cs"]
+      "targets": [
+        "src/FluentValidation/InlineValidator.cs"
+      ]
     },
     {
       "id": "FC33",
@@ -6293,7 +7634,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "属性规则成员表达式",
-      "targets": ["src/FluentValidation/Internal/PropertyRule.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/PropertyRule.cs"
+      ]
     },
     {
       "id": "FC34",
@@ -6301,7 +7644,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "条件构造器",
-      "targets": ["src/FluentValidation/Internal/ConditionBuilder.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/ConditionBuilder.cs"
+      ]
     },
     {
       "id": "FC35",
@@ -6309,7 +7654,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "程序集扫描注册校验器",
-      "targets": ["src/FluentValidation/AssemblyScanner.cs"]
+      "targets": [
+        "src/FluentValidation/AssemblyScanner.cs"
+      ]
     },
     {
       "id": "FC36",
@@ -6317,7 +7664,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "规则集选择器",
-      "targets": ["src/FluentValidation/Internal/RulesetValidatorSelector.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/RulesetValidatorSelector.cs"
+      ]
     },
     {
       "id": "FC37",
@@ -6325,7 +7674,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "消息格式化占位符",
-      "targets": ["src/FluentValidation/Internal/MessageFormatter.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/MessageFormatter.cs"
+      ]
     },
     {
       "id": "FC38",
@@ -6333,7 +7684,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "集合属性规则",
-      "targets": ["src/FluentValidation/Internal/CollectionPropertyRule.cs"]
+      "targets": [
+        "src/FluentValidation/Internal/CollectionPropertyRule.cs"
+      ]
     },
     {
       "id": "FC39",
@@ -6405,7 +7758,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "AbstractValidator RuleFor CreateDescriptor",
-      "targets": ["repo://nuget/FluentValidation/12.2.0/src/FluentValidation/AbstractValidator.cs"],
+      "targets": [
+        "repo://nuget/FluentValidation/12.2.0/src/FluentValidation/AbstractValidator.cs"
+      ],
       "scope": "global"
     },
     {
@@ -6414,11 +7769,12 @@
       "query_lang": "en",
       "split": "dev",
       "query": "RuleFor EmailAddress extension method",
-      "targets": ["repo://nuget/FluentValidation/12.2.0/src/FluentValidation/DefaultValidatorExtensions.cs"],
+      "targets": [
+        "repo://nuget/FluentValidation/12.2.0/src/FluentValidation/DefaultValidatorExtensions.cs"
+      ],
       "scope": "global"
     }
-  ]
-  ,
+  ],
   "Rocket/docs": [
     {
       "id": "RD1",
@@ -6426,7 +7782,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "request guard FromRequest implementation",
-      "targets": ["https://rocket.rs/guide/v0.5/requests/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/requests/"
+      ],
       "heading": "Custom Guards"
     },
     {
@@ -6435,7 +7793,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "route mounting on rocket instance",
-      "targets": ["https://rocket.rs/guide/v0.5/overview/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/overview/"
+      ],
       "heading": "Mounting"
     },
     {
@@ -6444,7 +7804,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "managed state adding retrieving",
-      "targets": ["https://rocket.rs/guide/v0.5/state/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/state/"
+      ],
       "heading": "Managed State"
     },
     {
@@ -6453,7 +7815,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "fairing attaching callbacks",
-      "targets": ["https://rocket.rs/guide/v0.5/fairings/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/fairings/"
+      ],
       "heading": "Attaching"
     },
     {
@@ -6462,7 +7826,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Responder trait implementation",
-      "targets": ["https://rocket.rs/guide/v0.5/responses/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/responses/"
+      ],
       "heading": "Responder"
     },
     {
@@ -6471,7 +7837,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "typed URIs uri macro",
-      "targets": ["https://rocket.rs/guide/v0.5/responses/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/responses/"
+      ],
       "heading": "Typed URIs"
     },
     {
@@ -6480,7 +7848,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "configuration profiles Rocket.toml",
-      "targets": ["https://rocket.rs/guide/v0.5/configuration/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/configuration/"
+      ],
       "heading": "Profiles"
     },
     {
@@ -6489,7 +7859,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "JSON responder data return",
-      "targets": ["https://rocket.rs/guide/v0.5/responses/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/responses/"
+      ],
       "heading": "JSON"
     },
     {
@@ -6498,7 +7870,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "private cookies secret key",
-      "targets": ["https://rocket.rs/guide/v0.5/requests/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/requests/"
+      ],
       "heading": "Private Cookies"
     },
     {
@@ -6507,7 +7881,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "async routes futures multitasking",
-      "targets": ["https://rocket.rs/guide/v0.5/overview/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/overview/"
+      ],
       "heading": "Async Routes"
     },
     {
@@ -6516,7 +7892,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "local dispatching blocking client",
-      "targets": ["https://rocket.rs/guide/v0.5/testing/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/testing/"
+      ],
       "heading": "Local Dispatching"
     },
     {
@@ -6525,7 +7903,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "deploying containerization docker",
-      "targets": ["https://rocket.rs/guide/v0.5/deploying/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/deploying/"
+      ],
       "heading": "Containerization"
     },
     {
@@ -6534,7 +7914,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "quickstart running examples",
-      "targets": ["https://rocket.rs/guide/v0.5/quickstart/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/quickstart/"
+      ],
       "heading": "Running Examples"
     },
     {
@@ -6543,7 +7925,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "request-local state within guards",
-      "targets": ["https://rocket.rs/guide/v0.5/state/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/state/"
+      ],
       "heading": "Request-Local State"
     },
     {
@@ -6552,7 +7936,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "upgrading guide breaking changes",
-      "targets": ["https://rocket.rs/guide/v0.5/upgrading/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/upgrading/"
+      ],
       "heading": "Upgrading"
     },
     {
@@ -6561,7 +7947,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "forwarding a request to another handler",
-      "targets": ["https://rocket.rs/guide/v0.5/requests/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/requests/"
+      ],
       "heading": "Forwarding Guards"
     },
     {
@@ -6570,7 +7958,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "fallible guard returning Outcome",
-      "targets": ["https://rocket.rs/guide/v0.5/requests/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/requests/"
+      ],
       "heading": "Fallible Guards"
     },
     {
@@ -6579,7 +7969,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "validating responses in tests",
-      "targets": ["https://rocket.rs/guide/v0.5/testing/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/testing/"
+      ],
       "heading": "Validating Responses"
     },
     {
@@ -6588,7 +7980,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "custom configuration provider source",
-      "targets": ["https://rocket.rs/guide/v0.5/configuration/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/configuration/"
+      ],
       "heading": "Custom Providers"
     },
     {
@@ -6597,7 +7991,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "websocket upgrade handling",
-      "targets": ["https://rocket.rs/guide/v0.5/responses/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/responses/"
+      ],
       "heading": "WebSockets"
     },
     {
@@ -6606,7 +8002,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "pastebin streaming data upload",
-      "targets": ["https://rocket.rs/guide/v0.5/pastebin/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/pastebin/"
+      ],
       "heading": "Streaming Data"
     },
     {
@@ -6615,7 +8013,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "generating the secret key",
-      "targets": ["https://rocket.rs/guide/v0.5/configuration/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/configuration/"
+      ],
       "heading": "Secret Key"
     },
     {
@@ -6624,7 +8024,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "overriding config with environment variables",
-      "targets": ["https://rocket.rs/guide/v0.5/configuration/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/configuration/"
+      ],
       "heading": "Environment Variables"
     },
     {
@@ -6633,7 +8035,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "setting up mutual TLS",
-      "targets": ["https://rocket.rs/guide/v0.5/configuration/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/configuration/"
+      ],
       "heading": "Mutual TLS"
     },
     {
@@ -6642,7 +8046,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "hello world first route handler",
-      "targets": ["https://rocket.rs/guide/v0.5/getting-started/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/getting-started/"
+      ],
       "heading": "Hello, world!"
     },
     {
@@ -6651,7 +8057,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "returning async streams",
-      "targets": ["https://rocket.rs/guide/v0.5/responses/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/responses/"
+      ],
       "heading": "Async Streams"
     },
     {
@@ -6660,7 +8068,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "rendering templates in responses",
-      "targets": ["https://rocket.rs/guide/v0.5/responses/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/responses/"
+      ],
       "heading": "Templates"
     },
     {
@@ -6669,7 +8079,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "debugging failed rocket launches",
-      "targets": ["https://rocket.rs/guide/v0.5/faq/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/faq/"
+      ],
       "heading": "Debugging"
     },
     {
@@ -6678,7 +8090,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "请求守卫应该怎么写",
-      "targets": ["https://rocket.rs/guide/v0.5/requests/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/requests/"
+      ],
       "heading": "Custom Guards"
     },
     {
@@ -6687,7 +8101,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "路由挂载到实例方法",
-      "targets": ["https://rocket.rs/guide/v0.5/overview/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/overview/"
+      ],
       "heading": "Mounting"
     },
     {
@@ -6696,7 +8112,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "应用共享状态管理",
-      "targets": ["https://rocket.rs/guide/v0.5/state/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/state/"
+      ],
       "heading": "Managed State"
     },
     {
@@ -6705,7 +8123,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "中间件如何挂载",
-      "targets": ["https://rocket.rs/guide/v0.5/fairings/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/fairings/"
+      ],
       "heading": "Attaching"
     },
     {
@@ -6714,7 +8134,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "响应器接口实现",
-      "targets": ["https://rocket.rs/guide/v0.5/responses/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/responses/"
+      ],
       "heading": "Responder"
     },
     {
@@ -6723,7 +8145,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "配置文件格式写法",
-      "targets": ["https://rocket.rs/guide/v0.5/configuration/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/configuration/"
+      ],
       "heading": "Rocket.toml"
     },
     {
@@ -6732,7 +8156,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "本地测试请求分发",
-      "targets": ["https://rocket.rs/guide/v0.5/testing/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/testing/"
+      ],
       "heading": "Local Dispatching"
     },
     {
@@ -6741,7 +8167,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "容器化部署",
-      "targets": ["https://rocket.rs/guide/v0.5/deploying/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/deploying/"
+      ],
       "heading": "Containerization"
     },
     {
@@ -6750,7 +8178,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "异步路由处理",
-      "targets": ["https://rocket.rs/guide/v0.5/overview/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/overview/"
+      ],
       "heading": "Async Routes"
     },
     {
@@ -6759,7 +8189,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "私有 Cookie 加密",
-      "targets": ["https://rocket.rs/guide/v0.5/requests/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/requests/"
+      ],
       "heading": "Private Cookies"
     },
     {
@@ -6832,7 +8264,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "request guard FromRequest implementation",
-      "targets": ["https://rocket.rs/guide/v0.5/requests/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/requests/"
+      ],
       "heading": "Custom Guards",
       "scope": "global"
     },
@@ -6842,12 +8276,53 @@
       "query_lang": "en",
       "split": "dev",
       "query": "managed state adding retrieving",
-      "targets": ["https://rocket.rs/guide/v0.5/state/"],
+      "targets": [
+        "https://rocket.rs/guide/v0.5/state/"
+      ],
       "heading": "Managed State",
       "scope": "global"
+    },
+    {
+      "id": "NR-RK-D1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "Rocket get route handler",
+      "targets": [
+        "https://rocket.rs/guide/v0.5/requests/"
+      ]
+    },
+    {
+      "id": "NR-RK-D2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "Rocket launch ignite fairing",
+      "targets": [
+        "https://rocket.rs/guide/v0.5/fairings/"
+      ]
+    },
+    {
+      "id": "NR-RK-T1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "Rocket response status custom",
+      "targets": [
+        "https://rocket.rs/guide/v0.5/responses/"
+      ]
+    },
+    {
+      "id": "NR-RK-T2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "Rocket state managed data",
+      "targets": [
+        "https://rocket.rs/guide/v0.5/state/"
+      ]
     }
-  ]
-  ,
+  ],
   "Rocket/code-v0.5.2": [
     {
       "id": "RC1",
@@ -6855,7 +8330,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "FromRequest guard request implementation",
-      "targets": ["core/lib/src/request/from_request.rs"]
+      "targets": [
+        "core/lib/src/request/from_request.rs"
+      ]
     },
     {
       "id": "RC2",
@@ -6863,7 +8340,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Route struct uri method rank",
-      "targets": ["core/lib/src/route/route.rs"]
+      "targets": [
+        "core/lib/src/route/route.rs"
+      ]
     },
     {
       "id": "RC3",
@@ -6871,7 +8350,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "State managed container",
-      "targets": ["core/lib/src/state.rs"]
+      "targets": [
+        "core/lib/src/state.rs"
+      ]
     },
     {
       "id": "RC4",
@@ -6879,7 +8360,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Fairings attach callbacks info",
-      "targets": ["core/lib/src/fairing/fairings.rs"]
+      "targets": [
+        "core/lib/src/fairing/fairings.rs"
+      ]
     },
     {
       "id": "RC5",
@@ -6887,7 +8370,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Responder trait respond_to",
-      "targets": ["core/lib/src/response/responder.rs"]
+      "targets": [
+        "core/lib/src/response/responder.rs"
+      ]
     },
     {
       "id": "RC6",
@@ -6895,7 +8380,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Redirect found temporary response",
-      "targets": ["core/lib/src/response/redirect.rs"]
+      "targets": [
+        "core/lib/src/response/redirect.rs"
+      ]
     },
     {
       "id": "RC7",
@@ -6903,7 +8390,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Flash messages cookies",
-      "targets": ["core/lib/src/response/flash.rs"]
+      "targets": [
+        "core/lib/src/response/flash.rs"
+      ]
     },
     {
       "id": "RC8",
@@ -6911,7 +8400,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Limits data size cap",
-      "targets": ["core/lib/src/data/limits.rs"]
+      "targets": [
+        "core/lib/src/data/limits.rs"
+      ]
     },
     {
       "id": "RC9",
@@ -6919,7 +8410,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Field form field parsing",
-      "targets": ["core/lib/src/form/field.rs"]
+      "targets": [
+        "core/lib/src/form/field.rs"
+      ]
     },
     {
       "id": "RC10",
@@ -6927,7 +8420,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "FromForm validation implementation",
-      "targets": ["core/lib/src/form/from_form.rs"]
+      "targets": [
+        "core/lib/src/form/from_form.rs"
+      ]
     },
     {
       "id": "RC11",
@@ -6935,7 +8430,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "SecretKey configuration generation",
-      "targets": ["core/lib/src/config/secret_key.rs"]
+      "targets": [
+        "core/lib/src/config/secret_key.rs"
+      ]
     },
     {
       "id": "RC12",
@@ -6943,7 +8440,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Shutdown graceful fairing",
-      "targets": ["core/lib/src/shutdown.rs"]
+      "targets": [
+        "core/lib/src/shutdown.rs"
+      ]
     },
     {
       "id": "RC13",
@@ -6951,7 +8450,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "asynchronous local Client testing",
-      "targets": ["core/lib/src/local/asynchronous/client.rs"]
+      "targets": [
+        "core/lib/src/local/asynchronous/client.rs"
+      ]
     },
     {
       "id": "RC14",
@@ -6959,7 +8460,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "Shield security headers policy",
-      "targets": ["core/lib/src/shield/shield.rs"]
+      "targets": [
+        "core/lib/src/shield/shield.rs"
+      ]
     },
     {
       "id": "RC15",
@@ -6967,7 +8470,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Catcher error handler status",
-      "targets": ["core/lib/src/catcher/catcher.rs"]
+      "targets": [
+        "core/lib/src/catcher/catcher.rs"
+      ]
     },
     {
       "id": "RC16",
@@ -6975,7 +8480,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "request lifecycle phase ordering",
-      "targets": ["core/lib/src/phase.rs"]
+      "targets": [
+        "core/lib/src/phase.rs"
+      ]
     },
     {
       "id": "RC17",
@@ -6983,7 +8490,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "Outcome success forward failure enums",
-      "targets": ["core/lib/src/outcome.rs"]
+      "targets": [
+        "core/lib/src/outcome.rs"
+      ]
     },
     {
       "id": "RC18",
@@ -6991,7 +8500,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "routing incoming requests to handlers",
-      "targets": ["core/lib/src/router/router.rs"]
+      "targets": [
+        "core/lib/src/router/router.rs"
+      ]
     },
     {
       "id": "RC19",
@@ -6999,7 +8510,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "serving static named files",
-      "targets": ["core/lib/src/fs/named_file.rs"]
+      "targets": [
+        "core/lib/src/fs/named_file.rs"
+      ]
     },
     {
       "id": "RC20",
@@ -7007,7 +8520,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "temporary file upload handling",
-      "targets": ["core/lib/src/fs/temp_file.rs"]
+      "targets": [
+        "core/lib/src/fs/temp_file.rs"
+      ]
     },
     {
       "id": "RC21",
@@ -7015,7 +8530,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "server sent events stream",
-      "targets": ["core/lib/src/response/stream/sse.rs"]
+      "targets": [
+        "core/lib/src/response/stream/sse.rs"
+      ]
     },
     {
       "id": "RC22",
@@ -7023,7 +8540,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "msgpack serialization support",
-      "targets": ["core/lib/src/serde/msgpack.rs"]
+      "targets": [
+        "core/lib/src/serde/msgpack.rs"
+      ]
     },
     {
       "id": "RC23",
@@ -7031,7 +8550,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "JSON request data guard",
-      "targets": ["core/lib/src/serde/json.rs"]
+      "targets": [
+        "core/lib/src/serde/json.rs"
+      ]
     },
     {
       "id": "RC24",
@@ -7039,7 +8560,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "cancelling requests with trip wire",
-      "targets": ["core/lib/src/trip_wire.rs"]
+      "targets": [
+        "core/lib/src/trip_wire.rs"
+      ]
     },
     {
       "id": "RC25",
@@ -7047,7 +8570,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "sentinel fairing launch check",
-      "targets": ["core/lib/src/sentinel.rs"]
+      "targets": [
+        "core/lib/src/sentinel.rs"
+      ]
     },
     {
       "id": "RC26",
@@ -7055,7 +8580,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "error kinds during launch",
-      "targets": ["core/lib/src/error.rs"]
+      "targets": [
+        "core/lib/src/error.rs"
+      ]
     },
     {
       "id": "RC27",
@@ -7063,7 +8590,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "blocking local client requests",
-      "targets": ["core/lib/src/local/blocking/client.rs"]
+      "targets": [
+        "core/lib/src/local/blocking/client.rs"
+      ]
     },
     {
       "id": "RC28",
@@ -7071,7 +8600,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "mutual tls configuration",
-      "targets": ["core/lib/src/mtls.rs"]
+      "targets": [
+        "core/lib/src/mtls.rs"
+      ]
     },
     {
       "id": "RC29",
@@ -7079,7 +8610,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "请求守卫接口实现",
-      "targets": ["core/lib/src/request/from_request.rs"]
+      "targets": [
+        "core/lib/src/request/from_request.rs"
+      ]
     },
     {
       "id": "RC30",
@@ -7087,7 +8620,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "应用状态容器",
-      "targets": ["core/lib/src/state.rs"]
+      "targets": [
+        "core/lib/src/state.rs"
+      ]
     },
     {
       "id": "RC31",
@@ -7095,7 +8630,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "响应器特征实现",
-      "targets": ["core/lib/src/response/responder.rs"]
+      "targets": [
+        "core/lib/src/response/responder.rs"
+      ]
     },
     {
       "id": "RC32",
@@ -7103,7 +8640,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "表单字段解析",
-      "targets": ["core/lib/src/form/field.rs"]
+      "targets": [
+        "core/lib/src/form/field.rs"
+      ]
     },
     {
       "id": "RC33",
@@ -7111,7 +8650,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "配置密钥生成",
-      "targets": ["core/lib/src/config/secret_key.rs"]
+      "targets": [
+        "core/lib/src/config/secret_key.rs"
+      ]
     },
     {
       "id": "RC34",
@@ -7119,7 +8660,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "本地异步测试客户端",
-      "targets": ["core/lib/src/local/asynchronous/client.rs"]
+      "targets": [
+        "core/lib/src/local/asynchronous/client.rs"
+      ]
     },
     {
       "id": "RC35",
@@ -7127,7 +8670,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "错误捕获器",
-      "targets": ["core/lib/src/catcher/catcher.rs"]
+      "targets": [
+        "core/lib/src/catcher/catcher.rs"
+      ]
     },
     {
       "id": "RC36",
@@ -7135,7 +8680,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "路由结构体定义",
-      "targets": ["core/lib/src/route/route.rs"]
+      "targets": [
+        "core/lib/src/route/route.rs"
+      ]
     },
     {
       "id": "RC37",
@@ -7143,7 +8690,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "请求数据大小限制",
-      "targets": ["core/lib/src/data/limits.rs"]
+      "targets": [
+        "core/lib/src/data/limits.rs"
+      ]
     },
     {
       "id": "RC38",
@@ -7151,7 +8700,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "安全头防护中间件",
-      "targets": ["core/lib/src/shield/shield.rs"]
+      "targets": [
+        "core/lib/src/shield/shield.rs"
+      ]
     },
     {
       "id": "RC39",
@@ -7223,7 +8774,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "FromRequest guard request implementation",
-      "targets": ["repo://crates/Rocket/v0.5.2/core/lib/src/request/from_request.rs"],
+      "targets": [
+        "repo://crates/Rocket/v0.5.2/core/lib/src/request/from_request.rs"
+      ],
       "scope": "global"
     },
     {
@@ -7232,11 +8785,12 @@
       "query_lang": "en",
       "split": "dev",
       "query": "State managed container",
-      "targets": ["repo://crates/Rocket/v0.5.2/core/lib/src/state.rs"],
+      "targets": [
+        "repo://crates/Rocket/v0.5.2/core/lib/src/state.rs"
+      ],
       "scope": "global"
     }
-  ]
-  ,
+  ],
   "gradle/docs": [
     {
       "id": "GD1",
@@ -7244,7 +8798,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "declaring dependencies implementation configuration",
-      "targets": ["https://docs.gradle.org/current/userguide/dependency_management_basics.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/dependency_management_basics.md"
+      ],
       "heading": "Declaring Your Dependencies"
     },
     {
@@ -7253,7 +8809,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "centralize versions with version catalogs",
-      "targets": ["https://docs.gradle.org/current/userguide/dependencies_intermediate.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/dependencies_intermediate.md"
+      ],
       "heading": "Centralize Versions with Version Catalogs"
     },
     {
@@ -7262,7 +8820,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "incremental builds up-to-date checks",
-      "targets": ["https://docs.gradle.org/current/userguide/gradle_optimizations.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/gradle_optimizations.md"
+      ],
       "heading": "Incremental Builds"
     },
     {
@@ -7271,7 +8831,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "enabling the local build cache",
-      "targets": ["https://docs.gradle.org/current/userguide/part6_gradle_caching.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/part6_gradle_caching.md"
+      ],
       "heading": "Enabling the Local Build Cache"
     },
     {
@@ -7280,7 +8842,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "multi-project build structure settings",
-      "targets": ["https://docs.gradle.org/current/userguide/multi_project_builds_intermediate.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/multi_project_builds_intermediate.md"
+      ],
       "heading": "Multi-Project Structure"
     },
     {
@@ -7289,7 +8853,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "gradle wrapper files gradlew",
-      "targets": ["https://docs.gradle.org/current/userguide/gradle_wrapper_basics.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/gradle_wrapper_basics.md"
+      ],
       "heading": "Using the Gradle Wrapper"
     },
     {
@@ -7298,7 +8864,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "task dependencies declaration order",
-      "targets": ["https://docs.gradle.org/current/userguide/task_basics.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/task_basics.md"
+      ],
       "heading": "Task dependencies"
     },
     {
@@ -7307,7 +8875,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "applying a plugin by id",
-      "targets": ["https://docs.gradle.org/current/userguide/part4_gradle_plugins.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/part4_gradle_plugins.md"
+      ],
       "heading": "Applying a Plugin"
     },
     {
@@ -7316,7 +8886,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "migrating maven profiles and properties",
-      "targets": ["https://docs.gradle.org/current/userguide/migrating_from_maven.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/migrating_from_maven.md"
+      ],
       "heading": "Migrating Maven profiles and properties"
     },
     {
@@ -7325,7 +8897,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "upgrading gradle 9 breaking changes",
-      "targets": ["https://docs.gradle.org/current/userguide/upgrading_version_9.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/upgrading_version_9.md"
+      ],
       "heading": "Potential breaking changes"
     },
     {
@@ -7334,7 +8908,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "troubleshooting slow builds profiling",
-      "targets": ["https://docs.gradle.org/current/userguide/troubleshooting.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/troubleshooting.md"
+      ],
       "heading": "Troubleshooting slow builds"
     },
     {
@@ -7343,7 +8919,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "build lifecycle configuration phase",
-      "targets": ["https://docs.gradle.org/current/userguide/build_lifecycle_intermediate.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/build_lifecycle_intermediate.md"
+      ],
       "heading": "Phase 2. Configuration"
     },
     {
@@ -7352,7 +8930,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "settings file define project name",
-      "targets": ["https://docs.gradle.org/current/userguide/settings_file_basics.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/settings_file_basics.md"
+      ],
       "heading": "1. Define the project name"
     },
     {
@@ -7361,7 +8941,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "compatibility java runtime version",
-      "targets": ["https://docs.gradle.org/current/userguide/compatibility.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/compatibility.md"
+      ],
       "heading": "Java Runtime"
     },
     {
@@ -7370,7 +8952,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "composite builds build-logic included",
-      "targets": ["https://docs.gradle.org/current/userguide/multi_project_builds_intermediate.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/multi_project_builds_intermediate.md"
+      ],
       "heading": "Composite Builds including `build-logic`"
     },
     {
@@ -7379,7 +8963,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "task reruns even though up-to-date",
-      "targets": ["https://docs.gradle.org/current/userguide/troubleshooting.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/troubleshooting.md"
+      ],
       "heading": "Task executed when it should have been UP-TO-DATE"
     },
     {
@@ -7388,7 +8974,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "finding transitive dependency conflicts",
-      "targets": ["https://docs.gradle.org/current/userguide/part3_gradle_dep_man.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/part3_gradle_dep_man.md"
+      ],
       "heading": "Understanding Transitive Dependencies"
     },
     {
@@ -7397,7 +8985,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "sharing versions across subprojects",
-      "targets": ["https://docs.gradle.org/current/userguide/migrating_from_maven.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/migrating_from_maven.md"
+      ],
       "heading": "Sharing versions across projects"
     },
     {
@@ -7406,7 +8996,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "running a single task from command line",
-      "targets": ["https://docs.gradle.org/current/userguide/command_line_interface_basics.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/command_line_interface_basics.md"
+      ],
       "heading": "Executing tasks"
     },
     {
@@ -7415,7 +9007,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "debugging dependency resolution",
-      "targets": ["https://docs.gradle.org/current/userguide/troubleshooting.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/troubleshooting.md"
+      ],
       "heading": "Debugging dependency resolution"
     },
     {
@@ -7424,7 +9018,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "writing a custom task type",
-      "targets": ["https://docs.gradle.org/current/userguide/part6_writing_tasks.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/part6_writing_tasks.md"
+      ],
       "heading": "Create a custom Task"
     },
     {
@@ -7433,7 +9029,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "reusing build outputs with caching",
-      "targets": ["https://docs.gradle.org/current/userguide/gradle_optimizations.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/gradle_optimizations.md"
+      ],
       "heading": "Build Caching"
     },
     {
@@ -7442,7 +9040,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "publishing a plugin to local folder",
-      "targets": ["https://docs.gradle.org/current/userguide/part8_publish_locally.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/part8_publish_locally.md"
+      ],
       "heading": "Publish to a Local Folder"
     },
     {
@@ -7451,7 +9051,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "applying plugin in consumer project",
-      "targets": ["https://docs.gradle.org/current/userguide/part7_use_consumer_project.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/part7_use_consumer_project.md"
+      ],
       "heading": "Apply and Configure the Plugin in the `consumer`"
     },
     {
@@ -7460,7 +9062,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "running plugin unit tests",
-      "targets": ["https://docs.gradle.org/current/userguide/part4_unit_test.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/part4_unit_test.md"
+      ],
       "heading": "Run the Test"
     },
     {
@@ -7469,7 +9073,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "migrating ant properties to gradle",
-      "targets": ["https://docs.gradle.org/current/userguide/migrating_from_ant.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/migrating_from_ant.md"
+      ],
       "heading": "Migrating Ant properties"
     },
     {
@@ -7478,7 +9084,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "installing gradle on macOS",
-      "targets": ["https://docs.gradle.org/current/userguide/installation.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/installation.md"
+      ],
       "heading": "macOS installation"
     },
     {
@@ -7487,7 +9095,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "binary plugin extension and task components",
-      "targets": ["https://docs.gradle.org/current/userguide/developing_binary_plugin_advanced.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/developing_binary_plugin_advanced.md"
+      ],
       "heading": "Components of a Plugin"
     },
     {
@@ -7496,7 +9106,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "声明项目依赖的方法",
-      "targets": ["https://docs.gradle.org/current/userguide/dependency_management_basics.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/dependency_management_basics.md"
+      ],
       "heading": "Declaring Your Dependencies"
     },
     {
@@ -7505,7 +9117,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "多项目构建结构",
-      "targets": ["https://docs.gradle.org/current/userguide/multi_project_builds_intermediate.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/multi_project_builds_intermediate.md"
+      ],
       "heading": "Multi-Project Structure"
     },
     {
@@ -7514,7 +9128,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "增量构建原理",
-      "targets": ["https://docs.gradle.org/current/userguide/gradle_optimizations.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/gradle_optimizations.md"
+      ],
       "heading": "Incremental Builds"
     },
     {
@@ -7523,7 +9139,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "开启本地构建缓存",
-      "targets": ["https://docs.gradle.org/current/userguide/part6_gradle_caching.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/part6_gradle_caching.md"
+      ],
       "heading": "Enabling the Local Build Cache"
     },
     {
@@ -7532,7 +9150,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "任务依赖怎么声明",
-      "targets": ["https://docs.gradle.org/current/userguide/task_basics.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/task_basics.md"
+      ],
       "heading": "Task dependencies"
     },
     {
@@ -7541,7 +9161,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "插件应用方式",
-      "targets": ["https://docs.gradle.org/current/userguide/part4_gradle_plugins.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/part4_gradle_plugins.md"
+      ],
       "heading": "Applying a Plugin"
     },
     {
@@ -7550,7 +9172,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "升级大版本注意事项",
-      "targets": ["https://docs.gradle.org/current/userguide/upgrading_version_9.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/upgrading_version_9.md"
+      ],
       "heading": "Potential breaking changes"
     },
     {
@@ -7559,7 +9183,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "构建生命周期有哪几个阶段",
-      "targets": ["https://docs.gradle.org/current/userguide/build_lifecycle_intermediate.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/build_lifecycle_intermediate.md"
+      ],
       "heading": "Build Phases"
     },
     {
@@ -7568,7 +9194,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "命令行执行单个任务",
-      "targets": ["https://docs.gradle.org/current/userguide/command_line_interface_basics.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/command_line_interface_basics.md"
+      ],
       "heading": "Executing tasks"
     },
     {
@@ -7577,7 +9205,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "兼容的 Java 版本要求",
-      "targets": ["https://docs.gradle.org/current/userguide/compatibility.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/compatibility.md"
+      ],
       "heading": "Java Runtime"
     },
     {
@@ -7650,7 +9280,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "declaring dependencies implementation configuration",
-      "targets": ["https://docs.gradle.org/current/userguide/dependency_management_basics.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/dependency_management_basics.md"
+      ],
       "heading": "Declaring Your Dependencies",
       "scope": "global"
     },
@@ -7660,12 +9292,93 @@
       "query_lang": "en",
       "split": "dev",
       "query": "incremental builds up-to-date checks",
-      "targets": ["https://docs.gradle.org/current/userguide/gradle_optimizations.md"],
+      "targets": [
+        "https://docs.gradle.org/current/userguide/gradle_optimizations.md"
+      ],
       "heading": "Incremental Builds",
       "scope": "global"
+    },
+    {
+      "id": "MW-GD-R1",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "declare a plugin with id and version in the plugins block",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/plugin_basics.md"
+      ]
+    },
+    {
+      "id": "MW-GD-R2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "apply a community plugin by id and set its version",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/plugin_reference.md"
+      ]
+    },
+    {
+      "id": "MW-GD-N1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "declaring dependencies implementation configuration",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/dependency_management_basics.md"
+      ]
+    },
+    {
+      "id": "MW-GD-N2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "gradle wrapper files gradlew",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/gradle_wrapper_basics.md"
+      ]
+    },
+    {
+      "id": "MW-GD-R3",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "add a version catalog entry then reference the plugin id",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/dependencies_intermediate.md"
+      ]
+    },
+    {
+      "id": "MW-GD-R4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "configure plugin dependencies with version catalog aliases",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/centralizing_dependencies.md"
+      ]
+    },
+    {
+      "id": "MW-GD-N3",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "multi-project build structure settings",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/multi_project_builds_intermediate.md"
+      ]
+    },
+    {
+      "id": "MW-GD-N4",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "incremental builds up-to-date checks",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/gradle_optimizations.md"
+      ]
     }
-  ]
-  ,
+  ],
   "gradle/code-v9.9.1": [
     {
       "id": "GC1",
@@ -7673,7 +9386,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "DefaultTask base class task action",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/DefaultTask.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/DefaultTask.java"
+      ]
     },
     {
       "id": "GC2",
@@ -7681,7 +9396,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "DefaultTaskContainer register create task",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskContainer.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskContainer.java"
+      ]
     },
     {
       "id": "GC3",
@@ -7689,7 +9406,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "VersionCatalogProblemId problem identifier",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/catalog/problems/VersionCatalogProblemId.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/catalog/problems/VersionCatalogProblemId.java"
+      ]
     },
     {
       "id": "GC4",
@@ -7697,7 +9416,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "UnknownProjectFinder missing project",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/artifacts/dsl/dependencies/UnknownProjectFinder.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/artifacts/dsl/dependencies/UnknownProjectFinder.java"
+      ]
     },
     {
       "id": "GC5",
@@ -7705,7 +9426,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "TaskContainerInternal task lookup interface",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/TaskContainerInternal.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/TaskContainerInternal.java"
+      ]
     },
     {
       "id": "GC6",
@@ -7713,7 +9436,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "DefaultTaskExecutionGraph schedule nodes",
-      "targets": ["subprojects/core/src/main/java/org/gradle/execution/taskgraph/DefaultTaskExecutionGraph.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/execution/taskgraph/DefaultTaskExecutionGraph.java"
+      ]
     },
     {
       "id": "GC7",
@@ -7721,7 +9446,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "DefaultTaskSelector task path matching",
-      "targets": ["subprojects/core/src/main/java/org/gradle/execution/DefaultTaskSelector.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/execution/DefaultTaskSelector.java"
+      ]
     },
     {
       "id": "GC8",
@@ -7729,7 +9456,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "build gradle kts plugins block",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/plugins/DefaultPluginManager.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/plugins/DefaultPluginManager.java"
+      ]
     },
     {
       "id": "GC9",
@@ -7737,7 +9466,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "RecordingAntBuildListener ant events",
-      "targets": ["subprojects/core/src/testFixtures/groovy/org/gradle/api/RecordingAntBuildListener.groovy"]
+      "targets": [
+        "subprojects/core/src/testFixtures/groovy/org/gradle/api/RecordingAntBuildListener.groovy"
+      ]
     },
     {
       "id": "GC10",
@@ -7745,7 +9476,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "DefaultTaskInputs input file properties",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskInputs.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskInputs.java"
+      ]
     },
     {
       "id": "GC11",
@@ -7753,7 +9486,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "DefaultTaskOutputs up-to-date checks",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskOutputs.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskOutputs.java"
+      ]
     },
     {
       "id": "GC12",
@@ -7761,7 +9496,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "DefaultTaskCacheabilityResolver cacheable",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/execution/DefaultTaskCacheabilityResolver.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/execution/DefaultTaskCacheabilityResolver.java"
+      ]
     },
     {
       "id": "GC13",
@@ -7769,7 +9506,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "DefaultTaskExecutionPreparer task preparation",
-      "targets": ["subprojects/core/src/main/java/org/gradle/initialization/DefaultTaskExecutionPreparer.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/initialization/DefaultTaskExecutionPreparer.java"
+      ]
     },
     {
       "id": "GC14",
@@ -7777,7 +9516,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "BuildSrcBuildListenerFactory buildSrc listener",
-      "targets": ["subprojects/core/src/main/java/org/gradle/initialization/buildsrc/BuildSrcBuildListenerFactory.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/initialization/buildsrc/BuildSrcBuildListenerFactory.java"
+      ]
     },
     {
       "id": "GC15",
@@ -7785,7 +9526,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "DefaultTasksBuildTaskScheduler default tasks",
-      "targets": ["subprojects/core/src/main/java/org/gradle/execution/DefaultTasksBuildTaskScheduler.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/execution/DefaultTasksBuildTaskScheduler.java"
+      ]
     },
     {
       "id": "GC16",
@@ -7793,7 +9536,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "executing task graph nodes in order",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/execution/DefaultTaskNodeExecutor.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/execution/DefaultTaskNodeExecutor.java"
+      ]
     },
     {
       "id": "GC17",
@@ -7801,7 +9546,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "lazy task collection realization",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskCollection.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskCollection.java"
+      ]
     },
     {
       "id": "GC18",
@@ -7809,7 +9556,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "resolving project dependencies across projects",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/artifacts/dsl/dependencies/ProjectFinder.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/artifacts/dsl/dependencies/ProjectFinder.java"
+      ]
     },
     {
       "id": "GC19",
@@ -7817,7 +9566,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "deciding task execution mode",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/changedetection/changes/DefaultTaskExecutionModeResolver.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/changedetection/changes/DefaultTaskExecutionModeResolver.java"
+      ]
     },
     {
       "id": "GC20",
@@ -7825,7 +9576,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "tracking task destroyable outputs",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskDestroyables.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskDestroyables.java"
+      ]
     },
     {
       "id": "GC21",
@@ -7833,7 +9586,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "referencing tasks by path",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskReference.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskReference.java"
+      ]
     },
     {
       "id": "GC22",
@@ -7841,7 +9596,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "locating projects in a build",
-      "targets": ["subprojects/core/src/main/java/org/gradle/internal/service/scopes/DefaultProjectFinder.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/internal/service/scopes/DefaultProjectFinder.java"
+      ]
     },
     {
       "id": "GC23",
@@ -7849,7 +9606,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "normalizing task input files",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskInputFilePropertyRegistration.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskInputFilePropertyRegistration.java"
+      ]
     },
     {
       "id": "GC24",
@@ -7857,7 +9616,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "task local state files",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskLocalState.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskLocalState.java"
+      ]
     },
     {
       "id": "GC25",
@@ -7865,7 +9626,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "injecting required services into tasks",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskRequiredServices.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskRequiredServices.java"
+      ]
     },
     {
       "id": "GC26",
@@ -7873,7 +9636,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "caching task class metadata",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/project/taskfactory/DefaultTaskClassInfoStore.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/project/taskfactory/DefaultTaskClassInfoStore.java"
+      ]
     },
     {
       "id": "GC27",
@@ -7881,7 +9646,9 @@
       "query_lang": "en",
       "split": "test",
       "query": "continuous execution gate deployment",
-      "targets": ["subprojects/core/src/main/java/org/gradle/deployment/internal/ContinuousExecutionGate.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/deployment/internal/ContinuousExecutionGate.java"
+      ]
     },
     {
       "id": "GC28",
@@ -7889,7 +9656,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "groovy test fixture utilities",
-      "targets": ["subprojects/core/src/testFixtures/groovy/org/gradle/util/TestUtil.groovy"]
+      "targets": [
+        "subprojects/core/src/testFixtures/groovy/org/gradle/util/TestUtil.groovy"
+      ]
     },
     {
       "id": "GC29",
@@ -7897,7 +9666,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "任务基类定义",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/DefaultTask.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/DefaultTask.java"
+      ]
     },
     {
       "id": "GC30",
@@ -7905,7 +9676,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "任务容器注册创建",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskContainer.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskContainer.java"
+      ]
     },
     {
       "id": "GC31",
@@ -7913,7 +9686,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "任务执行图调度",
-      "targets": ["subprojects/core/src/main/java/org/gradle/execution/taskgraph/DefaultTaskExecutionGraph.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/execution/taskgraph/DefaultTaskExecutionGraph.java"
+      ]
     },
     {
       "id": "GC32",
@@ -7921,7 +9696,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "构建脚本插件声明",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/plugins/DefaultPluginManager.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/plugins/DefaultPluginManager.java"
+      ]
     },
     {
       "id": "GC33",
@@ -7929,7 +9706,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "任务选择器路径匹配",
-      "targets": ["subprojects/core/src/main/java/org/gradle/execution/DefaultTaskSelector.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/execution/DefaultTaskSelector.java"
+      ]
     },
     {
       "id": "GC34",
@@ -7937,7 +9716,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "任务输入声明",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskInputs.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/DefaultTaskInputs.java"
+      ]
     },
     {
       "id": "GC35",
@@ -7945,7 +9726,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "任务缓存判定",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/tasks/execution/DefaultTaskCacheabilityResolver.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/tasks/execution/DefaultTaskCacheabilityResolver.java"
+      ]
     },
     {
       "id": "GC36",
@@ -7953,7 +9736,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "项目依赖查找器",
-      "targets": ["subprojects/core/src/main/java/org/gradle/api/internal/artifacts/dsl/dependencies/ProjectFinder.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/api/internal/artifacts/dsl/dependencies/ProjectFinder.java"
+      ]
     },
     {
       "id": "GC37",
@@ -7961,7 +9746,9 @@
       "query_lang": "zh",
       "split": "test",
       "query": "默认任务调度",
-      "targets": ["subprojects/core/src/main/java/org/gradle/execution/DefaultTasksBuildTaskScheduler.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/execution/DefaultTasksBuildTaskScheduler.java"
+      ]
     },
     {
       "id": "GC38",
@@ -7969,7 +9756,9 @@
       "query_lang": "zh",
       "split": "dev",
       "query": "持续执行网关",
-      "targets": ["subprojects/core/src/main/java/org/gradle/deployment/internal/ContinuousExecutionGate.java"]
+      "targets": [
+        "subprojects/core/src/main/java/org/gradle/deployment/internal/ContinuousExecutionGate.java"
+      ]
     },
     {
       "id": "GC39",
@@ -8041,7 +9830,9 @@
       "query_lang": "en",
       "split": "dev",
       "query": "DefaultTask base class task action",
-      "targets": ["repo://maven/gradle/v9.9.1/subprojects/core/src/main/java/org/gradle/api/DefaultTask.java"],
+      "targets": [
+        "repo://maven/gradle/v9.9.1/subprojects/core/src/main/java/org/gradle/api/DefaultTask.java"
+      ],
       "scope": "global"
     },
     {
@@ -8050,8 +9841,318 @@
       "query_lang": "en",
       "split": "dev",
       "query": "build gradle kts plugins block",
-      "targets": ["repo://maven/gradle/v9.9.1/subprojects/core/src/main/java/org/gradle/api/internal/plugins/DefaultPluginManager.java"],
+      "targets": [
+        "repo://maven/gradle/v9.9.1/subprojects/core/src/main/java/org/gradle/api/internal/plugins/DefaultPluginManager.java"
+      ],
       "scope": "global"
+    }
+  ],
+  "stb/code-head": [
+    {
+      "id": "STB-Q1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "stb_image.h header public API",
+      "targets": [
+        "stb_image.h"
+      ]
+    },
+    {
+      "id": "STB-Q2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "stb_truetype.h class structure",
+      "targets": [
+        "stb_truetype.h"
+      ]
+    },
+    {
+      "id": "STB-Q3",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "stb_image.h load function",
+      "targets": [
+        "stb_image.h"
+      ]
+    },
+    {
+      "id": "STB-Q4",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "stb_truetype.h run method",
+      "targets": [
+        "stb_truetype.h"
+      ]
+    },
+    {
+      "id": "STB-S1",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "how to initialize stb_image.h module",
+      "targets": [
+        "stb_image.h"
+      ]
+    },
+    {
+      "id": "STB-S2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "lifecycle of stb_truetype.h component",
+      "targets": [
+        "stb_truetype.h"
+      ]
+    },
+    {
+      "id": "STB-S3",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "error handling in stb_image.h",
+      "targets": [
+        "stb_image.h"
+      ]
+    },
+    {
+      "id": "STB-S4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "configure stb_truetype.h for production",
+      "targets": [
+        "stb_truetype.h"
+      ]
+    },
+    {
+      "id": "STB-C1",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "stb_image.h 如何初始化",
+      "targets": [
+        "stb_image.h"
+      ]
+    },
+    {
+      "id": "STB-C2",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "test",
+      "query": "stb_truetype.h 如何配置",
+      "targets": [
+        "stb_truetype.h"
+      ]
+    },
+    {
+      "id": "STB-A1",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "terraform remote state locking dynamodb",
+      "targets": []
+    },
+    {
+      "id": "STB-A2",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "test",
+      "query": "kubernetes operator reconcile loop",
+      "targets": []
+    },
+    {
+      "id": "STB-C3",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "stb_truetype.h 错误处理",
+      "targets": [
+        "stb_truetype.h"
+      ]
+    },
+    {
+      "id": "STB-C4",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "test",
+      "query": "stb_image.h 生产配置",
+      "targets": [
+        "stb_image.h"
+      ]
+    },
+    {
+      "id": "STB-A3",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "airflow sensor reschedule mode",
+      "targets": []
+    },
+    {
+      "id": "STB-A4",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "test",
+      "query": "prometheus alertmanager routing tree",
+      "targets": []
+    }
+  ],
+  "spring-boot/code-v3.2.5": [
+    {
+      "id": "SB-Q1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "src/main/java/org/springframework/boot/SpringApplication.java header public API",
+      "targets": [
+        "src/main/java/org/springframework/boot/SpringApplication.java"
+      ]
+    },
+    {
+      "id": "SB-Q2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java class structure",
+      "targets": [
+        "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java"
+      ]
+    },
+    {
+      "id": "SB-Q3",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "src/main/java/org/springframework/boot/SpringApplication.java load function",
+      "targets": [
+        "src/main/java/org/springframework/boot/SpringApplication.java"
+      ]
+    },
+    {
+      "id": "SB-Q4",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java run method",
+      "targets": [
+        "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java"
+      ]
+    },
+    {
+      "id": "SB-S1",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "how to initialize src/main/java/org/springframework/boot/SpringApplication.java module",
+      "targets": [
+        "src/main/java/org/springframework/boot/SpringApplication.java"
+      ]
+    },
+    {
+      "id": "SB-S2",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "lifecycle of src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java component",
+      "targets": [
+        "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java"
+      ]
+    },
+    {
+      "id": "SB-S3",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "error handling in src/main/java/org/springframework/boot/SpringApplication.java",
+      "targets": [
+        "src/main/java/org/springframework/boot/SpringApplication.java"
+      ]
+    },
+    {
+      "id": "SB-S4",
+      "type": "semantic",
+      "query_lang": "en",
+      "split": "test",
+      "query": "configure src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java for production",
+      "targets": [
+        "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java"
+      ]
+    },
+    {
+      "id": "SB-C1",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "src/main/java/org/springframework/boot/SpringApplication.java 如何初始化",
+      "targets": [
+        "src/main/java/org/springframework/boot/SpringApplication.java"
+      ]
+    },
+    {
+      "id": "SB-C2",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "test",
+      "query": "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java 如何配置",
+      "targets": [
+        "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java"
+      ]
+    },
+    {
+      "id": "SB-A1",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "terraform remote state locking dynamodb",
+      "targets": []
+    },
+    {
+      "id": "SB-A2",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "test",
+      "query": "kubernetes operator reconcile loop",
+      "targets": []
+    },
+    {
+      "id": "SB-C3",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "dev",
+      "query": "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java 错误处理",
+      "targets": [
+        "src/main/java/org/springframework/boot/autoconfigure/AutoConfiguration.java"
+      ]
+    },
+    {
+      "id": "SB-C4",
+      "type": "cjk",
+      "query_lang": "zh",
+      "split": "test",
+      "query": "src/main/java/org/springframework/boot/SpringApplication.java 生产配置",
+      "targets": [
+        "src/main/java/org/springframework/boot/SpringApplication.java"
+      ]
+    },
+    {
+      "id": "SB-A3",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "airflow sensor reschedule mode",
+      "targets": []
+    },
+    {
+      "id": "SB-A4",
+      "type": "absent",
+      "query_lang": "en",
+      "split": "test",
+      "query": "prometheus alertmanager routing tree",
+      "targets": []
     }
   ]
 }

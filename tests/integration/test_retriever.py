@@ -105,7 +105,8 @@ def test_multi_version_fanout_capped(conn, tmp_path, monkeypatch) -> None:
     )
     assert status["degraded"] is True
     # Newest ingested versions stay inside the fan-out cap; the oldest ones fall out.
-    assert vec.seen == [4, 3]
+    # Membership only: concurrent fan-out makes per-version call order nondeterministic.
+    assert sorted(vec.seen, reverse=True) == [4, 3]
 
 
 def test_hybrid_marks_sources_and_fused_score_sorted(

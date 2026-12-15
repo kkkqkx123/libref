@@ -97,7 +97,7 @@ def build_source_chunks(
                 budget = resolved[chunk_path]
                 dropped += _emit_pieces(
                     group,
-                    None,
+                    group.header_qual,
                     text,
                     group.header_span,
                     chunk_path,

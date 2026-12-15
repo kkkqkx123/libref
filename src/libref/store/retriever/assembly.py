@@ -19,10 +19,10 @@ from libref.mining.scoring import (
 )
 
 
-def _gated_alphas(raw_alpha, facet_alpha, reusability):
+def _gated_alphas(raw_alpha, facet_alpha, pattern_reuse, facet_reuse):
     return (
-        capped_alpha(float(raw_alpha), float(reusability)),
-        capped_alpha(float(facet_alpha), float(reusability)),
+        capped_alpha(float(raw_alpha), float(pattern_reuse)),
+        capped_alpha(float(facet_alpha), float(facet_reuse)),
     )
 
 
@@ -48,6 +48,7 @@ def _facet_bonus(have_entities, content, weights, gate):
 
 from libref.store.retriever.candidates import _fetch_details
 from libref.store.retriever.features import (
+    _facet_reusability,
     _facet_weights,
     _pattern_supports,
     doc_feature_annotations,
@@ -93,9 +94,13 @@ class Assembly:
         patterns = _pattern_supports(self._conn, vids, wanted) if raw_alpha > 0 else {}
         facet_weights = _facet_weights(self._conn, vids) if facet_alpha > 0 else {}
         health_rows = [{"support": s} for plist in patterns.values() for _, s in plist]
-        health = reuse_diversity(health_rows, [])
+        pattern_health = reuse_diversity(health_rows, [])
+        facet_reuse = _facet_reusability(self._conn, vids) if facet_alpha > 0 else 0.0
         alpha, facet_gate = _gated_alphas(
-            raw_alpha, facet_alpha, float(health.get("reusability", 0.0))
+            raw_alpha,
+            facet_alpha,
+            float(pattern_health.get("reusability", 0.0)),
+            float(facet_reuse),
         )
         scored: list[tuple[float, int]] = []
         for doc in fused:

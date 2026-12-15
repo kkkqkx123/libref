@@ -81,7 +81,7 @@ def build_groups(decls, source: bytes, path: str) -> list[EntityGroup]:
         covered.update(member_quals)
         groups.append(
             EntityGroup(
-                group_id=f"{path}::{anchor.qualified_name}",
+                group_id=f"{path}::{anchor.qualified_name}::{anchor.start_byte}",
                 file=path,
                 kind=kind,
                 name=anchor.qualified_name,
@@ -98,7 +98,7 @@ def build_groups(decls, source: bytes, path: str) -> list[EntityGroup]:
     for decl in orphans:
         groups.append(
             EntityGroup(
-                group_id=f"{path}::{decl.qualified_name}",
+                group_id=f"{path}::{decl.qualified_name}::{decl.start_byte}",
                 file=path,
                 kind=decl.kind,
                 name=decl.qualified_name,
@@ -113,4 +113,5 @@ def build_groups(decls, source: bytes, path: str) -> list[EntityGroup]:
     groups.sort(key=lambda g: (g.header_span[0], -g.header_span[1]))
     for index, group in enumerate(groups):
         group.header_context = head_text if index == 0 else ""
+        group.group_id = f"{group.file}::{group.name}::{group.header_span[0]}#{index}"
     return groups

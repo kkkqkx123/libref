@@ -386,20 +386,21 @@ def cover_patterns(
 ) -> list[dict[str, Any]]:
     """Cover mined patterns by document example sequences or prose mentions."""
     out: list[dict[str, Any]] = []
+    tokenized = [(block, _tokens(block.get("content") or "")) for block in blocks]
     for pattern_row in patterns:
         names = [str(name) for name in (pattern_row.get("pattern") or []) if name]
         support = int(pattern_row.get("support") or 0)
         if not names or support < min_support:
             continue
         digest = str(pattern_row.get("pattern_hash") or pattern_hash(names))
-        for block in blocks:
+        for block, toks in tokenized:
             document_id = int(block["document_id"])
             sequence = [
                 str(name) for name in (block.get("call_sequence") or []) if name
             ]
             if sequence and _is_subsequence(sequence, names):
                 kind = "example_code"
-            elif all(name in _tokens(block.get("content") or "") for name in names):
+            elif all(name in toks for name in names):
                 kind = "prose"
             else:
                 continue

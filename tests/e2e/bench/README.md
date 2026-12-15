@@ -114,15 +114,31 @@ LIBREF_RUN_BENCH=1 uv run pytest tests/integration/test_retrieval_bench.py -q
 - 人工核对归档内容时，用标准解包命令展开到临时目录查看，不要解到仓库树内：第三方源码会被
   测试收集器与静态检查扫到，归档本身也因此保持单文件形态。
 
+## 校准库（data-calib）
+
+- 冻库不动：`data/bench.db` 是唯一真源，永不直接写挖掘行；校准库是它的字节拷贝，
+  落在 `data-calib/bench.db`，冻库的修订钉与门禁因此不受标定过程污染。
+- 副本上跑三步：文档片段摄取（归档原正文的代码块登记为 `doc_snippet` 证据）→
+  `mine_patterns(profile=usage)` → 派生刷新（覆盖、一致性、 facet/聚类派生表）。
+  入口是 `uv run python -m tests.e2e.bench.calib`，复用生产路径，不走手工 SQL。
+- `bench.json` 的 `entity_source` 绑定在重建后落库：`build.py` 收编了该步骤，
+  每次重建自动绑定文档版本到源码版本，本次之前的手工补齐不再需要。
+
 ## 衍生金丝雀（graph-gold）
 
-- `data/graph-gold/` 是 `tools/build_graph_gold_db.py` 从 `data/bench.db` 派生的本地金丝雀
-  （全量拷贝 + 版本归一 + 链接重提），与 `bench.db` 一起忽略不入库：定义（规格/脚本/判定集/
+- `data/graph-gold/` 是 `tools/build_graph_gold_db.py` 从富化后的源库派生的本地金丝雀
+  （按版本过滤的瘦拷贝 + 版本归一 + 链接重提），与 `bench.db` 一起忽略不入库：定义（规格/脚本/判定集/
   门禁）进版本库，产物（数据集/衍生库/报告）只活在本地，与上文“不入库”一致。
+  派生库只含金丝雀所需的版本作用域，不再是全量冻库复制。
 - 复现链：`fetch`（联网，一次）→ `build`（离线回放出 `bench.db`）→
-  `tools/build_graph_gold_db.py --source-db ... --out-dir ... --library ... --doc-version ...`
-  → `test_graph_query_derived.py` / `test_graph_query_real.py`。缺产物时这两组测试跳过，
-  不算回归。
+  `calib --only gradle/docs`（临时副本上富化文档挖掘）→
+  `tools/build_graph_gold_db.py --source-db <富化副本> --out-dir ... --library ... --doc-version ...` →
+  `tools/graph_gold_evidence.py`（候选证据）→ 逐条核对并重著钉点 →
+  `tools/export_graph_audit.py --strict` 与 `test_graph_query_derived.py` / `test_graph_query_real.py` 验收。
+  缺产物时测试跳过，不算回归。
+- 金丝雀钉点是稳定身份（限定名、文档地址、画像名加模式哈希、调用指纹），不是行号：
+  同一 Archive 重建的行号漂移不再使金丝雀过期，只有语义变化才需要重著。
+  审计在比对前把实际行号归一到稳定身份，报告里只出现稳定串。
 - `graph-gold.manifest.json` 里的 `source_db_sha256` 是 per-build 本地钉：它只保证“这份衍生库
   就是从这个字节的源库派生的”。重建数据集后必须重跑 builder 刷新 manifest（随产物一起更新），
   禁止手工改钉；跨环境、跨时间的 pin 不可比（抓取内容与页布局随时差必然不同）。
@@ -143,6 +159,7 @@ LIBREF_RUN_BENCH=1 uv run pytest tests/integration/test_retrieval_bench.py -q
 | `fakes.py` | 两种向量与重排端点：确定性离线替身，以及读环境文件的真实模型（`--real`） |
 | `gates.json` | 版本化门禁：修订绑定、全文路 test 分栏下限（读未降级行）、弃答下限与误弃答上限、全方法结构不变量、真实模型下的融合与精排下限（`real_floors`）、跨语言方向下限（`cross_lingual_floors`，只读召回） |
 | `sweep.py` | 参数扫描：检索期旋钮复用数据集，索引期分块旋钮各自重建数据集 |
+| `calib.py` | 校准库：冻库不动，副本上跑文档片段摄取加 `usage` 挖掘加派生刷新 |
 
 ## 方法矩阵与门禁口径
 

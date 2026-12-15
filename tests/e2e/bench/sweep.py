@@ -171,31 +171,66 @@ RETRIEVAL_VARIANTS: list[dict[str, Any]] = [
     },
     {
         "group": "mining_weight",
-        "name": "alpha_0.15 (default)",
+        "name": "freq0.15_facet0.05 (default)",
         "overrides": {},
-        "kinds": ("code",),
-        "methods": ("fused",),
+        "kinds": ("docs", "code"),
+        "methods": ("fused", "fused_rerank"),
     },
     {
         "group": "mining_weight",
-        "name": "alpha_0_0",
-        "overrides": {"freq_alpha": 0.0},
-        "kinds": ("code",),
-        "methods": ("fused",),
+        "name": "freq0_facet0 (noop baseline)",
+        "overrides": {"freq_alpha": 0.0, "facet_alpha": 0.0},
+        "kinds": ("docs", "code"),
+        "methods": ("fused", "fused_rerank"),
     },
     {
         "group": "mining_weight",
-        "name": "alpha_0.3",
+        "name": "freq0.3_facet0.05",
         "overrides": {"freq_alpha": 0.3},
-        "kinds": ("code",),
-        "methods": ("fused",),
+        "kinds": ("docs", "code"),
+        "methods": ("fused", "fused_rerank"),
     },
     {
         "group": "mining_weight",
-        "name": "cluster_only_0.2",
+        "name": "freq0.15_facet0",
+        "overrides": {"facet_alpha": 0.0},
+        "kinds": ("docs", "code"),
+        "methods": ("fused", "fused_rerank"),
+    },
+    {
+        "group": "mining_weight",
+        "name": "freq0.15_facet0.15",
+        "overrides": {"facet_alpha": 0.15},
+        "kinds": ("docs", "code"),
+        "methods": ("fused", "fused_rerank"),
+    },
+    {
+        "group": "mining_weight",
+        "name": "freq0_facet0.05",
         "overrides": {"freq_alpha": 0.0},
-        "kinds": ("code",),
-        "methods": ("fused",),
+        "kinds": ("docs", "code"),
+        "methods": ("fused", "fused_rerank"),
+    },
+    {
+        "group": "single_lane",
+        "name": "fused (default)",
+        "overrides": {},
+        "kinds": ("docs", "code"),
+        "methods": ("fused", "fused_rerank"),
+    },
+    {
+        "group": "single_lane",
+        "name": "fts_only (rrf_w_vec=0)",
+        "overrides": {"rrf_w_vec": 0.0},
+        "kinds": ("docs", "code"),
+        "methods": ("fused", "fused_rerank"),
+    },
+    {
+        "group": "single_lane",
+        "name": "vec_only (rrf_w_fts=0)",
+        "overrides": {"rrf_w_fts": 0.0},
+        "kinds": ("docs", "code"),
+        "methods": ("fused", "fused_rerank"),
     },
 ]
 
@@ -313,6 +348,8 @@ def _run_retrieval_variants(
             settings = model(data_dir / "bench.db", **variant["overrides"])
             started = time.monotonic()
             for corpus in _fixture_ids(fixtures, variant["kinds"]):
+                if corpus not in judgments:
+                    continue
                 evaluation = asyncio.run(
                     _evaluate_corpus(
                         conn,

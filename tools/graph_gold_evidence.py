@@ -64,11 +64,10 @@ def collect(
             conn,
             """SELECT ci.callee_entity_id AS entity_id, ae.qualified_name,
                       count(*) AS calls, min(ci.id) AS first_call_id,
-                      sum(CASE WHEN rs.status='conflict' THEN 1 ELSE 0 END) AS conflicts
+                      sum(CASE WHEN cr.status='conflict' THEN 1 ELSE 0 END) AS conflicts
                FROM call_instances ci
                JOIN api_entities ae ON ae.id=ci.callee_entity_id
-               LEFT JOIN review_status rs ON rs.entity_type='call_instance'
-                 AND rs.entity_id=ci.id AND rs.tenant_id=ci.tenant_id
+               LEFT JOIN call_reviews cr ON cr.call_instance_id=ci.id
                WHERE ci.version_id=? AND ci.in_target_api=1 AND ae.version_id=?
                GROUP BY ci.callee_entity_id, ae.qualified_name
                HAVING conflicts=0
@@ -79,11 +78,10 @@ def collect(
             conn,
             """SELECT ci.caller_entity_id AS entity_id, ae.qualified_name,
                       count(*) AS calls, min(ci.id) AS first_call_id,
-                      sum(CASE WHEN rs.status='conflict' THEN 1 ELSE 0 END) AS conflicts
+                      sum(CASE WHEN cr.status='conflict' THEN 1 ELSE 0 END) AS conflicts
                FROM call_instances ci
                JOIN api_entities ae ON ae.id=ci.caller_entity_id
-               LEFT JOIN review_status rs ON rs.entity_type='call_instance'
-                 AND rs.entity_id=ci.id AND rs.tenant_id=ci.tenant_id
+               LEFT JOIN call_reviews cr ON cr.call_instance_id=ci.id
                WHERE ci.version_id=? AND ci.in_target_api=1 AND ae.version_id=?
                GROUP BY ci.caller_entity_id, ae.qualified_name
                HAVING conflicts=0
@@ -103,11 +101,23 @@ def collect(
         excluded_calls = int(
             conn.execute(
                 "SELECT count(*) FROM call_instances ci"
-                " JOIN review_status rs ON rs.entity_type='call_instance'"
-                " AND rs.entity_id=ci.id AND rs.tenant_id=ci.tenant_id"
-                " WHERE ci.version_id=? AND rs.status='conflict'",
+                " JOIN call_reviews cr ON cr.call_instance_id=ci.id"
+                " WHERE ci.version_id=? AND cr.status='conflict'",
                 (version_id,),
             ).fetchone()[0]
+        )
+    uid_of = {
+        int(row[0]): str(row[1])
+        for row in conn.execute(
+            "SELECT id, call_uid FROM call_instances WHERE version_id=?",
+            (version_id,),
+        ).fetchall()
+    }
+    for candidate in inbound + outbound:
+        candidate["stable_key"] = (
+            f"call_instances:{uid_of[candidate['first_call_id']]}"
+            if candidate.get("first_call_id") in uid_of
+            else ""
         )
     mentions = _rows(
         conn,
@@ -122,10 +132,11 @@ def collect(
     )
     pattern_next = []
     for row in conn.execute(
-        "SELECT id, pattern, support FROM seq_patterns"
+        "SELECT id, pattern, support, pattern_hash FROM seq_patterns"
         " WHERE version_id=? ORDER BY support DESC, id LIMIT 60",
         (version_id,),
     ):
+        pattern_hash = str(row[3])
         names = json.loads(str(row[1]))
         if len(names) < 2:
             continue
@@ -142,6 +153,7 @@ def collect(
             pattern_next.append(
                 {
                     "row_id": int(row[0]),
+                    "stable_key": f"seq_patterns:usage:{pattern_hash}",
                     "source": str(names[0]),
                     "target": str(names[1]),
                     "source_id": found[0],
@@ -153,7 +165,7 @@ def collect(
             break
     coverage = _rows(
         conn,
-        """SELECT c.id, c.document_id, c.covered_kind, c.support, d.url
+        """SELECT c.id, c.document_id, c.covered_kind, c.support, d.url, c.pattern_hash
            FROM doc_pattern_coverage c JOIN documents d ON d.id=c.document_id
            WHERE c.version_id=? AND d.version_id=?
            ORDER BY c.support DESC, c.id LIMIT 12""",

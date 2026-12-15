@@ -346,6 +346,39 @@ def _index_code(conn, settings, entry: dict[str, Any], meta: dict[str, Any]) -> 
     }
 
 
+def _bind_entity_sources(conn, entries: list[dict[str, Any]]) -> dict[str, str]:
+    """Bind every docs version to its code entity source after a rebuild.
+
+    The spec declares the binding (`entity_source`); the dataset carries it as
+    rows, so a rebuild without this step leaves doc retrieval without entities
+    and silently changes mining reads."""
+    from libref.services.registry.libraries import LibraryService
+    from tests.e2e.bench import archive as bench_archive
+
+    bound: dict[str, str] = {}
+    for entry in entries:
+        if entry.get("kind") != "docs":
+            continue
+        source_ref = str(entry.get("entity_source") or "")
+        if not source_ref:
+            continue
+        source = next(
+            (item for item in entries if bench_archive.fixture_id(item) == source_ref),
+            None,
+        )
+        if source is None:
+            continue
+        LibraryService(conn).bind_entity_source(
+            str(entry["library"]),
+            str(entry["version"]),
+            str(source["version"]),
+            ecosystem=str(entry["ecosystem"]),
+            source_ecosystem=str(source["ecosystem"]),
+        )
+        bound[bench_archive.fixture_id(entry)] = source_ref
+    return bound
+
+
 def build(
     out_dir: Path = DATA,
     names: list[str] | None = None,
@@ -402,6 +435,9 @@ def build(
                 }
             )
             manifest["fixtures"][name] = info
+        bound = _bind_entity_sources(conn, entries)
+        for name, source_ref in bound.items():
+            manifest["fixtures"][name]["entity_source"] = source_ref
     finally:
         conn.close()
     (out_dir / "manifest.json").write_text(

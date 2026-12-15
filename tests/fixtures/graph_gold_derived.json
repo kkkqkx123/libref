@@ -5,7 +5,7 @@
   "cases": [
     {
       "name": "derived-inherit-unique-base",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:api_entities#26443",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:api_entities#org.gradle.api.internal.AbstractTask",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -16,17 +16,26 @@
       "entity": "org.gradle.api.internal.AbstractTask",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["inherit"],
-      "expected_seed": "api:26443",
-      "expected_nodes": ["api:26443", "api:26791"],
-      "expected_relations": ["inherit"],
-      "expected_evidence_refs": ["api_entities:26443@35:default"],
+      "relation_types": [
+        "inherit"
+      ],
+      "expected_seed": "api:org.gradle.api.internal.AbstractTask",
+      "expected_nodes": [
+        "api:org.gradle.api.internal.AbstractTask",
+        "api:org.gradle.api.internal.TaskInternal"
+      ],
+      "expected_relations": [
+        "inherit"
+      ],
+      "expected_evidence_refs": [
+        "api_entities:org.gradle.api.internal.AbstractTask"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": true
     },
     {
       "name": "derived-mentions-reverse-doc-links",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_api_links#1826592,1916982,1933089,1933174,1933194,1933206,1933237",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_api_links#https://docs.gradle.org/current/userguide/base_plugin.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature,https://docs.gradle.org/current/userguide/upgrading_version_7.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature,https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature,https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature,https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature,https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature,https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -37,34 +46,38 @@
       "entity": "org.gradle.api.tasks.bundling.AbstractArchiveTask",
       "direction": "backward",
       "depth": 1,
-      "relation_types": ["mentions"],
-      "expected_seed": "api:32187",
-      "expected_nodes": [
-        "api:32187",
-        "doc:72857",
-        "doc:83801",
-        "doc:85809",
-        "doc:85816",
-        "doc:85817",
-        "doc:85818",
-        "doc:85821"
+      "relation_types": [
+        "mentions"
       ],
-      "expected_relations": ["mentions"],
+      "expected_seed": "api:org.gradle.api.tasks.bundling.AbstractArchiveTask",
+      "expected_nodes": [
+        "api:org.gradle.api.tasks.bundling.AbstractArchiveTask",
+        "doc:https://docs.gradle.org/current/userguide/base_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/upgrading_version_7.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md"
+      ],
+      "expected_relations": [
+        "mentions"
+      ],
       "expected_evidence_refs": [
-        "doc_api_links:1826592@35:default",
-        "doc_api_links:1916982@35:default",
-        "doc_api_links:1933089@35:default",
-        "doc_api_links:1933174@35:default",
-        "doc_api_links:1933194@35:default",
-        "doc_api_links:1933206@35:default",
-        "doc_api_links:1933237@35:default"
+        "doc_api_links:https://docs.gradle.org/current/userguide/base_plugin.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature",
+        "doc_api_links:https://docs.gradle.org/current/userguide/upgrading_version_7.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature",
+        "doc_api_links:https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature",
+        "doc_api_links:https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature",
+        "doc_api_links:https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature",
+        "doc_api_links:https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature",
+        "doc_api_links:https://docs.gradle.org/current/userguide/working_with_files.md:org.gradle.api.tasks.bundling.AbstractArchiveTask:signature"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "derived-mentions-from-doc-page",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_api_links#1878542,1878543,1878551",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_api_links#https://docs.gradle.org/current/userguide/jvm_toolchains_plugins.md:org.gradle.initialization.definition.DefaultInjectedPluginDependencies.id:symbol,https://docs.gradle.org/current/userguide/jvm_toolchains_plugins.md:org.gradle.plugin.use.internal.PluginsAwareScript.plugins:symbol,https://docs.gradle.org/current/userguide/jvm_toolchains_plugins.md:org.gradle.initialization.DefaultSettings.toolchainManagement:symbol",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -75,21 +88,30 @@
       "entity": "https://docs.gradle.org/current/userguide/jvm_toolchains_plugins.md",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["mentions"],
-      "expected_seed": "doc:79117",
-      "expected_nodes": ["doc:79117", "api:35981", "api:36393", "api:39303"],
-      "expected_relations": ["mentions"],
+      "relation_types": [
+        "mentions"
+      ],
+      "expected_seed": "doc:https://docs.gradle.org/current/userguide/jvm_toolchains_plugins.md",
+      "expected_nodes": [
+        "api:org.gradle.initialization.DefaultSettings.toolchainManagement",
+        "api:org.gradle.initialization.definition.DefaultInjectedPluginDependencies.id",
+        "api:org.gradle.plugin.use.internal.PluginsAwareScript.plugins",
+        "doc:https://docs.gradle.org/current/userguide/jvm_toolchains_plugins.md"
+      ],
+      "expected_relations": [
+        "mentions"
+      ],
       "expected_evidence_refs": [
-        "doc_api_links:1878542@35:default",
-        "doc_api_links:1878543@35:default",
-        "doc_api_links:1878551@35:default"
+        "doc_api_links:https://docs.gradle.org/current/userguide/jvm_toolchains_plugins.md:org.gradle.initialization.DefaultSettings.toolchainManagement:symbol",
+        "doc_api_links:https://docs.gradle.org/current/userguide/jvm_toolchains_plugins.md:org.gradle.initialization.definition.DefaultInjectedPluginDependencies.id:symbol",
+        "doc_api_links:https://docs.gradle.org/current/userguide/jvm_toolchains_plugins.md:org.gradle.plugin.use.internal.PluginsAwareScript.plugins:symbol"
       ],
       "expected_truncated": true,
       "edges_from_seed_only": true
     },
     {
       "name": "derived-pattern-next-adjacent-pair",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:seq_patterns#97",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:seq_patterns#usage:6b6c5fa8026a8b58f77906ee0b6a3203ea5a5aab",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -100,17 +122,26 @@
       "entity": "org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["pattern_next"],
-      "expected_seed": "api:27077",
-      "expected_nodes": ["api:27077", "api:27135"],
-      "expected_relations": ["pattern_next"],
-      "expected_evidence_refs": ["seq_patterns:97@35:default"],
+      "relation_types": [
+        "pattern_next"
+      ],
+      "expected_seed": "api:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
+      "expected_nodes": [
+        "api:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
+        "api:org.gradle.api.internal.artifacts.dependencies.DefaultMutableModuleDependencyCapabilitiesHandler.requireCapability"
+      ],
+      "expected_relations": [
+        "pattern_next"
+      ],
+      "expected_evidence_refs": [
+        "seq_patterns:usage:6b6c5fa8026a8b58f77906ee0b6a3203ea5a5aab"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": true
     },
     {
       "name": "derived-covers-pattern-from-doc",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_pattern_coverage#39831,39993,40157,40174",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_pattern_coverage#https://docs.gradle.org/current/userguide/best_practices_dependencies.md:ffb74229217b4a923ba431f9e78d510250fea69f,https://docs.gradle.org/current/userguide/best_practices_dependencies.md:a5a4e987330e7eb5d7b1d5f7276d6fff5c6ff037,https://docs.gradle.org/current/userguide/best_practices_dependencies.md:1597a372fc7c6c660c35d930544c189afac3ed12,https://docs.gradle.org/current/userguide/best_practices_dependencies.md:bf4ec1de11a64bdda8d71fea2cc4f123fd1a6293",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -121,28 +152,32 @@
       "entity": "https://docs.gradle.org/current/userguide/best_practices_dependencies.md",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["covers_pattern"],
-      "expected_seed": "doc:72885",
-      "expected_nodes": [
-        "doc:72885",
-        "pattern:9:03d2453754c6b8863bd9f96c3e29d69d99421cecd02752f9d2a2395f12e73c2e",
-        "pattern:9:66e3626157732ec89cee4d54457f25bf477d15effcba79502c2a36abe8909279",
-        "pattern:9:7476577a706c257a2f53457d2180f18edb923d0de45be19cf0aede7cb5656cc8",
-        "pattern:9:e9068ad07da2b60dc14e04d91a2ec8f9e357d89c96b0e389526ae6f383d59228"
+      "relation_types": [
+        "covers_pattern"
       ],
-      "expected_relations": ["covers_pattern"],
+      "expected_seed": "doc:https://docs.gradle.org/current/userguide/best_practices_dependencies.md",
+      "expected_nodes": [
+        "doc:https://docs.gradle.org/current/userguide/best_practices_dependencies.md",
+        "pattern:usage:1597a372fc7c6c660c35d930544c189afac3ed12",
+        "pattern:usage:a5a4e987330e7eb5d7b1d5f7276d6fff5c6ff037",
+        "pattern:usage:bf4ec1de11a64bdda8d71fea2cc4f123fd1a6293",
+        "pattern:usage:ffb74229217b4a923ba431f9e78d510250fea69f"
+      ],
+      "expected_relations": [
+        "covers_pattern"
+      ],
       "expected_evidence_refs": [
-        "doc_pattern_coverage:39831@35:default",
-        "doc_pattern_coverage:39993@35:default",
-        "doc_pattern_coverage:40157@35:default",
-        "doc_pattern_coverage:40174@35:default"
+        "doc_pattern_coverage:https://docs.gradle.org/current/userguide/best_practices_dependencies.md:1597a372fc7c6c660c35d930544c189afac3ed12",
+        "doc_pattern_coverage:https://docs.gradle.org/current/userguide/best_practices_dependencies.md:a5a4e987330e7eb5d7b1d5f7276d6fff5c6ff037",
+        "doc_pattern_coverage:https://docs.gradle.org/current/userguide/best_practices_dependencies.md:bf4ec1de11a64bdda8d71fea2cc4f123fd1a6293",
+        "doc_pattern_coverage:https://docs.gradle.org/current/userguide/best_practices_dependencies.md:ffb74229217b4a923ba431f9e78d510250fea69f"
       ],
       "expected_truncated": true,
       "edges_from_seed_only": true
     },
     {
       "name": "derived-member-cluster-and-features",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:api_clusters#73;doc_feature_node_links#560403,560404,560405,560406,560407,560409,560410,560413,560414,560416",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:api_clusters#usage:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities;doc_feature_node_links#https://docs.gradle.org/current/userguide/component_metadata_rules.md:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities:org,https://docs.gradle.org/current/userguide/component_metadata_rules.md:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities:org.gradle",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -153,42 +188,30 @@
       "entity": "org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
       "direction": "backward",
       "depth": 1,
-      "relation_types": ["member"],
-      "expected_seed": "api:27077",
-      "expected_nodes": [
-        "api:27077",
-        "cluster:9:2",
-        "feature:9:org",
-        "feature:9:org.gradle",
-        "feature:9:org.gradle.api",
-        "feature:9:org.gradle.api.internal",
-        "feature:9:org.gradle.api.internal.artifacts",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies.DefaultMutableModuleDependencyCapabilitiesHandler",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies.DefaultMutableModuleDependencyCapabilitiesHandler.requireCapability"
+      "relation_types": [
+        "member"
       ],
-      "expected_relations": ["member"],
+      "expected_seed": "api:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
+      "expected_nodes": [
+        "api:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
+        "cluster:usage:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities+org.gradle.api.internal.artifacts.dependencies.DefaultMutableModuleDependencyCapabilitiesHandler.requireCapability",
+        "feature:usage:org",
+        "feature:usage:org.gradle"
+      ],
+      "expected_relations": [
+        "member"
+      ],
       "expected_evidence_refs": [
-        "api_clusters:73@35:default",
-        "doc_feature_node_links:560403@35:default",
-        "doc_feature_node_links:560404@35:default",
-        "doc_feature_node_links:560405@35:default",
-        "doc_feature_node_links:560406@35:default",
-        "doc_feature_node_links:560407@35:default",
-        "doc_feature_node_links:560409@35:default",
-        "doc_feature_node_links:560410@35:default",
-        "doc_feature_node_links:560413@35:default",
-        "doc_feature_node_links:560414@35:default",
-        "doc_feature_node_links:560416@35:default"
+        "api_clusters:usage:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
+        "doc_feature_node_links:https://docs.gradle.org/current/userguide/component_metadata_rules.md:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities:org",
+        "doc_feature_node_links:https://docs.gradle.org/current/userguide/component_metadata_rules.md:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities:org.gradle"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "derived-parent-feature-chain",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:feature_nodes#393",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:feature_nodes#usage:org.gradle",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -199,17 +222,26 @@
       "entity": "org.gradle",
       "direction": "backward",
       "depth": 1,
-      "relation_types": ["parent"],
-      "expected_seed": "feature:9:org.gradle",
-      "expected_nodes": ["feature:9:org", "feature:9:org.gradle"],
-      "expected_relations": ["parent"],
-      "expected_evidence_refs": ["feature_nodes:393@35:default"],
+      "relation_types": [
+        "parent"
+      ],
+      "expected_seed": "feature:usage:org.gradle",
+      "expected_nodes": [
+        "feature:usage:org",
+        "feature:usage:org.gradle"
+      ],
+      "expected_relations": [
+        "parent"
+      ],
+      "expected_evidence_refs": [
+        "feature_nodes:usage:org.gradle"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "derived-doc-link-cross-page",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_link_edges#11,12",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_link_edges#https://docs.gradle.org/current/userguide/antlr_plugin.md>https://docs.gradle.org/current/userguide/java_library_plugin.md,https://docs.gradle.org/current/userguide/antlr_plugin.md>https://docs.gradle.org/current/userguide/working_with_files.md",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -220,42 +252,46 @@
       "entity": "https://docs.gradle.org/current/userguide/antlr_plugin.md",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["doc_link"],
-      "expected_seed": "doc:72620",
-      "expected_nodes": [
-        "doc:72620",
-        "doc:78578",
-        "doc:78579",
-        "doc:78581",
-        "doc:78584",
-        "doc:78585",
-        "doc:78586",
-        "doc:78591",
-        "doc:78595",
-        "doc:78596",
-        "doc:85730",
-        "doc:85732",
-        "doc:85733",
-        "doc:85735",
-        "doc:85738",
-        "doc:85739",
-        "doc:85740",
-        "doc:85741",
-        "doc:85743",
-        "doc:85744",
-        "doc:85746"
+      "relation_types": [
+        "doc_link"
       ],
-      "expected_relations": ["doc_link"],
+      "expected_seed": "doc:https://docs.gradle.org/current/userguide/antlr_plugin.md",
+      "expected_nodes": [
+        "doc:https://docs.gradle.org/current/userguide/antlr_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md",
+        "doc:https://docs.gradle.org/current/userguide/working_with_files.md"
+      ],
+      "expected_relations": [
+        "doc_link"
+      ],
       "expected_evidence_refs": [
-        "doc_link_edges:11@35:default",
-        "doc_link_edges:12@35:default"
+        "doc_link_edges:https://docs.gradle.org/current/userguide/antlr_plugin.md>https://docs.gradle.org/current/userguide/java_library_plugin.md",
+        "doc_link_edges:https://docs.gradle.org/current/userguide/antlr_plugin.md>https://docs.gradle.org/current/userguide/working_with_files.md"
       ],
       "expected_truncated": true,
       "edges_from_seed_only": true
     },
     {
       "name": "derived-community-member-chain",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:api_clusters#73;doc_feature_node_links#560403,560404,560405,560406,560407,560409,560410,560413,560414,560416",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:api_clusters#usage:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities;doc_feature_node_links#https://docs.gradle.org/current/userguide/component_metadata_rules.md:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities:org,https://docs.gradle.org/current/userguide/component_metadata_rules.md:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities:org.gradle",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -266,42 +302,30 @@
       "entity": "org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
       "direction": "both",
       "depth": 1,
-      "relation_types": ["member"],
-      "expected_seed": "api:27077",
-      "expected_nodes": [
-        "api:27077",
-        "cluster:9:2",
-        "feature:9:org",
-        "feature:9:org.gradle",
-        "feature:9:org.gradle.api",
-        "feature:9:org.gradle.api.internal",
-        "feature:9:org.gradle.api.internal.artifacts",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies.DefaultMutableModuleDependencyCapabilitiesHandler",
-        "feature:9:org.gradle.api.internal.artifacts.dependencies.DefaultMutableModuleDependencyCapabilitiesHandler.requireCapability"
+      "relation_types": [
+        "member"
       ],
-      "expected_relations": ["member"],
+      "expected_seed": "api:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
+      "expected_nodes": [
+        "api:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
+        "cluster:usage:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities+org.gradle.api.internal.artifacts.dependencies.DefaultMutableModuleDependencyCapabilitiesHandler.requireCapability",
+        "feature:usage:org",
+        "feature:usage:org.gradle"
+      ],
+      "expected_relations": [
+        "member"
+      ],
       "expected_evidence_refs": [
-        "api_clusters:73@35:default",
-        "doc_feature_node_links:560403@35:default",
-        "doc_feature_node_links:560404@35:default",
-        "doc_feature_node_links:560405@35:default",
-        "doc_feature_node_links:560406@35:default",
-        "doc_feature_node_links:560407@35:default",
-        "doc_feature_node_links:560409@35:default",
-        "doc_feature_node_links:560410@35:default",
-        "doc_feature_node_links:560413@35:default",
-        "doc_feature_node_links:560414@35:default",
-        "doc_feature_node_links:560416@35:default"
+        "api_clusters:usage:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities",
+        "doc_feature_node_links:https://docs.gradle.org/current/userguide/component_metadata_rules.md:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities:org",
+        "doc_feature_node_links:https://docs.gradle.org/current/userguide/component_metadata_rules.md:org.gradle.api.internal.artifacts.dependencies.AbstractModuleDependency.capabilities:org.gradle"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "derived-mentions-weak-edge-excluded",
-      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_api_links#1892786-1892799",
+      "source_ref": "tests/e2e/bench/data/graph-gold/graph-gold.db@gradle/v9.9.1:doc_api_links#https://docs.gradle.org/current/userguide/play_plugin.md:org.gradle.internal.scopeids.id.ScopeId.id:context_symbol,https://docs.gradle.org/current/userguide/play_plugin.md:org.gradle.configuration.internal.TestListenerBuildOperationDecorator.A:name_fuzzy",
       "scope": {
         "library": "gradle",
         "version": "v9.9.1",
@@ -312,19 +336,18 @@
       "entity": "https://docs.gradle.org/current/userguide/play_plugin.md",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["mentions"],
-      "expected_seed": "doc:80796",
-      "expected_nodes": ["doc:80796"],
+      "relation_types": [
+        "mentions"
+      ],
+      "expected_seed": "doc:https://docs.gradle.org/current/userguide/play_plugin.md",
+      "expected_nodes": [
+        "doc:https://docs.gradle.org/current/userguide/play_plugin.md"
+      ],
       "expected_relations": [],
       "expected_evidence_refs": [],
       "forbidden_nodes": [
-        "api:38166",
-        "api:39856",
-        "api:39133",
-        "api:27656",
-        "api:30974",
-        "api:32409",
-        "api:32455"
+        "api:org.gradle.configuration.internal.TestListenerBuildOperationDecorator.A",
+        "api:org.gradle.internal.scopeids.id.ScopeId.id"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": true

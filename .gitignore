@@ -56,3 +56,6 @@ tests/e2e/bench/outputs/
 # performance benchmark reports and machine-local baselines
 # (only spec, scripts and docs are versioned)
 tests/e2e/perf/outputs/
+
+# database
+*.db

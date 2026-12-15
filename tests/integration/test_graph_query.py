@@ -5,9 +5,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import sys
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -249,8 +249,11 @@ def _seed(conn) -> None:
     conn.execute(
         "INSERT INTO doc_pattern_coverage(id, library_id, version_id, profile_id,"
         " document_id, pattern_hash, pattern, covered_kind, support, tenant_id)"
-        " VALUES (1, 1, 1, 1, 1, 'pattern-1', ?, 'prose', 7, 'default')",
-        (json.dumps(["pkg.client.Client", "pkg.client.Client.send"]),),
+        " VALUES (1, 1, 1, 1, 1, ?, ?, 'prose', 7, 'default')",
+        (
+            pattern_hash(["pkg.client.Client", "pkg.client.Client.send"]),
+            json.dumps(["pkg.client.Client", "pkg.client.Client.send"]),
+        ),
     )
     conn.execute(
         "INSERT INTO doc_consistency(id, library_id, version_id, profile_id,"
@@ -819,6 +822,11 @@ def test_gold_cases_match_seeded_source_of_truth(conn, monkeypatch, tmp_path) ->
 
 
 def test_gold_cases_are_fixture_backed(conn, monkeypatch, tmp_path) -> None:
+    from libref.services.graph_query import (
+        resolve_stable_evidence,
+        resolve_stable_node,
+    )
+
     _seed(conn)
     cases = _GOLD["cases"]
     row_tables = {
@@ -832,6 +840,7 @@ def test_gold_cases_are_fixture_backed(conn, monkeypatch, tmp_path) -> None:
         "import_edges",
         "doc_link_edges",
         "doc_pattern_coverage",
+        "doc_consistency",
         "documents",
     }
     names: set[str] = set()
@@ -853,51 +862,45 @@ def test_gold_cases_are_fixture_backed(conn, monkeypatch, tmp_path) -> None:
         assert str(case["source_ref"]).startswith(
             "tests/integration/test_graph_query.py::_seed"
         )
+        # Stable pins only: row-id pins always carry @ followed by digits.
+        for pinned in (
+            [case.get("source_ref", "")]
+            + list(case.get("expected_evidence_refs", []))
+            + list(case.get("expected_nodes", []))
+            + list(case.get("forbidden_nodes", []) or [])
+        ):
+            assert not re.search(r"@\d", str(pinned)), pinned
         assert case["mode"] in GRAPH_MODES
         assert case.get("direction", "both") in GRAPH_DIRECTIONS
         assert set(case.get("relation_types") or []) <= set(GRAPH_RELATIONS)
         relations.update(case["expected_relations"])
         assert not set(case.get("forbidden_nodes") or []) & set(case["expected_nodes"])
         for ref in case["expected_evidence_refs"]:
-            table, separator, marker = str(ref).partition(":")
+            table, separator, key = str(ref).partition(":")
             assert separator and table in row_tables
-            row_id, separator, scope = marker.partition("@")
-            assert separator and row_id.isdigit()
-            version, _, tenant = scope.partition(":")
-            assert version.isdigit()
-            columns = {
-                str(row[1])
-                for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
-            }
-            sql = f"SELECT 1 FROM {table} WHERE id = ? AND version_id = ?"
-            params: list[Any] = [int(row_id), int(version)]
-            if "tenant_id" in columns:
-                sql += " AND tenant_id = ?"
-                params.append(tenant)
-            assert conn.execute(sql, params).fetchone() is not None, ref
-        for node_id in case["expected_nodes"]:
-            kind, separator, marker = str(node_id).partition(":")
-            assert separator
-            if kind == "api":
-                assert conn.execute(
-                    "SELECT 1 FROM api_entities WHERE id = ?", (int(marker),)
-                ).fetchone()
-            elif kind == "doc":
-                assert conn.execute(
-                    "SELECT 1 FROM documents WHERE id = ?", (int(marker),)
-                ).fetchone()
-            elif kind == "cluster":
-                assert conn.execute(
-                    "SELECT 1 FROM api_clusters WHERE id = ?",
-                    (int(marker.split(":")[0]),),
-                ).fetchone()
-            elif kind == "pattern":
-                assert conn.execute(
-                    "SELECT 1 FROM doc_pattern_coverage WHERE id = ?",
-                    (int(marker.split(":")[0]),),
-                ).fetchone()
-            else:
-                assert kind in {"file", "feature"}
+            assert resolve_stable_evidence(
+                conn,
+                library="graphlib",
+                version="1.0",
+                tenant="default",
+                profile="usage",
+                table=table,
+                key=key,
+            ), ref
+        for node_id in list(case["expected_nodes"] or []) + list(
+            case.get("forbidden_nodes") or []
+        ):
+            kind, _, _rest = str(node_id).partition(":")
+            if kind == "file":
+                continue
+            assert resolve_stable_node(
+                conn,
+                library="graphlib",
+                version="1.0",
+                tenant="default",
+                profile="usage",
+                stable=node_id,
+            ), (case["name"], node_id)
         modes.add(case["mode"])
     assert modes == set(GRAPH_MODES)
     assert relations == set(GRAPH_RELATIONS)
@@ -980,14 +983,14 @@ def test_audit_checks_evidence_scope_and_expected_refs(
     )
     case = dict(
         _GOLD["cases"][0],
-        expected_evidence_refs=["call_instances:9999@1:default"],
+        expected_evidence_refs=["call_instances:no-such-call"],
     )
     report = service.audit(
         [case], library="graphlib", version="1.0", tenant_id="default"
     )
     assert report["cases"][0]["evidence_traceability"] == 1.0
     assert report["cases"][0]["passed"] is False
-    assert report["cases"][0]["actual_evidence_refs"] == ["call_instances:1@1:default"]
+    assert report["cases"][0]["actual_evidence_refs"] == ["call_instances:call-1"]
 
 
 def test_audit_reports_unexpected_truncation(conn, monkeypatch, tmp_path) -> None:
@@ -1049,7 +1052,7 @@ def test_audit_export_tool_writes_reviewable_report(
     assert "- edge evidence traceability: 1.0" in text
     assert "- node evidence traceability: 1.0" in text
     assert "- source ref: tests/integration/test_graph_query.py::_seed" in text
-    assert "(expected call_instances:1@1:default)" in text
+    assert "(expected call_instances:call-1)" in text
 
 
 def test_audit_export_tool_supports_strict_mode(conn, monkeypatch, tmp_path) -> None:

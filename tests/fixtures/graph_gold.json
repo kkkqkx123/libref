@@ -3,224 +3,334 @@
   "cases": [
     {
       "name": "direct-call-path",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:call_instances#1",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:call_instances#call-1",
       "mode": "path",
       "entity": "pkg.client.Client",
       "target": "pkg.client.Client.send",
       "direction": "forward",
-      "relation_types": ["call"],
-      "expected_seed": "api:1",
+      "relation_types": [
+        "call"
+      ],
+      "expected_seed": "api:pkg.client.Client",
       "expected_found": true,
-      "expected_nodes": ["api:1", "api:2"],
-      "expected_relations": ["call"],
-      "expected_evidence_refs": ["call_instances:1@1:default"],
+      "expected_nodes": [
+        "api:pkg.client.Client",
+        "api:pkg.client.Client.send"
+      ],
+      "expected_relations": [
+        "call"
+      ],
+      "expected_evidence_refs": [
+        "call_instances:call-1"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": true
     },
     {
       "name": "ordered-pattern-edge",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:seq_patterns#1",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:seq_patterns#usage:3d0e92b57abd12ebb12b970ed7d684c10e6ca1aa",
       "mode": "neighbors",
       "entity": "pkg.client.Client",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["pattern_next"],
-      "expected_seed": "api:1",
-      "expected_nodes": ["api:1", "api:2"],
-      "expected_relations": ["pattern_next"],
-      "expected_evidence_refs": ["seq_patterns:1@1:default"],
+      "relation_types": [
+        "pattern_next"
+      ],
+      "expected_seed": "api:pkg.client.Client",
+      "expected_nodes": [
+        "api:pkg.client.Client",
+        "api:pkg.client.Client.send"
+      ],
+      "expected_relations": [
+        "pattern_next"
+      ],
+      "expected_evidence_refs": [
+        "seq_patterns:usage:3d0e92b57abd12ebb12b970ed7d684c10e6ca1aa"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": true
     },
     {
       "name": "strong-document-mentions",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:doc_api_links#1",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:doc_api_links#https://g.example/api:pkg.client.Client.send:symbol",
       "mode": "neighbors",
       "entity": "pkg.client.Client.send",
       "direction": "backward",
       "depth": 1,
-      "relation_types": ["mentions"],
-      "expected_seed": "api:2",
-      "expected_nodes": ["api:2", "doc:1"],
-      "forbidden_nodes": ["doc:2"],
-      "expected_relations": ["mentions"],
-      "expected_evidence_refs": ["doc_api_links:1@1:default"],
+      "relation_types": [
+        "mentions"
+      ],
+      "expected_seed": "api:pkg.client.Client.send",
+      "expected_nodes": [
+        "api:pkg.client.Client.send",
+        "doc:https://g.example/api"
+      ],
+      "forbidden_nodes": [
+        "doc:https://g.example/weak"
+      ],
+      "expected_relations": [
+        "mentions"
+      ],
+      "expected_evidence_refs": [
+        "doc_api_links:https://g.example/api:pkg.client.Client.send:symbol"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "cluster-siblings",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:api_clusters#1-2,doc_feature_node_links#1",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:api_clusters#usage:pkg.client.Client.send,usage:pkg.client.Client.close;doc_feature_node_links#https://g.example/api:pkg.client.Client.send:pkg.client.send",
       "mode": "community",
       "entity": "pkg.client.Client.send",
-      "relation_types": ["member"],
-      "expected_seed": "api:2",
-      "expected_nodes": [
-        "api:2",
-        "api:4",
-        "cluster:1:4",
-        "feature:1:pkg.client.send"
+      "relation_types": [
+        "member"
       ],
-      "expected_relations": ["member"],
+      "expected_seed": "api:pkg.client.Client.send",
+      "expected_nodes": [
+        "api:pkg.client.Client.close",
+        "api:pkg.client.Client.send",
+        "cluster:usage:pkg.client.Client.close+pkg.client.Client.send",
+        "feature:usage:pkg.client.send"
+      ],
+      "expected_relations": [
+        "member"
+      ],
       "expected_evidence_refs": [
-        "api_clusters:1@1:default",
-        "api_clusters:2@1:default",
-        "doc_feature_node_links:1@1:default"
+        "api_clusters:usage:pkg.client.Client.close",
+        "api_clusters:usage:pkg.client.Client.send",
+        "doc_feature_node_links:https://g.example/api:pkg.client.Client.send:pkg.client.send"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "file-level-impact",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:call_instances#4",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:call_instances#call-4",
       "mode": "impact",
       "entity": "pkg.client.Client",
-      "relation_types": ["call"],
-      "expected_seed": "api:1",
-      "expected_nodes": ["api:1", "file:1:pkg/script.py"],
-      "expected_relations": ["call"],
-      "expected_evidence_refs": ["call_instances:4@1:default"],
+      "relation_types": [
+        "call"
+      ],
+      "expected_seed": "api:pkg.client.Client",
+      "expected_nodes": [
+        "api:pkg.client.Client",
+        "file:pkg/script.py"
+      ],
+      "expected_relations": [
+        "call"
+      ],
+      "expected_evidence_refs": [
+        "call_instances:call-4"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "reverse-import-edge",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:import_edges#1",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:import_edges#pkg/entry.py:pkg.client.Client",
       "mode": "neighbors",
       "entity": "pkg.client.Client",
       "direction": "backward",
       "depth": 1,
-      "relation_types": ["import"],
-      "expected_seed": "api:1",
-      "expected_nodes": ["api:1", "file:1:pkg/entry.py"],
-      "expected_relations": ["import"],
-      "expected_evidence_refs": ["import_edges:1@1:default"],
+      "relation_types": [
+        "import"
+      ],
+      "expected_seed": "api:pkg.client.Client",
+      "expected_nodes": [
+        "api:pkg.client.Client",
+        "file:pkg/entry.py"
+      ],
+      "expected_relations": [
+        "import"
+      ],
+      "expected_evidence_refs": [
+        "import_edges:pkg/entry.py:pkg.client.Client"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "inherited-base-edge",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:api_entities#5",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:api_entities#pkg.client.SecureClient",
       "mode": "neighbors",
       "entity": "pkg.client.SecureClient",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["inherit"],
-      "expected_seed": "api:5",
-      "expected_nodes": ["api:1", "api:5"],
-      "expected_relations": ["inherit"],
-      "expected_evidence_refs": ["api_entities:5@1:default"],
+      "relation_types": [
+        "inherit"
+      ],
+      "expected_seed": "api:pkg.client.SecureClient",
+      "expected_nodes": [
+        "api:pkg.client.Client",
+        "api:pkg.client.SecureClient"
+      ],
+      "expected_relations": [
+        "inherit"
+      ],
+      "expected_evidence_refs": [
+        "api_entities:pkg.client.SecureClient"
+      ],
       "expected_truncated": false,
       "edges_from_seed_only": true
     },
     {
       "name": "document-pattern-evidence",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:doc_api_links#1,doc_pattern_coverage#1,doc_consistency#1",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:doc_api_links#https://g.example/api:pkg.client.Client.send:symbol;doc_pattern_coverage#https://g.example/api:3d0e92b57abd12ebb12b970ed7d684c10e6ca1aa;doc_consistency#https://g.example/api:coverage",
       "mode": "neighbors",
       "entity": "pkg.client.Client.send",
       "direction": "both",
       "depth": 2,
-      "relation_types": ["mentions", "covers_pattern"],
-      "expected_seed": "api:2",
-      "expected_nodes": ["api:2", "doc:1", "pattern:1:pattern-1"],
-      "expected_relations": ["covers_pattern", "mentions"],
+      "relation_types": [
+        "mentions",
+        "covers_pattern"
+      ],
+      "expected_seed": "api:pkg.client.Client.send",
+      "expected_nodes": [
+        "api:pkg.client.Client.send",
+        "doc:https://g.example/api",
+        "pattern:usage:3d0e92b57abd12ebb12b970ed7d684c10e6ca1aa"
+      ],
+      "expected_relations": [
+        "covers_pattern",
+        "mentions"
+      ],
       "expected_evidence_refs": [
-        "doc_api_links:1@1:default",
-        "doc_pattern_coverage:1@1:default"
+        "doc_api_links:https://g.example/api:pkg.client.Client.send:symbol",
+        "doc_pattern_coverage:https://g.example/api:3d0e92b57abd12ebb12b970ed7d684c10e6ca1aa"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "document-navigation-chunks",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:doc_api_links#1,doc_link_edges#1",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:doc_api_links#https://g.example/api:pkg.client.Client.send:symbol;doc_link_edges#https://g.example/api>https://g.example/related",
       "mode": "neighbors",
       "entity": "pkg.client.Client.send",
       "direction": "both",
       "depth": 2,
-      "relation_types": ["mentions", "doc_link"],
-      "expected_seed": "api:2",
-      "expected_nodes": ["api:2", "doc:1", "doc:3", "doc:4"],
-      "expected_relations": ["doc_link", "mentions"],
+      "relation_types": [
+        "mentions",
+        "doc_link"
+      ],
+      "expected_seed": "api:pkg.client.Client.send",
+      "expected_nodes": [
+        "api:pkg.client.Client.send",
+        "doc:https://g.example/api",
+        "doc:https://g.example/related",
+        "doc:https://g.example/related"
+      ],
+      "expected_relations": [
+        "doc_link",
+        "mentions"
+      ],
       "expected_evidence_refs": [
-        "doc_api_links:1@1:default",
-        "doc_link_edges:1@1:default"
+        "doc_api_links:https://g.example/api:pkg.client.Client.send:symbol",
+        "doc_link_edges:https://g.example/api>https://g.example/related"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "feature-parent-chain",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:feature_nodes#1,doc_feature_node_links#1,api_clusters#1-2",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:feature_nodes#usage:pkg.client.send;doc_feature_node_links#https://g.example/api:pkg.client.Client.send:pkg.client.send;api_clusters#usage:pkg.client.Client.send,usage:pkg.client.Client.close",
       "mode": "community",
       "entity": "pkg.client.Client.send",
-      "relation_types": ["member", "parent"],
-      "expected_seed": "api:2",
-      "expected_nodes": [
-        "api:2",
-        "api:4",
-        "cluster:1:4",
-        "feature:1:pkg.client",
-        "feature:1:pkg.client.send"
+      "relation_types": [
+        "member",
+        "parent"
       ],
-      "expected_relations": ["member", "parent"],
+      "expected_seed": "api:pkg.client.Client.send",
+      "expected_nodes": [
+        "api:pkg.client.Client.close",
+        "api:pkg.client.Client.send",
+        "cluster:usage:pkg.client.Client.close+pkg.client.Client.send",
+        "feature:usage:pkg.client",
+        "feature:usage:pkg.client.send"
+      ],
+      "expected_relations": [
+        "member",
+        "parent"
+      ],
       "expected_evidence_refs": [
-        "api_clusters:1@1:default",
-        "api_clusters:2@1:default",
-        "doc_feature_node_links:1@1:default",
-        "feature_nodes:1@1:default"
+        "api_clusters:usage:pkg.client.Client.close",
+        "api_clusters:usage:pkg.client.Client.send",
+        "doc_feature_node_links:https://g.example/api:pkg.client.Client.send:pkg.client.send",
+        "feature_nodes:usage:pkg.client.send"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "usage-context",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:call_instances#1,call_instances#3,seq_patterns#1,doc_api_links#1",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:call_instances#call-1;call_instances#call-3;seq_patterns#usage:3d0e92b57abd12ebb12b970ed7d684c10e6ca1aa;doc_api_links#https://g.example/api:pkg.client.Client.send:symbol",
       "mode": "usage",
       "entity": "pkg.client.Client.send",
-      "relation_types": ["call", "mentions", "pattern_next"],
-      "expected_seed": "api:2",
-      "expected_nodes": ["api:1", "api:2", "api:4", "doc:1"],
-      "expected_relations": ["call", "mentions", "pattern_next"],
+      "relation_types": [
+        "call",
+        "mentions",
+        "pattern_next"
+      ],
+      "expected_seed": "api:pkg.client.Client.send",
+      "expected_nodes": [
+        "api:pkg.client.Client",
+        "api:pkg.client.Client.close",
+        "api:pkg.client.Client.send",
+        "doc:https://g.example/api"
+      ],
+      "expected_relations": [
+        "call",
+        "mentions",
+        "pattern_next"
+      ],
       "expected_evidence_refs": [
-        "call_instances:1@1:default",
-        "call_instances:3@1:default",
-        "doc_api_links:1@1:default",
-        "seq_patterns:1@1:default",
-        "seq_patterns:2@1:default"
+        "call_instances:call-1",
+        "call_instances:call-3",
+        "doc_api_links:https://g.example/api:pkg.client.Client.send:symbol",
+        "seq_patterns:usage:3d0e92b57abd12ebb12b970ed7d684c10e6ca1aa",
+        "seq_patterns:usage:4a2b27ddc1577ead16110727d8e805351cf27339"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "ambiguous-call-diagnostic",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:call_instances#2,call_instances#4",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:call_instances#call-2;call_instances#call-4",
       "mode": "neighbors",
       "entity": "pkg.client.Client",
       "direction": "backward",
       "depth": 1,
-      "relation_types": ["call"],
+      "relation_types": [
+        "call"
+      ],
       "include_ambiguous": true,
-      "expected_seed": "api:1",
-      "expected_nodes": ["api:1", "api:3", "file:1:pkg/script.py"],
-      "expected_relations": ["call"],
+      "expected_seed": "api:pkg.client.Client",
+      "expected_nodes": [
+        "api:pkg.client.Client",
+        "api:pkg.helper.retry",
+        "file:pkg/script.py"
+      ],
+      "expected_relations": [
+        "call"
+      ],
       "expected_evidence_refs": [
-        "call_instances:2@1:default",
-        "call_instances:4@1:default"
+        "call_instances:call-2",
+        "call_instances:call-4"
       ],
       "expected_truncated": false,
       "edges_from_seed_only": false
     },
     {
       "name": "path-miss-with-relation-filter",
-      "source_ref": "tests/integration/test_graph_query.py::_seed:import_edges#1",
+      "source_ref": "tests/integration/test_graph_query.py::_seed:import_edges#pkg/entry.py:pkg.client.Client",
       "mode": "path",
       "entity": "pkg.client.Client",
       "target": "pkg.helper.retry",
       "direction": "forward",
       "depth": 1,
-      "relation_types": ["import"],
-      "expected_seed": "api:1",
+      "relation_types": [
+        "import"
+      ],
+      "expected_seed": "api:pkg.client.Client",
       "expected_found": false,
       "expected_nodes": [],
       "expected_relations": [],
