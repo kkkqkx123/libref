@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from libref.mining import eligibility as _eligibility
+
 
 async def induce_labels(
     conn,
@@ -128,29 +130,14 @@ async def induce_labels(
 
         scope_ids = mining_version_ids(conn, library, version, ecosystem)
         if scope_ids:
-            base = "(rs.status IS NULL OR rs.status != 'conflict')"
-            shape_filter = (
-                base
-                if include_unconfirmed
-                else (
-                    f"{base} AND call_instances.target_status != 'version_unconfirmed'"
-                    if include_ambiguous
-                    else (
-                        f"{base} AND call_instances.target_status = 'resolved_target'"
-                        " AND (call_instances.confidence != 'AMBIGUOUS'"
-                        " OR rs.status='approved')"
-                        " AND (COALESCE(call_instances.resolve_kind,'') NOT IN ('stdlib','builtin')"
-                        " OR rs.status='approved')"
-                    )
-                )
+            _shape_body, _shape_params = _eligibility.admission_sql(
+                "call_instances",
+                "rs",
+                include_ambiguous=include_ambiguous,
+                include_unconfirmed=include_unconfirmed,
+                macro_policy=str(policy),
             )
-            if policy == "exclude":
-                shape_filter += " AND COALESCE(relation_kind,'direct') != 'macro'"
-            elif policy == "approved_only":
-                shape_filter += (
-                    " AND (COALESCE(relation_kind,'direct') != 'macro'"
-                    " OR rs.status='approved')"
-                )
+            shape_filter = _shape_body
             in_v = ",".join("?" for _ in scope_ids)
             in_a = ",".join("?" for _ in wanted_apis)
             shape_params: list[Any] = [*scope_ids, *wanted_apis]

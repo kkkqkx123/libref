@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from libref.mining import eligibility as _eligibility
 from libref.services.code.mining_read.common import (
     _call_filter_sql,
     _profile_context,
@@ -31,35 +32,16 @@ def _alias_extra(
     macro_policy,
     review_alias="rs",
 ):
-    parts: list[str] = []
-    params: list[Any] = []
-    wanted = sorted({str(k) for k in (resolve_kinds or []) if str(k).strip()})
-    if wanted:
-        marks = ",".join("?" for _ in wanted)
-        parts.append(f" AND {alias}.resolve_kind IN ({marks})")
-        params.extend(wanted)
-    relations = sorted({str(k) for k in (relation_kinds or []) if str(k).strip()})
-    policy = str(macro_policy or "exclude")
-    if policy == "exclude" and "macro" in relations:
-        policy = "review_only"
-    if relations:
-        marks = ",".join("?" for _ in relations)
-        parts.append(f" AND COALESCE({alias}.relation_kind,'direct') IN ({marks})")
-        params.extend(relations)
-    elif policy == "approved_only":
-        parts.append(
-            f" AND (COALESCE({alias}.relation_kind,'direct') != 'macro'"
-            f" OR {review_alias}.status='approved')"
-        )
-    elif policy != "review_only":
-        parts.append(f" AND COALESCE({alias}.relation_kind,'direct') != 'macro'")
-    if min_args is not None:
-        parts.append(f" AND {alias}.argument_count >= ?")
-        params.append(int(min_args))
-    if max_args is not None:
-        parts.append(f" AND {alias}.argument_count <= ?")
-        params.append(int(max_args))
-    return "".join(parts), params
+    body, params = _eligibility.whitelist_sql(
+        alias,
+        review_alias,
+        relation_kinds=relation_kinds,
+        resolve_kinds=resolve_kinds,
+        macro_policy=str(macro_policy or "exclude"),
+        min_args=min_args,
+        max_args=max_args,
+    )
+    return (f" AND {body}" if body else ""), params
 
 
 class ApiUsageReader:
@@ -385,36 +367,21 @@ class ApiUsageReader:
             str(_policy),
         )
         placeholders = ",".join("?" for _ in vids)
-        base_filter = "(rs.status IS NULL OR rs.status != 'conflict')"
-        if include_ambiguous:
-            conf = f"AND {base_filter}"
-        else:
-            conf = (
-                f"AND {base_filter} "
-                "AND (call_instances.confidence != 'AMBIGUOUS'"
-                " OR rs.status='approved')"
-                " AND (COALESCE(call_instances.resolve_kind,'') NOT IN ('stdlib','builtin')"
-                " OR rs.status='approved')"
+
+        def _conf(alias: str, review: str) -> str:
+            body, _params = _eligibility.admission_sql(
+                alias,
+                review,
+                include_ambiguous=include_ambiguous,
+                macro_policy="review_only",
+                target_gate=False,
             )
+            return f"AND {body}" if body else ""
+
+        conf = _conf("call_instances", "rs")
         placeholders_w = ",".join("?" for _ in wanted)
-        no_conflict_inner = "(rh2.status IS NULL OR rh2.status != 'conflict')"
-        no_conflict_outer = "(rh.status IS NULL OR rh.status != 'conflict')"
-        if include_ambiguous:
-            inner_conf = f"AND {no_conflict_inner}"
-            outer_conf = f"AND {no_conflict_outer}"
-        else:
-            inner_conf = (
-                f"AND {no_conflict_inner} "
-                "AND (h2.confidence != 'AMBIGUOUS' OR rh2.status='approved')"
-                " AND (h2.resolve_kind NOT IN ('stdlib','builtin')"
-                " OR rh2.status='approved')"
-            )
-            outer_conf = (
-                f"AND {no_conflict_outer} "
-                "AND (h.confidence != 'AMBIGUOUS' OR rh.status='approved')"
-                " AND (COALESCE(h.resolve_kind,'') NOT IN ('stdlib','builtin')"
-                " OR rh.status='approved')"
-            )
+        inner_conf = _conf("h2", "rh2")
+        outer_conf = _conf("h", "rh")
         hit_rows = self._conn.execute(
             f"SELECT h.scope, h.callee_name"
             " FROM call_instances h LEFT JOIN call_reviews rh"

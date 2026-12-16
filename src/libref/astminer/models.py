@@ -46,8 +46,60 @@ ResolveKind = Literal[
     "scope",
     "builtin",
     "param-shadowed",
+    "ambiguous-multiple",
     "unresolved",
 ]
+
+RESOLVE_KINDS = (
+    "alias-direct",
+    "alias-external",
+    "alias-suffix",
+    "stdlib",
+    "factory",
+    "import-preferred",
+    "inherited",
+    "self-direct",
+    "self-inherited",
+    "receiver-type",
+    "same-file",
+    "suffix",
+    "scope",
+    "builtin",
+    "param-shadowed",
+    "ambiguous-multiple",
+    "unresolved",
+)
+
+# Primary call shape: the mutually exclusive syntax form of one call site.
+RelationKind = Literal[
+    "direct",
+    "method",
+    "constructor",
+    "pointer",
+    "funcref",
+    "macro",
+]
+
+RELATION_KINDS = ("direct", "method", "constructor", "pointer", "funcref", "macro")
+
+# Stackable call roles: orthogonal to the primary shape, any subset may hold.
+CallRole = Literal["chained", "callback", "async"]
+
+CALL_ROLES = ("chained", "callback", "async")
+
+TargetStatus = Literal[
+    "resolved_target",
+    "prefix_candidate",
+    "version_unconfirmed",
+    "not_target",
+]
+
+TARGET_STATUSES = (
+    "resolved_target",
+    "prefix_candidate",
+    "version_unconfirmed",
+    "not_target",
+)
 
 
 class CodeSnippet(BaseModel):
@@ -123,7 +175,9 @@ class RawCall(BaseModel):
     receiver: str | None = None
     func: str = ""
     argument_count: int = 0
-    relation_kind: str = "direct"
+    relation_kind: RelationKind = "direct"
+    call_roles: list[CallRole] = Field(default_factory=list)
+    source_parse_error: bool = False
     macro_generated: bool = False
     macro_host: str = ""
     macro_host_file: str = ""
@@ -149,7 +203,7 @@ class CallInstanceRecord(BaseModel):
     argument_count: int = 0
     call_order: int = 0
     confidence: Confidence
-    resolve_kind: str = ""
+    resolve_kind: ResolveKind
     repo: str = ""
     commit_sha: str = ""
     source_id: int | None = None
@@ -157,8 +211,9 @@ class CallInstanceRecord(BaseModel):
     source_role: str = "implementation"
     origin_kind: str = "repo_file"
     in_target_api: bool = False
-    target_status: str = TARGET_STATUS_RESOLVED
-    relation_kind: str = "direct"
+    target_status: TargetStatus = TARGET_STATUS_RESOLVED
+    relation_kind: RelationKind = "direct"
+    call_roles: list[CallRole] = Field(default_factory=list)
     macro_generated: bool = False
     macro_host: str = ""
     macro_host_file: str = ""

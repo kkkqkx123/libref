@@ -4,8 +4,14 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from typing import cast
 
-from libref.astminer.models import ApiDeclRecord, RawCall
+from libref.astminer.models import (
+    ApiDeclRecord,
+    CallRole,
+    RawCall,
+    RelationKind,
+)
 
 
 def lookup(
@@ -97,6 +103,8 @@ def encode_records(
                 "func": call.func,
                 "argument_count": call.argument_count,
                 "relation_kind": call.relation_kind,
+                "call_roles": list(call.call_roles),
+                "source_parse_error": bool(call.source_parse_error),
                 "macro_generated": bool(call.macro_generated),
                 "macro_host": call.macro_host,
                 "macro_host_file": call.macro_host_file,
@@ -172,7 +180,15 @@ def decode_records(
                     end_byte=int(item.get("end_byte", 0)),
                     receiver=item.get("receiver"),
                     func=str(item.get("func", "") or item["raw"].rpartition(".")[2]),
-                    relation_kind=str(item.get("relation_kind", "direct") or "direct"),
+                    relation_kind=cast(
+                        RelationKind,
+                        str(item.get("relation_kind", "direct") or "direct"),
+                    ),
+                    call_roles=cast(
+                        "list[CallRole]",
+                        [r for r in item.get("call_roles", []) if r],
+                    ),
+                    source_parse_error=bool(item.get("source_parse_error", False)),
                     macro_generated=bool(item.get("macro_generated", False)),
                     macro_host=str(item.get("macro_host", "")),
                     macro_host_file=str(item.get("macro_host_file", "")),

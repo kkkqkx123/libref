@@ -35,6 +35,9 @@ class CacheKey:
     include_ambiguous: bool
     pattern_limit: int
     watermark: str
+    macro_policy: str = "exclude"
+    relation_kinds: tuple[str, ...] = ()
+    resolve_kinds: tuple[str, ...] = ()
 
 
 @dataclass(slots=True)

@@ -460,8 +460,10 @@ def ingest_snippets(
             path = _synthetic_path(
                 source_key, snippet.sample_id, suffix_for_language(language)
             )
-            decls, aliases, raw = ast_engine.extract_file(
-                path, cfg, snippet.code.encode("utf-8")
+            decls, aliases, raw, _parse_evidence = (
+                ast_engine.extract_file_with_evidence(
+                    path, cfg, snippet.code.encode("utf-8")
+                )
             )
             context_aliases: list[tuple[str, str, str | None]] = []
             context_text = "\n".join(
@@ -504,7 +506,6 @@ def ingest_snippets(
                 target_names=effective_names,
                 target_prefixes=prefixes,
                 source_target_status=source_status,
-                strict_target_status=bool(filt.get("require_resolved_targets")),
                 stdlib_filter_enabled=bool(
                     getattr(settings, "stdlib_filter_enabled", True)
                 ),

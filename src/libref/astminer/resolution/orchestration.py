@@ -12,6 +12,7 @@ from libref.astminer.models import (
     CallInstanceRecord,
     Confidence,
     RawCall,
+    ResolveKind,
 )
 from libref.astminer.resolution.candidates import _disambiguate, _filter_candidates
 from libref.astminer.resolution.helpers import (
@@ -56,7 +57,6 @@ def resolve_calls(
     stdlib_filter_enabled: bool = True,
     stdlib_table_version: str = _stdlib.STDLIB_TABLE_VERSION,
     source_target_status: str = "",
-    strict_target_status: bool = False,
 ) -> list[CallInstanceRecord]:
     by_file: dict[str, set[str]] = {}
     parent_by_qual: dict[str, str | None] = {}
@@ -171,6 +171,7 @@ def resolve_calls(
             argument_count=call.argument_count,
             relation_kind=call.relation_kind,
             macro_generated=call.macro_generated,
+            parse_has_error=call.source_parse_error,
             target_names=target_names,
             stdlib_filter_enabled=stdlib_filter_enabled,
             stdlib_table_version=stdlib_table_version,
@@ -183,7 +184,15 @@ def resolve_calls(
         names = frozenset(target_names or ())
         prefix_hit = bool(prefixes) and resolved.startswith(prefixes)
         name_hit = bool(names) and resolved in names
-        if source_role == "implementation":
+        # Target status is derived from the resolution outcome alone; the
+        # source role only decides whether the corpus faces the target
+        # library at all. A prefix hit that stayed ambiguous is a candidate,
+        # a determinate hit on a name or a declared prefix is resolved, and
+        # known externals are never targets regardless of the source.
+        known_external = resolve_kind in ("stdlib", "builtin", "param-shadowed")
+        if known_external:
+            in_target = False
+        elif source_role == "implementation":
             in_target = True
         elif names or prefixes:
             in_target = name_hit or prefix_hit
@@ -191,18 +200,17 @@ def resolve_calls(
             in_target = False
         if source_target_status == TARGET_STATUS_UNCONFIRMED:
             target_status = TARGET_STATUS_UNCONFIRMED
-        elif not in_target:
+        elif known_external:
             target_status = TARGET_STATUS_EXTERNAL
-        elif source_role == "implementation" or (
-            name_hit
-            and confidence != "AMBIGUOUS"
-            and resolve_kind not in ("unresolved", "stdlib", "builtin")
-        ):
+        elif confidence == "AMBIGUOUS":
+            if in_target and source_role != "implementation":
+                target_status = TARGET_STATUS_PREFIX
+            else:
+                target_status = TARGET_STATUS_EXTERNAL
+        elif source_role == "implementation" or name_hit or prefix_hit:
             target_status = TARGET_STATUS_RESOLVED
-        elif strict_target_status:
-            target_status = TARGET_STATUS_PREFIX
         else:
-            target_status = TARGET_STATUS_RESOLVED
+            target_status = TARGET_STATUS_EXTERNAL
         base_sample = (
             f"{call.caller_file}::{call.caller}"
             if call.caller
@@ -235,6 +243,7 @@ def resolve_calls(
                 in_target_api=in_target,
                 target_status=target_status,
                 relation_kind=call.relation_kind,
+                call_roles=list(call.call_roles),
                 macro_generated=call.macro_generated,
                 macro_host=call.macro_host,
                 macro_host_file=call.macro_host_file,
@@ -267,10 +276,11 @@ def resolve_one(
     argument_count: int | None = None,
     relation_kind: str = "direct",
     macro_generated: bool = False,
+    parse_has_error: bool = False,
     target_names: set[str] | frozenset[str] | None = None,
     stdlib_filter_enabled: bool = True,
     stdlib_table_version: str = _stdlib.STDLIB_TABLE_VERSION,
-) -> tuple[str, Confidence, str]:
+) -> tuple[str, Confidence, ResolveKind]:
     """Resolve one call, then apply stdlib and macro-shape classification."""
     result = _resolve_one_core(
         raw,
@@ -299,8 +309,19 @@ def resolve_one(
         and kind != "stdlib"
         and _stdlib.is_stdlib(resolved or raw, language, stdlib_table_version)
     ):
-        return resolved, "INFERRED", "stdlib"
-    if (macro_generated or relation_kind == "macro") and confidence == "EXTRACTED":
+        # The identity is certain; only the target belonging is external,
+        # which the target-status axis already records.
+        confidence = "EXTRACTED"
+        kind = "stdlib"
+        if parse_has_error:
+            confidence = "INFERRED"
+        return resolved, confidence, kind
+    # Only calls harvested from inside a macro body lose certainty: whether
+    # the host macro is ever expanded with these arguments is unknown. A
+    # plain macro invocation is resolved like any other call.
+    if macro_generated and confidence == "EXTRACTED":
+        confidence = "INFERRED"
+    if parse_has_error and confidence == "EXTRACTED":
         confidence = "INFERRED"
     return resolved, confidence, kind
 
@@ -323,7 +344,7 @@ def _resolve_one_core(
     receiver: str | None = None,
     argument_count: int | None = None,
     target_names: set[str] | frozenset[str] | None = None,
-) -> tuple[str, Confidence, str]:
+) -> tuple[str, Confidence, ResolveKind]:
     if not raw:
         return raw, "AMBIGUOUS", "unresolved"
     raw = raw.replace("::", ".").replace("->", ".")
@@ -331,10 +352,9 @@ def _resolve_one_core(
     raw = _strip_glued_new(raw, alias_map, index)
     head, _, _rest = raw.partition(".")
     if is_builtin_bare(raw, alias_map, language) and raw not in same_file:
-        # A known builtin/global has exactly one identity, so the reference is
-        # not ambiguous; it is only inferred in the sense that the target is
-        # platform-owned and absent from this repository.
-        return raw, "INFERRED", "builtin"
+        # A known builtin/global has exactly one identity: the reference is
+        # certain, and only its target belonging is external.
+        return raw, "EXTRACTED", "builtin"
     if (
         "." not in raw
         and caller
@@ -355,10 +375,11 @@ def _resolve_one_core(
             and resolved not in declared
             and resolved not in (target_names or ())
         ):
-            # Stdlib targets are named exactly once; mining drops them via
-            # the source column unless a reviewer approves them. A target
-            # API with the same name is resolved as a normal declared call.
-            return resolved, "INFERRED", "stdlib"
+            # Stdlib targets are named exactly once and certainly; mining
+            # drops them via the target-status axis unless a reviewer
+            # approves them. A target API with the same name is resolved
+            # as a normal declared call.
+            return resolved, "EXTRACTED", "stdlib"
         rewritten = _rewrite_factory_chain(
             resolved, declared, index, same_file, return_by_qual or {}
         )
@@ -444,7 +465,7 @@ def _resolve_one_core(
         preferred = _prefer_imported(candidates, alias_map)
         if preferred is not None:
             return preferred, "INFERRED", "import-preferred"
-        return raw, "AMBIGUOUS", "unresolved"
+        return raw, "AMBIGUOUS", "ambiguous-multiple"
     if len(candidates) == 1:
         if picked == raw or picked in same_file:
             return picked, "EXTRACTED", "suffix"

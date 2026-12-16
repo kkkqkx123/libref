@@ -138,7 +138,7 @@ def test_rust_macro_body_and_argument_calls_are_low_confidence():
     resolved = ast_resolution.resolve_calls(
         decls, {"m.rs": aliases}, raw, "repo", language="rust"
     )
-    macro_calls = [c for c in resolved if c.relation_kind == "macro"]
+    macro_calls = [c for c in resolved if c.macro_generated]
     assert macro_calls
     assert all(c.confidence == "INFERRED" for c in macro_calls)
 

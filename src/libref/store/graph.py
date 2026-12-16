@@ -26,6 +26,12 @@ logger = logging.getLogger(__name__)
 Direction = Literal["forward", "backward", "both"]
 
 STRONG_DOC_LINKS = ("symbol", "signature")
+# Edge confidence ranks traversal: certain edges are visited before
+# inferred ones regardless of relation type. For call edges the value is
+# the resolution certainty of the underlying call; for derived edges
+# (pattern_next, member, covers_pattern) it records source certainty only.
+_CONFIDENCE_RANK = {"EXTRACTED": 2, "INFERRED": 1, "AMBIGUOUS": 0}
+
 GRAPH_RELATIONS = (
     "call",
     "import",
@@ -118,7 +124,7 @@ class _EdgeRecord:
 
     values: tuple[Any, ...]
     nodes: _NodeVariants
-    rank: tuple[int, float, str]
+    rank: tuple[int, int, float, str]
     direction: Direction
     anchor: str
 
@@ -155,6 +161,7 @@ def _pack_edge(
             )
         values.append(value)
     rank = (
+        _CONFIDENCE_RANK.get(edge.confidence, 1),
         10 if edge.relation in {"call", "inherit", "mentions", "import"} else 1,
         edge.weight,
         edge.id,
@@ -234,6 +241,20 @@ def _edge_id(
 ) -> str:
     raw = f"{source}\x00{target}\x00{relation}\x00{source_id or 0}\x00{evidence_key}"
     return _digest(raw)
+
+
+def _call_roles_of(raw: Any) -> list[str]:
+    if isinstance(raw, (list, tuple)):
+        return [str(item) for item in raw if str(item)]
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(str(raw))
+    except TypeError, ValueError:
+        return []
+    return (
+        [str(item) for item in parsed if str(item)] if isinstance(parsed, list) else []
+    )
 
 
 def _evidence_ref(
@@ -377,6 +398,9 @@ class GraphView:
         pattern_limit: int = 200,
         query_budget: int = 400,
         include_ambiguous: bool = False,
+        macro_policy: str = "exclude",
+        relation_kinds: frozenset[str] | None = None,
+        resolve_kinds: frozenset[str] | None = None,
         cache: GraphAdjacencyCache | None = None,
     ) -> None:
         self._raw_conn = conn
@@ -392,9 +416,13 @@ class GraphView:
         self._max_fanout = max(1, int(max_fanout))
         self._pattern_limit = max(0, int(pattern_limit))
         self._include_ambiguous = bool(include_ambiguous)
+        self._macro_policy = str(macro_policy or "exclude")
+        self._relation_kinds = relation_kinds
+        self._resolve_kinds = resolve_kinds
         self._nodes: dict[str, GraphNode] = {}
         self._edges: dict[str, GraphEdge] = {}
         self._tenant_columns: dict[str, bool] = {}
+        self._call_roles_present: bool | None = None
         self._truncated = False
         self._cache = cache
         self._cache_lease: Any = None
@@ -432,6 +460,13 @@ class GraphView:
             include_ambiguous=self._include_ambiguous,
             pattern_limit=self._pattern_limit,
             watermark=watermark,
+            macro_policy=self._macro_policy,
+            relation_kinds=tuple(sorted(self._relation_kinds or ()))
+            if self._relation_kinds
+            else (),
+            resolve_kinds=tuple(sorted(self._resolve_kinds or ()))
+            if self._resolve_kinds
+            else (),
         )
         cache = self._cache
         lease = cache.acquire(key, lambda: self._build_snapshot(cache.max_edges))
@@ -485,6 +520,14 @@ class GraphView:
             return "", []
         prefix = f"{alias}." if alias else ""
         return f" AND {prefix}tenant_id = ?", [self._tenant_id]
+
+    def _has_call_roles(self) -> bool:
+        # Frozen benchmark databases may predate the roles column; the
+        # probe follows the tenant-column precedent already used here.
+        if self._call_roles_present is None:
+            rows = self._conn.execute("PRAGMA table_info(call_instances)").fetchall()
+            self._call_roles_present = any(str(row[1]) == "call_roles" for row in rows)
+        return self._call_roles_present
 
     def _review_sql(self) -> tuple[str, list[str]]:
         """Review verdict join; the call already carries the tenant."""
@@ -794,12 +837,23 @@ class GraphView:
             repo,
             caller_file,
             version_id,
+            relation_kind,
+            call_roles,
+            target_status,
+            review_status,
         ) = row
-        if confidence == "AMBIGUOUS" and not self._include_ambiguous:
-            return None
-        if (
-            str(resolve_kind or "") in {"stdlib", "builtin"}
-            and not self._include_ambiguous
+        from libref.mining.eligibility import keep as _admit
+
+        if not _admit(
+            str(confidence or ""),
+            str(resolve_kind or ""),
+            str(relation_kind or "direct"),
+            str(target_status or "resolved_target"),
+            str(review_status) if review_status is not None else None,
+            include_ambiguous=self._include_ambiguous,
+            relation_kinds=self._relation_kinds,
+            resolve_kinds=self._resolve_kinds,
+            macro_policy=self._macro_policy,
         ):
             return None
         source_id = caller_id if outbound else callee_id
@@ -845,6 +899,9 @@ class GraphView:
                 "line_start": int(line_s or 0),
                 "line_end": int(line_e or 0),
                 "resolve_kind": str(resolve_kind or ""),
+                "relation_kind": str(relation_kind or "direct"),
+                "call_roles": _call_roles_of(call_roles),
+                "target_status": str(target_status or "resolved_target"),
             },
         )
 
@@ -855,10 +912,12 @@ class GraphView:
         review, review_params = self._review_sql()
         tenant, tparams = self._tenant_sql("call_instances", "ci")
         column = "ci.caller_entity_id" if outbound else "ci.callee_entity_id"
+        roles_expr = "ci.call_roles" if self._has_call_roles() else "'[]'"
         rows = self._conn.execute(
             "SELECT ci.id, ci.caller_entity_id, ci.callee_entity_id, ci.callee_name,"
             " ci.confidence, ci.resolve_kind, ci.line_start, ci.line_end, ci.repo,"
-            " ci.caller_file, ci.version_id FROM call_instances ci"
+            f" ci.caller_file, ci.version_id, ci.relation_kind, {roles_expr},"
+            " ci.target_status, rs.status FROM call_instances ci"
             f"{review} WHERE {column} = ? AND {self._version_sql('ci.version_id')}"
             " AND ci.in_target_api = 1"
             " AND (rs.status IS NULL OR rs.status != 'conflict')"
@@ -1619,14 +1678,14 @@ class GraphView:
         return []
 
     @staticmethod
-    def _rank(edge: GraphEdge) -> tuple[int, float]:
+    def _rank(edge: GraphEdge) -> tuple[int, int, float]:
         # No row-id tie-break: Python's sort is stable (even with reverse),
         # so equal keys keep SQL order, and every SQL site orders by stable
         # content. Any digest or id tie-break would reintroduce rebuild drift.
         priority = (
             10 if edge.relation in {"call", "inherit", "mentions", "import"} else 1
         )
-        return (priority, edge.weight)
+        return (_CONFIDENCE_RANK.get(edge.confidence, 1), priority, edge.weight)
 
     @staticmethod
     def _target_of(edge: GraphEdge, node_id: str) -> str:
@@ -1928,6 +1987,9 @@ class _SnapshotView(GraphView):
             pattern_limit=source._pattern_limit,
             query_budget=1,
             include_ambiguous=source._include_ambiguous,
+            macro_policy=source._macro_policy,
+            relation_kinds=source._relation_kinds,
+            resolve_kinds=source._resolve_kinds,
         )
         self._budget.active = False
         self._max_edges = max(1, int(max_edges))

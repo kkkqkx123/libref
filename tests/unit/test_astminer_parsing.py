@@ -360,7 +360,7 @@ def test_java_method_reference_shapes(monkeypatch, tmp_path):
         decls, {"A.java": aliases}, raw, "test/repo"
     )
     by_resolved = {(c.caller_file, c.raw_callee): c for c in resolved}
-    assert by_resolved[("A.java", "String.valueOf")].confidence == "INFERRED"
+    assert by_resolved[("A.java", "String.valueOf")].confidence == "EXTRACTED"
     assert by_resolved[("A.java", "this.helper")].callee == "A.helper"
     assert by_resolved[("A.java", "this.helper")].confidence == "EXTRACTED"
 

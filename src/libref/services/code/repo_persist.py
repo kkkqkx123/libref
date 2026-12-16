@@ -162,8 +162,11 @@ def _upsert_calls(
                 getattr(call, "source_role", "implementation") or "implementation",
                 getattr(call, "origin_kind", "repo_file") or "repo_file",
                 1 if getattr(call, "in_target_api", True) else 0,
-                getattr(call, "target_status", "current") or "current",
+                getattr(call, "target_status", "resolved_target") or "resolved_target",
                 getattr(call, "relation_kind", "direct") or "direct",
+                _uid_json.dumps(
+                    list(getattr(call, "call_roles", []) or []), ensure_ascii=False
+                ),
                 1 if getattr(call, "macro_generated", False) else 0,
                 getattr(call, "macro_host", "") or "",
                 getattr(call, "macro_host_file", "") or "",
@@ -175,8 +178,12 @@ def _upsert_calls(
                 tenant_id,
             )
         )
-        needs_review = call.confidence == "AMBIGUOUS" or (
-            call.confidence == "INFERRED" and ent_id is None
+        # A parameter-shadowed name is a known non-call, not a review task;
+        # every other ambiguous outcome and any inferred row without a
+        # matched entity goes to the queue.
+        needs_review = call.resolve_kind != "param-shadowed" and (
+            call.confidence == "AMBIGUOUS"
+            or (call.confidence == "INFERRED" and ent_id is None)
         )
         if needs_review:
             review_uids.append(uid)
@@ -187,11 +194,11 @@ def _upsert_calls(
             " library_id, version_id, caller, receiver, func, argument_count,"
             " call_order, start_byte, end_byte, commit_sha, scope,"
             " resolve_kind, caller_entity_id, source_id, sample_id, source_role,"
-            " origin_kind, in_target_api, target_status, relation_kind,"
+            " origin_kind, in_target_api, target_status, relation_kind, call_roles,"
             " macro_generated, macro_host, macro_host_file, macro_definition_line,"
             " macro_nesting, macro_conditions, macro_body_kind, macro_body_signature,"
             " tenant_id)"
-            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
             " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT(call_uid) DO UPDATE SET callee_entity_id=excluded.callee_entity_id,"
             " callee_name=excluded.callee_name, args=excluded.args,"
@@ -206,6 +213,7 @@ def _upsert_calls(
             " source_role=excluded.source_role, origin_kind=excluded.origin_kind,"
             " in_target_api=excluded.in_target_api, target_status=excluded.target_status,"
             " relation_kind=excluded.relation_kind,"
+            " call_roles=excluded.call_roles,"
             " macro_generated=excluded.macro_generated, macro_host=excluded.macro_host,"
             " macro_host_file=excluded.macro_host_file,"
             " macro_definition_line=excluded.macro_definition_line,"

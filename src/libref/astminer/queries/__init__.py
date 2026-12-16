@@ -214,13 +214,16 @@ def is_preproc_condition(name: str) -> bool:
     )
 
 
+# Primary shape per capture category. Role segments (chained, callback,
+# async) are stackable and reported separately by roles_for_capture, so a
+# category that only carries a role maps to the neutral direct shape.
 _RELATION_BY_CATEGORY = {
     "macro": "macro",
     "method": "method",
-    "chained": "chained",
+    "chained": "direct",
     "pointer": "pointer",
     "funcref": "funcref",
-    "callback": "callback",
+    "callback": "direct",
     "constructor": "constructor",
     "reference": "funcref",
     "async": "direct",
@@ -229,12 +232,25 @@ _RELATION_BY_CATEGORY = {
     "super": "method",
 }
 
+_ROLE_SEGMENTS = frozenset({"chained", "callback", "async"})
+
 
 def relation_for_capture(name: str) -> str | None:
     parts = capture_parts(name)
     if len(parts) < 2 or parts[0] != "call":
         return None
     return _RELATION_BY_CATEGORY.get(parts[1])
+
+
+def roles_for_capture(name: str) -> tuple[str, ...]:
+    parts = capture_parts(name)
+    if len(parts) < 2 or parts[0] != "call":
+        return ()
+    found: list[str] = []
+    for segment in parts[1:]:
+        if segment in _ROLE_SEGMENTS and segment not in found:
+            found.append(segment)
+    return tuple(found)
 
 
 def is_call_capture(name: str) -> bool:

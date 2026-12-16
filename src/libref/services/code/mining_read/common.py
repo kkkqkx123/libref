@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from libref.mining import eligibility as _eligibility
 from libref.services.code.usage_sources import profile_source_context
 
 ProfileContext = tuple[list[int], set[int], dict[int, dict[str, Any]]]
@@ -108,68 +109,31 @@ def _call_filter_sql(
     macro_policy: str = "exclude",
 ) -> tuple[str, list[Any]]:
     """Shared call filter with review semantics; empty inputs keep history."""
-    parts: list[str] = ["(rs.status IS NULL OR rs.status != 'conflict')"]
-    params: list[Any] = []
-    parts.append(
-        f"COALESCE({alias}.target_status,'resolved_target') != 'version_unconfirmed'"
+    body, params = _eligibility.admission_sql(
+        alias,
+        "rs",
+        include_ambiguous=include_ambiguous,
+        relation_kinds=relation_kinds,
+        resolve_kinds=resolve_kinds,
+        macro_policy=macro_policy,
+        min_args=min_args,
+        max_args=max_args,
     )
-    if not include_ambiguous:
-        parts.append(
-            f"(COALESCE({alias}.target_status,'resolved_target') !='prefix_candidate'"
-            " OR rs.status='approved')"
-        )
-        parts.append(f"({alias}.confidence != 'AMBIGUOUS' OR rs.status='approved')")
-        # Stdlib/builtin references are certain externals (INFERRED), so the
-        # exclusion that once rode on AMBIGUOUS now rides on the source column.
-        parts.append(
-            f"(COALESCE({alias}.resolve_kind,'') NOT IN ('stdlib','builtin')"
-            " OR rs.status='approved')"
-        )
-    if resolve_kinds:
-        wanted = sorted({str(k) for k in resolve_kinds if str(k).strip()})
-        if wanted:
-            marks = ",".join("?" for _ in wanted)
-            parts.append(f"({alias}.resolve_kind IN ({marks}))")
-            params.extend(wanted)
-    relations = sorted({str(k) for k in (relation_kinds or []) if str(k).strip()})
-    if macro_policy == "exclude" and "macro" in relations:
-        macro_policy = "review_only"
-    if relations:
-        marks = ",".join("?" for _ in relations)
-        parts.append(f"(COALESCE({alias}.relation_kind,'direct') IN ({marks}))")
-        params.extend(relations)
-    elif macro_policy == "review_only":
-        pass
-    elif macro_policy == "approved_only":
-        parts.append(
-            f"(COALESCE({alias}.relation_kind,'direct') != 'macro'"
-            " OR rs.status='approved')"
-        )
-    else:
-        # Macro shape is excluded independently of the ambiguous-call switch.
-        parts.append(f"COALESCE({alias}.relation_kind,'direct') != 'macro'")
-    if min_args is not None:
-        parts.append(f"({alias}.argument_count >= ?)")
-        params.append(int(min_args))
-    if max_args is not None:
-        parts.append(f"({alias}.argument_count <= ?)")
-        params.append(int(max_args))
-    if not parts:
+    if not body:
         return "", []
-    return " AND " + " AND ".join(parts), params
+    return " AND " + body, params
 
 
 def _sibling_filter(alias: str, review: str, include_ambiguous: bool) -> str:
     """Review and confidence filter shared by single and batched sibling reads."""
-    base = f"AND ({review}.status IS NULL OR {review}.status != 'conflict')"
-    if include_ambiguous:
-        return base
-    return (
-        base
-        + f" AND ({alias}.confidence != 'AMBIGUOUS' OR {review}.status='approved')"
-        + f" AND (COALESCE({alias}.resolve_kind,'') NOT IN ('stdlib','builtin')"
-        + f" OR {review}.status='approved')"
+    body, _params = _eligibility.admission_sql(
+        alias,
+        review,
+        include_ambiguous=include_ambiguous,
+        macro_policy="review_only",
+        target_gate=False,
     )
+    return "AND " + body if body else ""
 
 
 class ReadSupport:

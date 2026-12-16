@@ -457,6 +457,9 @@ class GraphQueryService:
         profile: str | None,
         *,
         include_ambiguous: bool = False,
+        macro_policy: str = "exclude",
+        relation_kinds: list[str] | None = None,
+        resolve_kinds: list[str] | None = None,
     ) -> GraphView:
         name = str(profile or "usage")
         pids = _profile_context(self._conn, vids, name)[0]
@@ -481,6 +484,9 @@ class GraphQueryService:
             ),
             query_budget=int(setting_or_default(self._settings, "graph_query_budget")),
             include_ambiguous=include_ambiguous,
+            macro_policy=macro_policy,
+            relation_kinds=frozenset(relation_kinds) if relation_kinds else None,
+            resolve_kinds=frozenset(resolve_kinds) if resolve_kinds else None,
             cache=cache,
         )
 
@@ -513,6 +519,9 @@ class GraphQueryService:
         depth: int | None = None,
         relation_types: list[str] | None = None,
         include_ambiguous: bool = False,
+        macro_policy: str = "exclude",
+        relation_kinds: list[str] | None = None,
+        resolve_kinds: list[str] | None = None,
         debug: bool = False,
     ) -> dict[str, Any]:
         """Route one graph mode through the same bounded read view."""
@@ -536,8 +545,29 @@ class GraphQueryService:
             unknown = sorted(set(relation_types) - set(GRAPH_RELATIONS))
             if unknown:
                 raise ValueError(f"unsupported relation types: {', '.join(unknown)}")
+        from libref.astminer.models import RELATION_KINDS, RESOLVE_KINDS
+        from libref.mining.eligibility import MACRO_POLICIES
+
+        if macro_policy not in MACRO_POLICIES:
+            raise ValueError(f"unsupported macro policy: {macro_policy}")
+        if relation_kinds is not None:
+            bad = sorted(set(relation_kinds) - set(RELATION_KINDS))
+            if bad:
+                raise ValueError(f"unsupported relation kinds: {', '.join(bad)}")
+        if resolve_kinds is not None:
+            bad = sorted(set(resolve_kinds) - set(RESOLVE_KINDS))
+            if bad:
+                raise ValueError(f"unsupported resolve kinds: {', '.join(bad)}")
         vids = self._scope(library, version, ecosystem, tenant_id)
-        view = self._view(vids, tenant_id, profile, include_ambiguous=include_ambiguous)
+        view = self._view(
+            vids,
+            tenant_id,
+            profile,
+            include_ambiguous=include_ambiguous,
+            macro_policy=macro_policy,
+            relation_kinds=relation_kinds,
+            resolve_kinds=resolve_kinds,
+        )
         seed = self._seed(view, str(entity))
         hops = self._depth(depth)
         scope = {

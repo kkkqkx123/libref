@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from libref.mining import eligibility as _eligibility
 from libref.services.code.mining_evidence import (
     canonical_url,
     choose_canonical,
@@ -142,47 +143,16 @@ class PatternReader:
         if not sources:
             return []
         macro_policy = next(iter(_profiles.values()), {}).get("macro_policy", "exclude")
-        if macro_policy == "exclude":
-            macro_filter = " AND COALESCE(ci.relation_kind,'direct') != 'macro'"
-        elif macro_policy == "approved_only":
-            macro_filter = (
-                " AND (COALESCE(ci.relation_kind,'direct') != 'macro'"
-                " OR rs.status='approved')"
-            )
-        else:
-            macro_filter = ""
-        macro_names: set[str] = set()
-        if macro_policy == "exclude":
-            macro_names = {
-                str(row[0])
-                for row in self._conn.execute(
-                    "SELECT qualified_name FROM api_entities WHERE version_id IN ("
-                    + ",".join("?" for _ in vids)
-                    + ") AND kind='macro'",
-                    tuple(vids),
-                ).fetchall()
-            }
         source_marks = ",".join("?" for _ in sources)
         source_params = list(sources)
-        base_filter = "(rs.status IS NULL OR rs.status != 'conflict')"
-        if include_unconfirmed:
-            conf = f"AND {base_filter}"
-        elif include_ambiguous:
-            conf = (
-                f"AND {base_filter} "
-                "AND COALESCE(ci.target_status,'resolved_target')"
-                " != 'version_unconfirmed'"
-            )
-        else:
-            conf = (
-                f"AND {base_filter} "
-                "AND (ci.confidence != 'AMBIGUOUS' OR rs.status='approved')"
-                " AND (COALESCE(ci.resolve_kind,'') NOT IN ('stdlib','builtin')"
-                " OR rs.status='approved')"
-                " AND COALESCE(ci.target_status,'resolved_target')"
-                " NOT IN ('prefix_candidate', 'version_unconfirmed')"
-            )
-        conf += macro_filter
+        _conf_body, _conf_params = _eligibility.admission_sql(
+            "ci",
+            "rs",
+            include_ambiguous=include_ambiguous,
+            include_unconfirmed=include_unconfirmed,
+            macro_policy=str(macro_policy),
+        )
+        conf = f"AND {_conf_body}" if _conf_body else ""
         # Scopes missing any member can never contain the pattern as a subsequence,
         # so only those scopes are loaded in the second phase.
         # The persisted scope column is preferred; empty history falls back to
@@ -258,8 +228,6 @@ class PatternReader:
             macro_definition_line,
             macro_conditions,
         ) in rows:
-            if macro_policy == "exclude" and str(callee) in macro_names:
-                continue
             key = (vid, path, caller or "")
             label = labels.get(int(source_id or 0), {})
             slot = groups.get(key)

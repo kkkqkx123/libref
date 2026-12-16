@@ -135,6 +135,7 @@ def test_call_resolve_and_caller_link(conn, tmp_path):
         "scope",
         "builtin",
         "param-shadowed",
+        "ambiguous-multiple",
         "unresolved",
     }
     for callee, kind, _caller, _link, _recv, _func in rows:

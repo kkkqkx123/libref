@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from libref.astminer import queries as _queries
 from libref.astminer import rules as _rules
-from libref.astminer.models import ApiDeclRecord
+from libref.astminer.models import ApiDeclRecord, CallRole, RelationKind
 from libref.astminer.parse import _Entity, _merge_matches
 
 _PACKAGE_CLAIM_LANGUAGES = frozenset(
@@ -146,18 +148,19 @@ def _var_scope(decls: list[ApiDeclRecord], var: str, at: int) -> str:
 
 
 _RELATION_PRIORITY = {
-    "macro": 7,
-    "method": 6,
-    "constructor": 6,
-    "pointer": 5,
-    "direct": 4,
-    "chained": 3,
-    "callback": 2,
-    "funcref": 1,
+    "macro": 5,
+    "method": 4,
+    "constructor": 4,
+    "pointer": 3,
+    "funcref": 2,
+    "direct": 1,
 }
 
 
-def _relation_kind(items: list, node, source: bytes) -> str:
+def _call_shape(
+    items: list, node, source: bytes
+) -> tuple[RelationKind, list[CallRole]]:
+    """Primary shape plus stackable roles for one merged call match."""
     found = [
         kind
         for item in items
@@ -165,6 +168,20 @@ def _relation_kind(items: list, node, source: bytes) -> str:
     ]
     if node.type == "macro_invocation":
         found.append("macro")
-    if not found:
-        return "direct"
-    return max(found, key=lambda kind: _RELATION_PRIORITY.get(kind, 0))
+    primary = cast(
+        RelationKind,
+        max(found, key=lambda kind: _RELATION_PRIORITY.get(kind, 0))
+        if found
+        else "direct",
+    )
+    roles: list[CallRole] = []
+    for item in items:
+        for role in _queries.roles_for_capture(item.name):
+            typed_role = cast(CallRole, role)
+            if typed_role not in roles:
+                roles.append(typed_role)
+    return primary, roles
+
+
+def _relation_kind(items: list, node, source: bytes) -> str:
+    return _call_shape(items, node, source)[0]

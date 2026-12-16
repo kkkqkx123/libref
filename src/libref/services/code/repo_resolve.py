@@ -69,7 +69,6 @@ async def process_repo_batches(
             target_names=effective_names,
             target_prefixes=target_prefixes,
             source_target_status=source_status,
-            strict_target_status=bool(filt.get("require_resolved_targets")),
             stdlib_filter_enabled=bool(
                 getattr(settings, "stdlib_filter_enabled", True)
             ),

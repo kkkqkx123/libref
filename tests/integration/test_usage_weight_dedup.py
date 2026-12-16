@@ -80,7 +80,7 @@ def _seed_calls(
                     "repo_file",
                     1,
                     scope,
-                    "",
+                    "same-file",
                     "direct",
                     "resolved_target",
                     0,

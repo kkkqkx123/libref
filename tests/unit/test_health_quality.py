@@ -31,7 +31,7 @@ def _add_entity(conn, version_id, name, signature):
     )
 
 
-def _add_call(conn, version_id, name, resolve_kind="resolved"):
+def _add_call(conn, version_id, name, resolve_kind="same-file"):
     conn.execute(
         "INSERT INTO call_instances(call_uid, callee_name, args, repo,"
         " caller_file, line_start, line_end, confidence,"

@@ -58,8 +58,11 @@ def extract_file_with_evidence(
             continue
         aliases.append((var, target, _var_scope(decls, var, at)))
     calls = _build_calls(path, cfg, source, call_matches, decls, tree.root_node)
+    parse_has_error = bool(tree.root_node.has_error)
+    for call in calls:
+        call.source_parse_error = parse_has_error
     evidence = ParseEvidence(
-        has_error=bool(tree.root_node.has_error),
+        has_error=parse_has_error,
         call_count=len(calls),
         decl_count=len(decls),
         alias_count=len(aliases),

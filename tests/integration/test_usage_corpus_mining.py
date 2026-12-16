@@ -180,7 +180,9 @@ def test_macro_calls_need_explicit_relation_filter(conn):
     ).fetchall()
     macro = {name: (kind, conf) for name, kind, conf in rows if kind == "macro"}
     assert "rte_eth_rx_burst" in macro
-    assert all(conf != "EXTRACTED" for _kind, conf in macro.values())
+    # Only the call harvested from inside the macro body stays downgraded;
+    # the plain macro invocation resolves like any other call.
+    assert macro["rte_eth_rx_burst"][1] != "EXTRACTED"
     from libref.services.code.usage_sources import resolve_profile
     from libref.services.registry.libraries import LibraryService
 

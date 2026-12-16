@@ -70,7 +70,9 @@ def test_intersection_prescreen_matches_precise(conn, tmp_path, monkeypatch):
         include_ambiguous=True,
         profile="implementation",
     )
-    assert any(r["api"] == "print" for r in relaxed)
+    # The builtin print is a certain external: it is excluded by the target
+    # axis (in_target_api=0) even when ambiguous rows are admitted.
+    assert all(r["api"] != "print" for r in relaxed)
     patterns = svc.list_patterns(
         "demo",
         "0.1",
@@ -136,7 +138,7 @@ def test_eval_closure_tasks_resolve_and_execute(conn, tmp_path, monkeypatch):
                 include_ambiguous=True,
                 profile="implementation",
             )
-            assert related
+            assert all(r["api"] != "print" for r in related)
             patterns = svc.list_patterns(
                 "demo", "0.1", containing=task["apis"], profile="implementation"
             )

@@ -8,7 +8,7 @@ from libref.astminer.macro_calls import (
     find_macro_calls,
 )
 from libref.astminer.models import ApiDeclRecord, RawCall
-from libref.astminer.ownership import _RELATION_PRIORITY, _relation_kind
+from libref.astminer.ownership import _RELATION_PRIORITY, _call_shape
 from libref.astminer.parse import _merge_matches, get_parser
 
 
@@ -36,9 +36,19 @@ def _dedupe_calls(calls: list[RawCall]) -> list[RawCall]:
             )
             if overlap < smaller * 0.8:
                 continue
-            rank = _RELATION_PRIORITY.get(call.relation_kind, 0)
-            other_rank = _RELATION_PRIORITY.get(other.relation_kind, 0)
-            if (rank, -size) > (other_rank, -other_size):
+            # Macro-body rows carry their own evidence source and win over a
+            # plain overlapping hit; only then does the primary shape rank.
+            rank = (
+                1 if call.macro_generated else 0,
+                _RELATION_PRIORITY.get(call.relation_kind, 0),
+                -size,
+            )
+            other_rank = (
+                1 if other.macro_generated else 0,
+                _RELATION_PRIORITY.get(other.relation_kind, 0),
+                -other_size,
+            )
+            if rank > other_rank:
                 kept[index] = call
             merged = True
             break
@@ -59,7 +69,7 @@ def _build_calls(path, cfg, source, call_matches, decls, root=None) -> list[RawC
         raw, receiver, func = _rules.extract_call_parts(items, node, source)
         if not raw:
             continue
-        relation = _relation_kind(items, node, source)
+        relation, roles = _call_shape(items, node, source)
         if relation != "macro" and cfg.name in ("c", "cpp"):
             macro_names = {
                 decl.qualified_name.rpartition(".")[2]
@@ -102,6 +112,7 @@ def _build_calls(path, cfg, source, call_matches, decls, root=None) -> list[RawC
                 func=func,
                 argument_count=count,
                 relation_kind=relation,
+                call_roles=list(roles),
             )
         )
     if root is not None:

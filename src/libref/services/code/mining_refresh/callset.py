@@ -4,11 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from libref.astminer.models import (
-    TARGET_STATUS_PREFIX,
-    TARGET_STATUS_RESOLVED,
-    TARGET_STATUS_UNCONFIRMED,
-)
+from libref.astminer.models import TARGET_STATUS_RESOLVED
+from libref.mining import eligibility as _eligibility
 
 
 def _review_map(conn, version_id: int) -> dict[int, str]:
@@ -28,31 +25,17 @@ def _keep_call(
     include_unconfirmed: bool = False,
     macro_policy: str = "exclude",
 ) -> bool:
-    if status == "conflict":
-        return False
-    if relation_kind == "macro":
-        if macro_policy == "review_only":
-            return True
-        if macro_policy == "approved_only":
-            return status == "approved"
-        return False
-    if (
-        target_status == TARGET_STATUS_UNCONFIRMED
-        and not include_unconfirmed
-        and status != "approved"
-    ):
-        return False
-    if target_status == TARGET_STATUS_PREFIX and not include_ambiguous:
-        return status == "approved"
-    if status == "approved":
-        return True
-    if relation_kinds and relation_kind not in relation_kinds:
-        return False
-    # Stdlib/builtin rows are certain externals (INFERRED), so the mining
-    # exclusion rides on the source column instead of the confidence level.
-    if confidence == "AMBIGUOUS" or resolve_kind in ("stdlib", "builtin"):
-        return bool(include_ambiguous)
-    return True
+    return _eligibility.keep(
+        confidence,
+        resolve_kind,
+        relation_kind,
+        target_status,
+        status,
+        include_ambiguous=include_ambiguous,
+        include_unconfirmed=include_unconfirmed,
+        relation_kinds=relation_kinds,
+        macro_policy=macro_policy,
+    )
 
 
 def _load_kept_calls(
@@ -116,20 +99,8 @@ def _load_kept_calls(
         if prefixes:
             rows = [row for row in rows if str(row[0]).startswith(prefixes)]
     review = _review_map(conn, version_id)
-    macro_names: set[str] = set()
-    if macro_policy == "exclude":
-        macro_names = {
-            str(row[0])
-            for row in conn.execute(
-                "SELECT qualified_name FROM api_entities"
-                " WHERE version_id=? AND kind='macro'",
-                (version_id,),
-            ).fetchall()
-        }
     out = []
     for r in rows:
-        if macro_policy == "exclude" and str(r[0]) in macro_names:
-            continue
         if _keep_call(
             str(r[3]),
             str(r[8] or ""),

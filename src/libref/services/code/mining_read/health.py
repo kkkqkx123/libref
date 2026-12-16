@@ -4,11 +4,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from libref.astminer.models import TARGET_STATUS_PREFIX
+from libref.astminer.models import (
+    CALL_ROLES,
+    RELATION_KINDS,
+    RESOLVE_KINDS,
+    TARGET_STATUS_PREFIX,
+)
 from libref.config import setting_or_default as _setting
 from libref.limits import INSIGHT_ROWS
 from libref.services.code.mining_read.common import (
     ProfileContext,
+    _parse_json_list,
     _profile_context,
     _source_scope_sql,
 )
@@ -177,9 +183,28 @@ class HealthReader:
                 (*vids, *sorted(sources)),
             ).fetchall()
             relations = {str(kind): int(count) for kind, count in rows}
+            unknown = sorted(set(relations) - set(RELATION_KINDS))
+            if unknown:
+                raise ValueError(f"unknown relation_kind values: {', '.join(unknown)}")
+            health["relations"] = {
+                kind: relations.get(kind, 0) for kind in RELATION_KINDS
+            }
+            role_counts: dict[str, int] = {role: 0 for role in CALL_ROLES}
+            for raw_roles, count in self._conn.execute(
+                "SELECT COALESCE(call_roles,'[]'), count(*)"
+                " FROM call_instances WHERE version_id IN ("
+                + ",".join("?" for _ in vids)
+                + f") AND source_id IN ({marks}) GROUP BY 1",
+                (*vids, *sorted(sources)),
+            ).fetchall():
+                for role in _parse_json_list(raw_roles):
+                    role = str(role)
+                    if role not in role_counts:
+                        raise ValueError(f"unknown call role value: {role}")
+                    role_counts[role] += int(count)
+            health["call_roles"] = role_counts
             total = sum(relations.values())
             macro = relations.get("macro", 0)
-            health["relations"] = relations
             macro_entities = {
                 str(row[0])
                 for row in self._conn.execute(
@@ -482,7 +507,11 @@ class HealthReader:
             " GROUP BY resolve_kind ORDER BY resolve_kind",
             (*vids, *scope_params),
         ).fetchall()
-        return {str(k or ""): int(c) for k, c in rows}
+        distribution = {str(k or ""): int(c) for k, c in rows}
+        unknown = sorted(set(distribution) - set(RESOLVE_KINDS))
+        if unknown:
+            raise ValueError(f"unknown resolve_kind values: {', '.join(unknown)}")
+        return distribution
 
     def confidence_distribution(
         self,
