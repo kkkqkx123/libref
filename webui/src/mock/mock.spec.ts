@@ -413,6 +413,26 @@ describe('diagnostics and scenarios', () => {
     }
   });
 
+  it('maps a pasted demo name in default dev mode without enforced opt-in', async () => {
+    // Regression: the login page advertises demo names unconditionally, so
+    // pasting one must select that identity even when neither ?auth=enforced
+    // nor mockAuth=enforced is present (the fresh-visitor path, and the
+    // stored-key replay after a reload drops the query string).
+    localStorage.removeItem('mockAuth');
+    try {
+      localStorage.setItem('libref.api_key', 'demo-external');
+      const { data } = await api('/me', {});
+      expect(data.name).toBe('demo-external');
+      expect(data.roles).toEqual(['external']);
+      expect(data.scopes).toEqual(['read', 'index:request']);
+      expect(data.scopes).not.toContain('index:approve');
+      expect(data.scopes).not.toContain('review:read');
+      expect(data.scopes).not.toContain('admin:keys');
+    } finally {
+      localStorage.removeItem('libref.api_key');
+    }
+  });
+
   it('keeps the all-powerful principal for non-demo keys', async () => {
     localStorage.setItem('mockAuth', 'enforced');
     try {

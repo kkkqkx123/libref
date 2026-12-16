@@ -1,5 +1,5 @@
 <template>
-  <el-select
+  <LibrefSelect
     v-model="model"
     filterable
     clearable
@@ -12,11 +12,12 @@
       :label="item"
       :value="item"
     />
-  </el-select>
+  </LibrefSelect>
 </template>
 
 <script setup lang="ts">
-import { ElOption, ElSelect } from 'element-plus';
+import { ElOption } from 'element-plus';
+import LibrefSelect from './LibrefSelect.vue';
 import { computed } from 'vue';
 
 // Closed-set filter for the ecosystems already present in the data.

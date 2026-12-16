@@ -47,9 +47,9 @@
             <TagInput v-model="form.exclude_patterns" :placeholder="messages.common.tagPlaceholder" />
           </el-form-item>
           <el-form-item :label="messages.requests.sourceRole">
-            <el-select v-model="form.source_role" clearable allow-create filterable class="libref-w-220">
+            <LibrefSelect v-model="form.source_role" clearable allow-create filterable class="libref-w-220">
               <el-option v-for="role in SOURCE_ROLES" :key="role" :label="role" :value="role" />
-            </el-select>
+            </LibrefSelect>
           </el-form-item>
           <el-form-item :label="messages.requests.targetPrefixes">
             <TagInput v-model="form.target_prefixes" :placeholder="messages.common.tagPlaceholder" />
@@ -122,9 +122,9 @@
       <div class="libref-card">
         <el-form :inline="true" @submit.prevent="reload">
           <el-form-item :label="messages.common.status">
-            <el-select v-model="status" clearable class="libref-w-160" @change="reload">
+            <LibrefSelect v-model="status" clearable class="libref-w-160" @change="reload">
               <el-option v-for="item in STATUSES" :key="item" :label="messages.status[item]" :value="item" />
-            </el-select>
+            </LibrefSelect>
           </el-form-item>
           <el-form-item>
             <el-button @click="reload">{{ messages.common.refresh }}</el-button>
@@ -166,8 +166,9 @@
 <script setup lang="ts">
 import {
   ElButton, ElCheckbox, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber,
-  ElOption, ElRadioButton, ElRadioGroup, ElSelect, ElSwitch,
+  ElOption, ElRadioButton, ElRadioGroup, ElSwitch,
 } from 'element-plus';
+import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ApiError } from '../api/client';

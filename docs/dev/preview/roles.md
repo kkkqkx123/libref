@@ -4,11 +4,10 @@ Preview 构建（`vite --mode preview` / `mock`）默认是 dev 模式：免登�
 
 ## 使用方法
 
-1. 以 enforced 模式启动 preview：URL 加 `?auth=enforced`，或 `localStorage` 设 `mockAuth=enforced`。
-2. 打开登录页，把下表中的用户名粘贴为密钥登录。
-3. 点右上角用户名退出，换另一个用户名登录即切换角色。
+1. 打开登录页，把下表中的用户名粘贴为密钥登录。无需先加 `?auth=enforced`：演示名是显式选入的身份，优先于 dev 默认身份；刷新后凭已存密钥回放 `/me` 时同样按演示名恢复，不依赖 URL 参数存活。
+2. 点右上角用户名退出，换另一个用户名登录即切换角色。
 
-dev 模式（默认）不受影响：不带 `auth` 参数时仍是免登录全权身份。非演示名的任意密钥仍登录为历史的全权 `api-operator`，已有截图与用例不受影响。
+未粘贴演示名时行为不变：默认 dev 模式（不带 `auth` 参数且未设 `mockAuth=enforced`）仍是免登录全权身份；enforced 模式下非演示名的任意密钥仍登录为历史的全权 `api-operator`，已有截图与用例不受影响。
 
 ## 账号表
 
@@ -37,6 +36,6 @@ scope 集合与前端 `webui/src/utils/roles.ts` 的角色定义一一对应，�
 ## 实现位置
 
 - 身份定义：`webui/src/mock/fixtures.ts` 的 `previewIdentities`。
-- 登录映射：`webui/src/mock/handlers/diagnostics.ts` 的 `GET /me`，仅 enforced 模式按用户名匹配。
+- 登录映射：`webui/src/mock/handlers/diagnostics.ts` 的 `GET /me`，先按粘贴的用户名匹配演示身份，未命中才按 dev/enforced 模式选默认身份。
 - 登录页提示：`webui/src/views/LoginView.vue` 仅在 preview/mock 构建下展示，生产构建无此文案。
 - 契约用例：`webui/src/mock/mock.spec.ts` 的演示身份分组。

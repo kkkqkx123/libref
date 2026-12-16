@@ -20,14 +20,14 @@
           <el-input v-model="pattern" clearable class="libref-w-220" />
         </el-form-item>
         <el-form-item :label="messages.docInsight.verdict">
-          <el-select v-model="verdict" clearable class="libref-w-160">
+          <LibrefSelect v-model="verdict" clearable class="libref-w-160">
             <el-option v-for="item in VERDICTS" :key="item" :label="item" :value="item" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.docInsight.blockType">
-          <el-select v-model="blockType" clearable class="libref-w-160">
+          <LibrefSelect v-model="blockType" clearable class="libref-w-160">
             <el-option v-for="item in BLOCK_TYPES" :key="item" :label="item" :value="item" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.docInsight.documentId">
           <el-input-number v-model="documentId" :min="1" />
@@ -57,8 +57,8 @@ import {
   ElOption,
   ElRadioButton,
   ElRadioGroup,
-  ElSelect,
 } from 'element-plus';
+import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ApiError } from '../api/client';

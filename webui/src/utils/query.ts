@@ -19,7 +19,11 @@ export function readString(value: RawQueryValue): string {
 }
 
 export function readNumber(value: RawQueryValue, fallback: number): number {
-  const parsed = Number(single(value));
+  // Number('') is 0, so an absent or blank parameter must fall back instead
+  // of silently reading as zero; an explicit '0' still parses to 0.
+  const raw = single(value).trim();
+  if (!raw) return fallback;
+  const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 

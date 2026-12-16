@@ -15,9 +15,9 @@
       </el-input>
       <ScopeFilter show-preset />
       <div class="libref-search-filters libref-filter-bar">
-        <el-select v-model="blockType" clearable :placeholder="messages.search.anyBlockType" class="libref-w-180">
+        <LibrefSelect v-model="blockType" clearable :placeholder="messages.search.anyBlockType" class="libref-w-180">
           <el-option v-for="item in BLOCK_TYPES" :key="item" :label="item" :value="item" />
-        </el-select>
+        </LibrefSelect>
         <el-checkbox v-model="excludeDeprecated">{{ messages.search.excludeDeprecated }}</el-checkbox>
         <el-checkbox v-model="alignedOnly">{{ messages.search.alignedOnly }}</el-checkbox>
         <el-checkbox v-model="suggest">{{ messages.search.suggest }}</el-checkbox>
@@ -47,7 +47,8 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElCheckbox, ElInput, ElOption, ElSelect } from 'element-plus';
+import { ElButton, ElCheckbox, ElInput, ElOption } from 'element-plus';
+import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';

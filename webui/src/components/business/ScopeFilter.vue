@@ -1,7 +1,7 @@
 <template>
   <el-form :inline="true" class="libref-scope-filter" @submit.prevent>
     <el-form-item :label="messages.common.library">
-      <el-select
+      <LibrefSelect
         v-model="scopeStore.library"
         filterable
         clearable
@@ -13,10 +13,10 @@
           :label="`${library.name}（${library.ecosystem}）`"
           :value="library.name"
         />
-      </el-select>
+      </LibrefSelect>
     </el-form-item>
     <el-form-item :label="messages.common.version">
-      <el-select
+      <LibrefSelect
         v-model="scopeStore.version"
         filterable
         clearable
@@ -27,7 +27,7 @@
           :label="version.version"
           :value="version.version"
         />
-      </el-select>
+      </LibrefSelect>
     </el-form-item>
     <el-form-item :label="messages.common.ecosystem">
       <EcosystemSelect v-model="scopeStore.ecosystem" :options="ecosystems" :placeholder="messages.common.allEcosystems" class="libref-w-140"/>
@@ -52,9 +52,10 @@
 </template>
 
 <script setup lang="ts">
-import { ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElRadioButton, ElRadioGroup, ElSelect } from 'element-plus';
+import { ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElRadioButton, ElRadioGroup } from 'element-plus';
 import { computed, onMounted, watch } from 'vue';
 import EcosystemSelect from '../common/EcosystemSelect.vue';
+import LibrefSelect from '../common/LibrefSelect.vue';
 import { api } from '../../api/client';
 import type { VersionRow } from '../../api/types';
 import { catalogStore, ecosystemOptions } from '../../stores/catalog';

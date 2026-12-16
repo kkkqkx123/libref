@@ -4,10 +4,10 @@
     <div class="libref-card">
       <el-form :inline="true" @submit.prevent="applyFilters">
         <el-form-item :label="messages.common.kind">
-          <el-select v-model="kind" clearable class="libref-w-160" @change="applyFilters">
+          <LibrefSelect v-model="kind" clearable class="libref-w-160" @change="applyFilters">
             <el-option value="repo" :label="messages.common.repo" />
             <el-option value="docs" :label="messages.common.docs" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.common.search">
           <el-input
@@ -122,8 +122,9 @@
 <script setup lang="ts">
 import {
   ElButton, ElDrawer, ElForm, ElFormItem, ElInput, ElOption, ElPagination,
-  ElSelect, ElTable, ElTableColumn, ElMessageBox,
+  ElTable, ElTableColumn, ElMessageBox,
 } from 'element-plus';
+import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';

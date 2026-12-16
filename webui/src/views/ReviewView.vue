@@ -4,11 +4,11 @@
     <div class="libref-card">
       <el-form :inline="true" @submit.prevent="applyFilters">
         <el-form-item :label="messages.review.colConfidence">
-          <el-select v-model="confidence" clearable class="libref-w-160" @change="applyFilters">
+          <LibrefSelect v-model="confidence" clearable class="libref-w-160" @change="applyFilters">
             <el-option value="AMBIGUOUS" label="AMBIGUOUS" />
             <el-option value="INFERRED" label="INFERRED" />
             <el-option value="EXTRACTED" label="EXTRACTED" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.common.search">
           <el-input
@@ -113,8 +113,9 @@
 <script setup lang="ts">
 import {
   ElButton, ElDrawer, ElForm, ElFormItem, ElInput, ElOption,
-  ElPagination, ElSelect, ElTable, ElTableColumn,
+  ElPagination, ElTable, ElTableColumn,
 } from 'element-plus';
+import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ApiError } from '../api/client';

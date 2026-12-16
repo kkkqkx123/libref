@@ -4,9 +4,9 @@
     <div class="libref-card">
       <el-form @submit.prevent="load">
         <el-form-item :label="messages.common.mode">
-          <el-select v-model="mode" class="libref-w-180">
+          <LibrefSelect v-model="mode" class="libref-w-180">
             <el-option v-for="item in MODES" :key="item" :label="messages.graph.modes[item]" :value="item" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.graph.entity">
           <el-input v-model="entity" clearable :placeholder="messages.graph.entityPlaceholder" class="libref-w-320" />
@@ -15,9 +15,9 @@
           <el-input v-model="target" clearable :placeholder="messages.graph.targetPlaceholder" class="libref-w-320" />
         </el-form-item>
         <el-form-item :label="messages.graph.direction">
-          <el-select v-model="direction" :disabled="fixedDirection" class="libref-w-160">
+          <LibrefSelect v-model="direction" :disabled="fixedDirection" class="libref-w-160">
             <el-option v-for="item in DIRECTIONS" :key="item" :label="messages.graph.directions[item]" :value="item" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.graph.depth">
           <el-input-number v-model="depth" :min="1" :max="5" :disabled="mode === 'usage'" class="libref-w-120" />
@@ -64,8 +64,9 @@
 
 <script setup lang="ts">
 import {
-  ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElSelect,
+  ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption,
 } from 'element-plus';
+import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';

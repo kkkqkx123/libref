@@ -59,10 +59,10 @@
     <el-dialog v-model="createOpen" :title="messages.jobs.createTitle" width="var(--dialog-lg)">
       <el-form :model="createForm" label-width="var(--form-label-lg)">
         <el-form-item :label="messages.common.kind">
-          <el-select v-model="createForm.kind">
+          <LibrefSelect v-model="createForm.kind">
             <el-option value="mine_patterns" :label="messages.jobs.minePatterns" />
             <el-option value="induce_labels" :label="messages.jobs.induceLabels" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.common.library">
           <el-input v-model="createForm.library" />
@@ -120,8 +120,9 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElCheckbox, ElDialog, ElDrawer, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElSelect, ElTable, ElTableColumn } from 'element-plus';
+import { ElButton, ElCheckbox, ElDialog, ElDrawer, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElTable, ElTableColumn } from 'element-plus';
 import { ElMessageBox } from 'element-plus';
+import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ApiError } from '../api/client';

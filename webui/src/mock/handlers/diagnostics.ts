@@ -27,16 +27,22 @@ export const diagnosticsHandlers: MockRegistry = {
   'GET /me': (ctx) => {
     authFault();
     const store = getStore();
+    // A pasted demo name selects a single-role preview identity before the
+    // auth-mode default is consulted: the login page advertises these names
+    // unconditionally, and dev mode is only the anonymous/no-key default.
+    // Checking the demo name first keeps a demo login (and its replay after
+    // a reload) stable even when the URL no longer carries ?auth=enforced.
+    const demo = ctx.key
+      ? store.previewIdentities.find((entry) => entry.name === ctx.key)
+      : undefined;
+    if (demo) return demo;
     if (mockAuthMode() === 'dev') return store.devPrincipal;
     if (!ctx.auth || !ctx.key) {
       fail(401, 'unauthorized', 'Authentication is required in enforced mode');
     }
-    // A pasted demo name selects a single-role preview identity; any other
-    // key keeps the historical all-powerful enforced principal. The fallback
-    // is loud on purpose: a typoed demo name must never look like a passing
-    // role test. This file only ships in preview/mock builds.
-    const demo = store.previewIdentities.find((entry) => entry.name === ctx.key);
-    if (demo) return demo;
+    // Any other key keeps the historical all-powerful enforced principal.
+    // The fallback is loud on purpose: a typoed demo name must never look
+    // like a passing role test. This file only ships in preview/mock builds.
     console.warn(
       '[preview-auth] unknown demo name, falling back to the all-powerful enforced principal; see docs/dev/preview/roles.md',
     );

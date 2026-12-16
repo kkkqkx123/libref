@@ -8,16 +8,16 @@
         <el-input v-model="form.tenant_id"  placeholder="default" />
       </el-form-item>
       <el-form-item :label="messages.common.kind">
-        <el-select v-model="form.kind">
+        <LibrefSelect v-model="form.kind">
           <el-option :label="messages.common.human" value="human" />
           <el-option :label="messages.common.machine" value="machine" />
-        </el-select>
+        </LibrefSelect>
       </el-form-item>
       <el-form-item :label="messages.admin.keyScopes">
         <TagInput v-model="form.scopes" :placeholder="messages.admin.keyScopesHint" />
       </el-form-item>
       <el-form-item :label="messages.admin.roles">
-        <el-select
+        <LibrefSelect
           v-model="form.roles"
           multiple
           filterable
@@ -28,7 +28,7 @@
             :label="role.value"
             :value="role.value"
           />
-        </el-select>
+        </LibrefSelect>
         <div v-if="conflicts.length > 0" class="libref-role-conflict">
           {{ messages.admin.roleConflict(conflicts[0].join(' + ')) }}
         </div>
@@ -49,7 +49,8 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElDatePicker, ElDialog, ElForm, ElFormItem, ElInput, ElOption, ElSelect } from 'element-plus';
+import { ElButton, ElDatePicker, ElDialog, ElForm, ElFormItem, ElInput, ElOption } from 'element-plus';
+import LibrefSelect from '../common/LibrefSelect.vue';
 import { computed, reactive, ref } from 'vue';
 import { api } from '../../api/client';
 import { notifyError, notifySuccess } from '../../stores/notify';

@@ -14,13 +14,13 @@
     <LoadingPanel v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="reload" />
     <template v-else>
-      <EmptyState v-if="libraries.length === 0" :description="messages.catalog.empty" />
-      <el-table v-else :data="libraries" stripe @row-click="openLibraryRow" class="libref-w-full">
+      <EmptyState v-if="filteredLibraries.length === 0" :description="messages.catalog.empty" />
+      <el-table v-else :data="pagedLibraries" stripe @row-click="openLibraryRow" class="libref-w-full">
         <el-table-column prop="name" :label="messages.catalog.library" />
         <el-table-column prop="ecosystem" :label="messages.common.ecosystem" width="120" />
         <el-table-column prop="versions" :label="messages.catalog.versions" width="100" />
         <el-table-column prop="description" :label="messages.catalog.descriptionCol" show-overflow-tooltip />
-        <el-table-column :label="messages.common.actions" width="320">
+        <el-table-column :label="messages.common.actions" width="240">
           <template #default="scope">
             <div class="libref-inline-actions">
               <el-button link type="primary" size="small" @click.stop="drill(asLibrary(scope.row), 'search')">{{ messages.common.search }}</el-button>
@@ -36,17 +36,40 @@
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
-              <el-button link type="primary" size="small" @click.stop="toggleVersions(asLibrary(scope.row))">
-                {{ expanded === asLibrary(scope.row).name ? messages.catalog.collapseVersions : messages.catalog.viewVersions }}
-              </el-button>
             </div>
           </template>
         </el-table-column>
+        <el-table-column width="48" align="center">
+          <template #default="scope">
+            <el-button
+              link
+              size="small"
+              class="libref-expand-toggle"
+              :aria-expanded="isExpanded(asLibrary(scope.row))"
+              :aria-label="isExpanded(asLibrary(scope.row)) ? messages.catalog.collapseVersions : messages.catalog.viewVersions"
+              @click.stop="toggleVersions(asLibrary(scope.row))"
+            >
+              <el-icon>
+                <ArrowDown :class="['libref-expand-icon', { 'libref-expand-icon--open': isExpanded(asLibrary(scope.row)) }]" />
+              </el-icon>
+            </el-button>
+          </template>
+        </el-table-column>
       </el-table>
-      <template v-if="expanded && currentVersions.length > 0">
+      <el-pagination
+        v-if="filteredLibraries.length > 0"
+        v-model:current-page="page"
+        v-model:page-size="size"
+        :total="filteredLibraries.length"
+        :page-sizes="[10, 20, 50]"
+        layout="total, sizes, prev, pager, next"
+        class="libref-mt-2"
+        @change="onPageChange"
+      />
+      <template v-if="expandedKey && currentVersions.length > 0">
         <div class="libref-stack-sm">
         <div class="libref-card-head">
-          <span class="libref-muted">{{ messages.catalog.versionsOf(expanded, currentVersions.length) }}</span>
+          <span class="libref-muted">{{ messages.catalog.versionsOf(expandedLibrary?.name || '', currentVersions.length) }}</span>
           <el-checkbox v-model="stableOnly">{{ messages.catalog.stableOnly }}</el-checkbox>
         </div>
         <EmptyState v-if="visibleVersions.length === 0" :description="messages.catalog.onlyPrerelease" />
@@ -164,7 +187,8 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElCheckbox, ElDialog, ElDropdown, ElDropdownItem, ElDropdownMenu, ElForm, ElFormItem, ElTable, ElTableColumn, ElTag } from 'element-plus';
+import { ArrowDown } from '@element-plus/icons-vue';
+import { ElButton, ElCheckbox, ElDialog, ElDropdown, ElDropdownItem, ElDropdownMenu, ElForm, ElFormItem, ElIcon, ElPagination, ElTable, ElTableColumn, ElTag } from 'element-plus';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';
@@ -180,7 +204,7 @@ import { messages } from '../i18n';
 import { notifyError } from '../stores/notify';
 import { ecosystemOptions } from '../stores/catalog';
 import { scopeStore, setLibrary } from '../stores/scope';
-import { readString, useQuerySync } from '../utils/query';
+import { readNumber, readString, useQuerySync } from '../utils/query';
 
 const route = useRoute();
 const router = useRouter();
@@ -190,12 +214,22 @@ const ecosystem = ref(readString(route.query.ecosystem));
 // runs over the full list client-side: options stay stable while filtering,
 // and changing the selection needs no refetch.
 const allLibraries = ref<LibraryRow[]>([]);
-const libraries = computed(() =>
+const filteredLibraries = computed(() =>
   ecosystem.value ? allLibraries.value.filter((row) => row.ecosystem === ecosystem.value) : allLibraries.value,
 );
+// Same client-side paging shape as the review and approval queues: the
+// catalog fetch is one full list, pagination only bounds the rendered rows.
+const page = ref(Math.max(1, readNumber(route.query.page, 1)));
+const size = ref(Math.min(50, Math.max(1, readNumber(route.query.size, 20))));
+const pagedLibraries = computed(() => {
+  const totalPages = Math.max(1, Math.ceil(filteredLibraries.value.length / size.value));
+  if (page.value > totalPages) page.value = totalPages;
+  const start = (page.value - 1) * size.value;
+  return filteredLibraries.value.slice(start, start + size.value);
+});
 const catalogEcosystems = computed(() => ecosystemOptions(allLibraries.value));
 const currentVersions = ref<VersionRow[]>([]);
-const expanded = ref('');
+const expandedKey = ref('');
 const expandedLibrary = ref<LibraryRow | null>(null);
 const loading = ref(false);
 const error = ref('');
@@ -259,9 +293,35 @@ const pagesTitle = computed(() => {
   return messages.value.catalog.pagesOf(lib, ver);
 });
 
+function syncCatalogQuery(): void {
+  sync({
+    ecosystem: ecosystem.value || undefined,
+    page: page.value === 1 ? undefined : page.value,
+    size: size.value === 20 ? undefined : size.value,
+  });
+}
+
+function onPageChange(): void {
+  collapseVersions();
+  syncCatalogQuery();
+}
+
 function onEcosystemChange(): void {
-  sync({ ecosystem: ecosystem.value });
-  expanded.value = '';
+  page.value = 1;
+  collapseVersions();
+  syncCatalogQuery();
+}
+
+function libraryKey(row: LibraryRow): string {
+  return `${row.ecosystem ?? ''}\u0000${row.name}`;
+}
+
+function isExpanded(row: LibraryRow): boolean {
+  return expandedKey.value === libraryKey(row);
+}
+
+function collapseVersions(): void {
+  expandedKey.value = '';
   expandedLibrary.value = null;
   currentVersions.value = [];
 }
@@ -269,15 +329,13 @@ function onEcosystemChange(): void {
 const depEcosystems = computed(() => ecosystemOptions(depsRows.value));
 
 async function reload(): Promise<void> {
-  sync({ ecosystem: ecosystem.value });
+  syncCatalogQuery();
   loading.value = true;
   error.value = '';
   try {
     const { data } = await api('/catalog', {});
     if (data.kind === 'libraries') allLibraries.value = data.items;
-    expanded.value = '';
-    expandedLibrary.value = null;
-    currentVersions.value = [];
+    collapseVersions();
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : messages.value.common.loadFailed;
     requestId.value = err instanceof ApiError ? err.requestId : '';
@@ -287,10 +345,8 @@ async function reload(): Promise<void> {
 }
 
 async function toggleVersions(row: LibraryRow): Promise<void> {
-  if (expanded.value === row.name) {
-    expanded.value = '';
-    expandedLibrary.value = null;
-    currentVersions.value = [];
+  if (isExpanded(row)) {
+    collapseVersions();
     return;
   }
   try {
@@ -298,7 +354,7 @@ async function toggleVersions(row: LibraryRow): Promise<void> {
       params: { library: row.name, ecosystem: row.ecosystem || undefined },
     });
     if (data.kind === 'versions') currentVersions.value = data.items;
-    expanded.value = row.name;
+    expandedKey.value = libraryKey(row);
     expandedLibrary.value = row;
   } catch (err) {
     notifyError(err, messages.value.catalog.loadVersionsFailed);
@@ -498,5 +554,11 @@ void reload();
 <style scoped>
 .libref-prerelease-tag {
   margin-left: var(--sp-1-5);
+}
+.libref-expand-icon {
+  transition: transform var(--duration-fast) var(--ease-base);
+}
+.libref-expand-icon--open {
+  transform: rotate(180deg);
 }
 </style>

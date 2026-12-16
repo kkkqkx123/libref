@@ -166,20 +166,20 @@
     <el-dialog v-model="quotaDialog" :title="quotaEditing ? messages.admin.quotaTab : messages.admin.quotaNew" width="var(--dialog-sm)">
       <el-form label-width="var(--form-label-lg)">
         <el-form-item :label="messages.admin.quotaResource">
-          <el-select v-model="quotaForm.resource" filterable allow-create class="libref-w-full">
+          <LibrefSelect v-model="quotaForm.resource" filterable allow-create class="libref-w-full">
             <el-option v-for="r in quotaResources" :key="r" :label="r" :value="r" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.admin.quotaLimit">
           <el-input-number v-model="quotaForm.limit_value" :min="0" class="libref-w-160"/>
           <span class="libref-muted">{{ messages.admin.quotaLimitHint }}</span>
         </el-form-item>
         <el-form-item :label="messages.admin.quotaWindow">
-          <el-select v-model="quotaForm.window_type" class="libref-w-160">
+          <LibrefSelect v-model="quotaForm.window_type" class="libref-w-160">
             <el-option label="hour" value="hour" />
             <el-option label="day" value="day" />
             <el-option label="month" value="month" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.admin.quotaTenant">
           <el-input v-model="quotaForm.tenant_id" :placeholder="messages.admin.quotaTenantHint" />
@@ -208,9 +208,10 @@
 <script setup lang="ts">
 import {
   ElAlert, ElButton, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber,
-  ElOption, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag,
+  ElOption, ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag,
 } from 'element-plus';
 import { ElMessageBox } from 'element-plus';
+import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
 import { api, ApiError } from '../api/client';
 import type {

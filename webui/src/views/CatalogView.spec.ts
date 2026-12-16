@@ -95,12 +95,12 @@ function envelope(items: Record<string, unknown>[], kind: 'libraries' | 'version
 let depsResponse: Record<string, unknown>;
 let depsFailure: ApiError | null;
 
-async function mountView() {
+async function mountView(path = '/catalog') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/catalog', component: { template: '<div />' } }],
   });
-  await router.push('/catalog');
+  await router.push(path);
   await router.isReady();
   const wrapper = mount(CatalogView, { global: { plugins: [router], stubs } });
   await flushPromises();
@@ -169,6 +169,27 @@ describe('CatalogView ecosystem filter', () => {
   });
 });
 
+describe('CatalogView pagination', () => {
+  it('renders only the requested page of libraries', async () => {
+    const many = Array.from({ length: 25 }, (_, index) => ({
+      id: index + 1,
+      name: `lib-${index + 1}`,
+      ecosystem: 'npm',
+      versions: 1,
+    }));
+    apiMock.mockImplementation((url: string) =>
+      url === '/catalog'
+        ? Promise.resolve(envelope(many, 'libraries'))
+        : Promise.resolve({ data: {}, requestId: 'r1' }));
+
+    const wrapper = await mountView('/catalog?page=2');
+    const rows = wrapper.findAll('.row-stub');
+    expect(rows).toHaveLength(5);
+    expect(rows[0].text()).toContain('lib-21');
+    expect(wrapper.find('.el-pagination').text()).toContain('25');
+  });
+});
+
 describe('CatalogView dependency dialog', () => {
   it('uses the clicked library ecosystem when loading dependencies', async () => {
     const wrapper = await mountView();
@@ -189,6 +210,22 @@ describe('CatalogView dependency dialog', () => {
 
     expect(depsCalls()).toHaveLength(1);
     expect(dialog.text()).toContain(messages.value.catalog.depsEmpty);
+  });
+
+  it('expands versions from the trailing icon only for the clicked ecosystem', async () => {
+    const wrapper = await mountView();
+    const byLabel = (label: string) =>
+      wrapper.findAll('button').filter((button) => button.attributes('aria-label') === label);
+
+    expect(byLabel(messages.value.catalog.viewVersions)).toHaveLength(2);
+    await byLabel(messages.value.catalog.viewVersions)[0].trigger('click');
+    await flushPromises();
+
+    // Both fixture libraries share one name, so only the clicked row may
+    // report itself expanded; the other ecosystem stays collapsed.
+    expect(byLabel(messages.value.catalog.collapseVersions)).toHaveLength(1);
+    expect(byLabel(messages.value.catalog.collapseVersions)[0].attributes('aria-expanded')).toBe('true');
+    expect(byLabel(messages.value.catalog.viewVersions)).toHaveLength(1);
   });
 
   it('surfaces the backend request id on a missing version', async () => {

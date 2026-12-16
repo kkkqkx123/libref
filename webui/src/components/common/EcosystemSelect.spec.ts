@@ -13,6 +13,11 @@ describe('EcosystemSelect', () => {
     expect(select.props('clearable')).toBe(true);
     // Not allow-create: typing narrows the options, values stay enumerated.
     expect(select.props('allowCreate')).toBeFalsy();
+    // The dropdown panel stays centered under the input (arrow included)
+    // instead of hanging off its leading edge.
+    expect(select.props('placement')).toBe('bottom');
+    expect(select.props('fallbackPlacements')).toEqual(['bottom', 'top', 'right', 'left']);
+    expect(select.props('fitInputWidth')).toBe(true);
     await wrapper.unmount();
   });
 });

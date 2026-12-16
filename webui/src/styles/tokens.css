@@ -298,8 +298,10 @@ p {
 /* Form rows take their vertical rhythm from the form container's gap,
    never from item margins, so a form at a container's edge ends flush
    with the container padding instead of trailing an extra item margin.
-   Inline forms are a single row; their container owns the gaps around
-   them, and the row only carries the horizontal item spacing. */
+   Inline forms wrap onto as many rows as the container width allows, so
+   they are flex rows whose column gap carries the horizontal item spacing
+   and whose row gap carries the spacing between wrapped rows; the parent
+   container owns the gaps around the form itself. */
 .el-form:not(.el-form--inline) {
   display: flex;
   flex-direction: column;
@@ -308,8 +310,14 @@ p {
 .el-form .el-form-item {
   margin-bottom: 0;
 }
+.el-form--inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4-5) var(--sp-8);
+}
 .el-form--inline > .el-form-item {
-  margin-right: var(--sp-8);
+  margin-right: 0;
 }
 
 /* Suffix icons (select caret/clear, input clear/password) sit on the
@@ -335,6 +343,22 @@ p {
 .el-input__clear svg,
 .el-input__password svg {
   display: block;
+}
+
+/* The select wrapper owns the focus ring (inset shadow on .is-focused):
+   its internal text input must not draw a second focus outline sized to
+   the input box, which sits inset from the frame on the left and flush
+   against the suffix on the right. Wrapper mousedowns (caret, selected
+   label) must not start a page text selection anchored in following
+   text; the editable input text itself stays selectable. */
+.el-select__wrapper {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.el-select__wrapper .el-select__input {
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 /* Dialog and drawer titles follow the L2 card title scale. */

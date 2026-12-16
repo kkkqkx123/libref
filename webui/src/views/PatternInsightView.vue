@@ -17,9 +17,9 @@
     <div class="libref-card">
       <el-form @submit.prevent="load">
         <el-form-item :label="messages.common.view">
-          <el-select v-model="view" class="libref-w-220">
+          <LibrefSelect v-model="view" class="libref-w-220">
             <el-option v-for="item in VIEWS" :key="item" :label="messages.patternInsight.views[item]" :value="item" />
-          </el-select>
+          </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.patternInsight.pattern">
           <TagInput v-model="pattern" :placeholder="messages.patternInsight.patternPlaceholder" />
@@ -36,18 +36,18 @@
         </el-form-item>
         <template v-if="advanced">
           <el-form-item :label="messages.patternInsight.ordered">
-            <el-select v-model="ordered" class="libref-w-160">
+            <LibrefSelect v-model="ordered" class="libref-w-160">
               <el-option :label="messages.patternInsight.followConfig" value="default" />
               <el-option :label="messages.common.yes" value="true" />
               <el-option :label="messages.common.no" value="false" />
-            </el-select>
+            </LibrefSelect>
           </el-form-item>
           <el-form-item :label="messages.common.dedup">
-            <el-select v-model="dedup" class="libref-w-160">
+            <LibrefSelect v-model="dedup" class="libref-w-160">
               <el-option :label="messages.patternInsight.followConfig" value="default" />
               <el-option :label="messages.common.yes" value="true" />
               <el-option :label="messages.common.no" value="false" />
-            </el-select>
+            </LibrefSelect>
           </el-form-item>
           <el-form-item :label="messages.patternInsight.perFileLimit">
             <el-input-number v-model="perFileLimit" :min="1" :max="20" />
@@ -80,11 +80,11 @@
             <el-input v-model="workflow" clearable class="libref-w-180" />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.orderBySupport">
-            <el-select v-model="orderBySupport" class="libref-w-160">
+            <LibrefSelect v-model="orderBySupport" class="libref-w-160">
               <el-option :label="messages.patternInsight.followConfig" value="default" />
               <el-option :label="messages.common.yes" value="true" />
               <el-option :label="messages.common.no" value="false" />
-            </el-select>
+            </LibrefSelect>
           </el-form-item>
           <el-form-item :label="messages.patternInsight.minSupport">
             <el-input-number v-model="minSupport" :min="0" />
@@ -131,8 +131,9 @@
 
 <script setup lang="ts">
 import {
-  ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElSelect,
+  ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption,
 } from 'element-plus';
+import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';
