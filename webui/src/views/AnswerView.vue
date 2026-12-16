@@ -2,26 +2,27 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.answer" :description="messages.answer.description" />
     <div class="libref-card">
-      <div class="libref-stack">
-      <el-input
-        v-model="query"
-         :placeholder="messages.answer.placeholder"
-        clearable
-        type="textarea"
-        :rows="2"
-        @keyup.enter="ask"
-      />
-      <ScopeFilter show-preset />
-      <div class="libref-inline-actions libref-wrap">
-      <div class="libref-answer-limit libref-meta-row">
-        <span class="libref-muted">{{ messages.common.limit }}</span>
-        <el-input-number v-model="answerLimit" :min="1" :max="50" class="libref-w-120"/>
-      </div>
-      <el-button type="primary" :loading="loading" :disabled="!query.trim()" @click="ask">
-        {{ messages.common.ask }}
-      </el-button>
-      </div>
-      </div>
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="ask">
+        <el-form-item class="libref-span-all">
+          <el-input
+            v-model="query"
+            :placeholder="messages.answer.placeholder"
+            clearable
+            type="textarea"
+            :rows="2"
+            @keyup.enter="ask"
+          />
+        </el-form-item>
+        <ScopeFilter show-preset />
+        <el-form-item :label="messages.common.limit">
+          <el-input-number v-model="answerLimit" :min="1" :max="50" class="libref-w-full" />
+        </el-form-item>
+        <el-form-item class="libref-span-all">
+          <el-button type="primary" :loading="loading" :disabled="!query.trim()" @click="ask">
+            {{ messages.common.ask }}
+          </el-button>
+        </el-form-item>
+      </el-form>
     </div>
     <LoadingPanel v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="ask" />
@@ -52,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElInput, ElInputNumber, ElTag } from 'element-plus';
+import { ElButton, ElForm, ElFormItem, ElInput, ElInputNumber, ElTag } from 'element-plus';
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';

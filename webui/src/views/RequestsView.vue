@@ -29,7 +29,7 @@
         </el-form-item>
         <template v-if="showAdvanced">
           <el-form-item v-if="form.kind === 'docs'" :label="messages.ingest.maxPages">
-            <el-input-number v-model="form.max_pages" :min="1" />
+            <el-input-number v-model="form.max_pages" :min="1" class="libref-w-120" />
           </el-form-item>
           <el-form-item v-if="form.kind === 'docs'" :label="messages.requests.prefilter">
             <el-checkbox v-model="form.prefilter" />
@@ -38,7 +38,7 @@
             <el-input v-model="form.subdir" placeholder="packages/core" />
           </el-form-item>
           <el-form-item :label="messages.requests.maxFiles">
-            <el-input-number v-model="form.max_files" :min="1" />
+            <el-input-number v-model="form.max_files" :min="1" class="libref-w-120" />
           </el-form-item>
           <el-form-item :label="messages.requests.onlyFiles">
             <TagInput v-model="form.only_files" :placeholder="messages.common.tagPlaceholder" />
@@ -47,7 +47,7 @@
             <TagInput v-model="form.exclude_patterns" :placeholder="messages.common.tagPlaceholder" />
           </el-form-item>
           <el-form-item :label="messages.requests.sourceRole">
-            <LibrefSelect v-model="form.source_role" clearable allow-create filterable class="libref-w-220">
+            <LibrefSelect v-model="form.source_role" clearable allow-create filterable>
               <el-option v-for="role in SOURCE_ROLES" :key="role" :label="role" :value="role" />
             </LibrefSelect>
           </el-form-item>
@@ -58,28 +58,28 @@
             <TagInput v-model="form.target_names" :placeholder="messages.common.tagPlaceholder" />
           </el-form-item>
           <el-form-item :label="messages.requests.scope">
-            <el-input v-model="form.scope" type="textarea" :rows="3" :placeholder="messages.requests.scopePlaceholder" class="libref-w-420" />
+            <el-input v-model="form.scope" type="textarea" :rows="3" :placeholder="messages.requests.scopePlaceholder" />
           </el-form-item>
           <el-form-item :label="messages.requests.probeSamples">
-            <el-input-number v-model="form.sample_limit" :min="1" :max="100" />
+            <el-input-number v-model="form.sample_limit" :min="1" :max="100" class="libref-w-120" />
           </el-form-item>
           <el-form-item v-if="form.kind === 'docs'" :label="messages.requests.probeFetchSamples">
-            <el-input-number v-model="form.fetch_sample_limit" :min="0" :max="100" />
+            <el-input-number v-model="form.fetch_sample_limit" :min="0" :max="100" class="libref-w-120" />
           </el-form-item>
           <el-form-item v-if="form.kind === 'repo'" :label="messages.requests.treeDepth">
-            <el-input-number v-model="form.tree_depth" :min="1" :max="10" />
+            <el-input-number v-model="form.tree_depth" :min="1" :max="10" class="libref-w-120" />
           </el-form-item>
           <el-form-item v-if="form.kind === 'repo'" :label="messages.requests.samplesPerDir">
-            <el-input-number v-model="form.samples_per_dir" :min="1" :max="50" />
+            <el-input-number v-model="form.samples_per_dir" :min="1" :max="50" class="libref-w-120" />
           </el-form-item>
           <el-form-item v-if="form.kind === 'repo'" :label="messages.requests.targetSymbols">
             <TagInput v-model="form.target_symbols" :placeholder="messages.common.tagPlaceholder" />
           </el-form-item>
           <el-form-item v-if="form.kind === 'repo'" :label="messages.requests.commitSha">
-            <el-input v-model="form.commit_sha" class="libref-w-420" />
+            <el-input v-model="form.commit_sha" />
           </el-form-item>
           <el-form-item v-if="form.kind === 'repo'" :label="messages.requests.declaredLibraryVersion">
-            <el-input v-model="form.declared_library_version" class="libref-w-200" />
+            <el-input v-model="form.declared_library_version" />
           </el-form-item>
           <el-form-item v-if="form.kind === 'repo'" :label="messages.requests.versionRequired">
             <el-checkbox v-model="form.version_required" />
@@ -88,13 +88,13 @@
             <TagInput v-model="form.pages" :placeholder="messages.common.tagPlaceholder" />
           </el-form-item>
           <el-form-item v-if="form.kind === 'docs'" :label="messages.requests.codeRules">
-            <el-input v-model="form.code_rules" type="textarea" :rows="3" :placeholder="messages.requests.scopePlaceholder" class="libref-w-420" />
+            <el-input v-model="form.code_rules" type="textarea" :rows="3" :placeholder="messages.requests.scopePlaceholder" />
           </el-form-item>
           <el-form-item :label="messages.requests.limits">
-            <el-input v-model="form.limits" type="textarea" :rows="2" :placeholder="messages.requests.scopePlaceholder" class="libref-w-420" />
+            <el-input v-model="form.limits" type="textarea" :rows="2" :placeholder="messages.requests.scopePlaceholder" />
           </el-form-item>
           <el-form-item :label="messages.requests.weight">
-            <el-input-number v-model="form.weight" :min="0" :step="0.1" />
+            <el-input-number v-model="form.weight" :min="0" :step="0.1" class="libref-w-120" />
           </el-form-item>
           <el-form-item :label="messages.requests.update">
             <el-checkbox v-model="form.update" />

@@ -10,13 +10,13 @@
       <h4>{{ messages.feedback.submitTitle }}</h4>
       <el-form :model="form" label-width="var(--form-label-sm)" @submit.prevent="submit">
         <el-form-item :label="messages.feedback.entityType">
-          <el-input v-model="form.entity_type" class="libref-w-220"/>
+          <el-input v-model="form.entity_type"/>
         </el-form-item>
         <el-form-item :label="messages.feedback.entityId">
-          <el-input-number v-model="form.entity_id" :min="0" />
+          <el-input-number v-model="form.entity_id" :min="0" class="libref-w-120" />
         </el-form-item>
         <el-form-item :label="messages.common.kind">
-          <el-input v-model="form.kind" class="libref-w-220"/>
+          <el-input v-model="form.kind"/>
         </el-form-item>
         <el-form-item :label="messages.feedback.body">
           <el-input v-model="form.body" type="textarea" :rows="3" />

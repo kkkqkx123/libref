@@ -320,6 +320,42 @@ p {
   margin-right: 0;
 }
 
+/* Filter forms label each field on top and lay fields out in a grid, so
+   the cell left edge is the one alignment reference and label length in
+   either locale never moves a control. Columns fold by container width;
+   fields that must own a whole row (view switchers, the main query box,
+   action rows) span every column. Inside a cell a control fills the
+   cell, and a range pair splits its cell into equal halves. */
+.el-form.libref-filter-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--w-220), 1fr));
+  gap: var(--sp-3) var(--sp-4);
+  align-items: start;
+}
+.libref-filter-form > .el-form-item {
+  min-width: 0;
+}
+.libref-span-all {
+  grid-column: 1 / -1;
+}
+.libref-range-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+}
+.libref-range-row > * {
+  flex: 1;
+  min-width: 0;
+}
+/* Tag inputs inside a form item fill the remaining content width and may
+   shrink below their inner input minimum instead of overflowing the row. */
+.el-form-item__content > .libref-tag-input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Suffix icons (select caret/clear, input clear/password) sit on the
    control's center line everywhere: block-level svg drops the inline
    baseline gap, and the tight line height keeps the icon box from

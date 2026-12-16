@@ -2,8 +2,8 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.calls" :description="messages.callInsight.description" />
     <div class="libref-card">
-      <el-form @submit.prevent="load">
-        <el-form-item :label="messages.common.view">
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="load">
+        <el-form-item :label="messages.common.view" class="libref-span-all">
           <el-radio-group v-model="view">
             <el-radio-button value="callee">{{ messages.callInsight.callee }}</el-radio-button>
             <el-radio-button value="caller">{{ messages.callInsight.caller }}</el-radio-button>
@@ -11,7 +11,7 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="API">
-          <el-input v-model="apiName" clearable  :placeholder="messages.callInsight.apiPlaceholder" class="libref-w-280"/>
+          <el-input v-model="apiName" clearable  :placeholder="messages.callInsight.apiPlaceholder"/>
         </el-form-item>
         <el-form-item :label="messages.callInsight.filter">
           <el-checkbox v-model="includeAmbiguous">{{ messages.callInsight.includeAmbiguous }}</el-checkbox>
@@ -23,12 +23,14 @@
           <TagInput v-model="relationKinds" :placeholder="messages.common.tagPlaceholder" />
         </el-form-item>
         <el-form-item :label="messages.callInsight.argCount">
-          <el-input-number v-model="minArgs" :min="0"  :placeholder="messages.common.min" class="libref-w-110"/>
-          <span class="libref-muted">—</span>
-          <el-input-number v-model="maxArgs" :min="0"  :placeholder="messages.common.max" class="libref-w-110"/>
+          <div class="libref-range-row">
+            <el-input-number v-model="minArgs" :min="0"  :placeholder="messages.common.min" class="libref-w-full" />
+            <span class="libref-muted">—</span>
+            <el-input-number v-model="maxArgs" :min="0"  :placeholder="messages.common.max" class="libref-w-full" />
+          </div>
         </el-form-item>
         <ScopeFilter show-limit show-profile />
-        <el-form-item>
+        <el-form-item class="libref-span-all">
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
       </el-form>

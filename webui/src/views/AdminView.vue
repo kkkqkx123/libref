@@ -171,11 +171,11 @@
           </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.admin.quotaLimit">
-          <el-input-number v-model="quotaForm.limit_value" :min="0" class="libref-w-160"/>
+          <el-input-number v-model="quotaForm.limit_value" :min="0" class="libref-w-120" />
           <span class="libref-muted">{{ messages.admin.quotaLimitHint }}</span>
         </el-form-item>
         <el-form-item :label="messages.admin.quotaWindow">
-          <LibrefSelect v-model="quotaForm.window_type" class="libref-w-160">
+          <LibrefSelect v-model="quotaForm.window_type">
             <el-option label="hour" value="hour" />
             <el-option label="day" value="day" />
             <el-option label="month" value="month" />
@@ -185,7 +185,7 @@
           <el-input v-model="quotaForm.tenant_id" :placeholder="messages.admin.quotaTenantHint" />
         </el-form-item>
         <el-form-item :label="messages.admin.quotaPrincipal">
-          <el-input-number v-model="quotaForm.principal_id" :min="1" controls-position="right" />
+          <el-input-number v-model="quotaForm.principal_id" :min="1" controls-position="right" class="libref-w-120" />
           <span class="libref-muted">{{ messages.admin.quotaPrincipalHint }}</span>
         </el-form-item>
       </el-form>

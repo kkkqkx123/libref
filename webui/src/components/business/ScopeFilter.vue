@@ -1,12 +1,14 @@
 <template>
-  <el-form :inline="true" class="libref-scope-filter" @submit.prevent>
+  <!-- Field group only: the host page owns the single form and decides
+       where these items land in its layout, so they align with the
+       surrounding fields instead of forming a second inline system. -->
     <el-form-item :label="messages.common.library">
       <LibrefSelect
         v-model="scopeStore.library"
         filterable
         clearable
         :placeholder="messages.common.allLibraries"
-        @change="onLibraryChange" class="libref-w-200">
+        @change="onLibraryChange">
         <el-option
           v-for="library in libraries"
           :key="`${library.ecosystem}/${library.name}`"
@@ -20,7 +22,7 @@
         v-model="scopeStore.version"
         filterable
         clearable
-        :placeholder="messages.common.allVersions" class="libref-w-160">
+        :placeholder="messages.common.allVersions">
         <el-option
           v-for="version in versions"
           :key="version.version"
@@ -30,12 +32,12 @@
       </LibrefSelect>
     </el-form-item>
     <el-form-item :label="messages.common.ecosystem">
-      <EcosystemSelect v-model="scopeStore.ecosystem" :options="ecosystems" :placeholder="messages.common.allEcosystems" class="libref-w-140"/>
+      <EcosystemSelect v-model="scopeStore.ecosystem" :options="ecosystems" :placeholder="messages.common.allEcosystems" />
     </el-form-item>
     <el-form-item v-if="showProfile" :label="messages.common.profile">
-      <el-input v-model="scopeStore.profile" clearable placeholder="usage" class="libref-w-140" />
+      <el-input v-model="scopeStore.profile" clearable placeholder="usage" />
     </el-form-item>
-    <el-form-item v-if="showPreset" :label="messages.common.preset">
+    <el-form-item v-if="showPreset" :label="messages.common.preset" class="libref-span-all">
       <el-radio-group v-model="scopeStore.preset">
         <el-radio-button value="precise">{{ messages.common.precise }}</el-radio-button>
         <el-radio-button value="balanced">{{ messages.common.balanced }}</el-radio-button>
@@ -46,13 +48,12 @@
       <el-input-number
         v-model="scopeStore.resultLimit"
         :min="RESULT_LIMIT_MIN"
-        :max="RESULT_LIMIT_MAX" class="libref-w-120"/>
+        :max="RESULT_LIMIT_MAX" class="libref-w-full"/>
     </el-form-item>
-  </el-form>
 </template>
 
 <script setup lang="ts">
-import { ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElRadioButton, ElRadioGroup } from 'element-plus';
+import { ElFormItem, ElInput, ElInputNumber, ElOption, ElRadioButton, ElRadioGroup } from 'element-plus';
 import { computed, onMounted, watch } from 'vue';
 import EcosystemSelect from '../common/EcosystemSelect.vue';
 import LibrefSelect from '../common/LibrefSelect.vue';
@@ -120,8 +121,3 @@ watch(
 );
 </script>
 
-<style scoped>
-.libref-scope-filter {
-  margin: 0;
-}
-</style>

@@ -2,25 +2,25 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.graph" :description="messages.graph.description" />
     <div class="libref-card">
-      <el-form @submit.prevent="load">
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="load">
         <el-form-item :label="messages.common.mode">
-          <LibrefSelect v-model="mode" class="libref-w-180">
+          <LibrefSelect v-model="mode">
             <el-option v-for="item in MODES" :key="item" :label="messages.graph.modes[item]" :value="item" />
           </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.graph.entity">
-          <el-input v-model="entity" clearable :placeholder="messages.graph.entityPlaceholder" class="libref-w-320" />
+          <el-input v-model="entity" clearable :placeholder="messages.graph.entityPlaceholder" />
         </el-form-item>
         <el-form-item v-if="mode === 'path'" :label="messages.graph.target">
-          <el-input v-model="target" clearable :placeholder="messages.graph.targetPlaceholder" class="libref-w-320" />
+          <el-input v-model="target" clearable :placeholder="messages.graph.targetPlaceholder" />
         </el-form-item>
         <el-form-item :label="messages.graph.direction">
-          <LibrefSelect v-model="direction" :disabled="fixedDirection" class="libref-w-160">
+          <LibrefSelect v-model="direction" :disabled="fixedDirection">
             <el-option v-for="item in DIRECTIONS" :key="item" :label="messages.graph.directions[item]" :value="item" />
           </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.graph.depth">
-          <el-input-number v-model="depth" :min="1" :max="5" :disabled="mode === 'usage'" class="libref-w-120" />
+          <el-input-number v-model="depth" :min="1" :max="5" :disabled="mode === 'usage'" class="libref-w-full" />
         </el-form-item>
         <el-form-item :label="messages.graph.relationTypes">
           <TagInput v-model="relationTypes" :placeholder="messages.graph.relationPlaceholder" />
@@ -29,7 +29,7 @@
           <el-checkbox v-model="includeAmbiguous">{{ messages.graph.includeAmbiguous }}</el-checkbox>
         </el-form-item>
         <ScopeFilter show-profile />
-        <el-form-item>
+        <el-form-item class="libref-span-all">
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
       </el-form>

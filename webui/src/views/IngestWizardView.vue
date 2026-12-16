@@ -14,15 +14,15 @@
 
     <div v-if="step === 0" class="libref-card">
       <h4>{{ messages.ingest.step1 }}</h4>
-      <el-form @submit.prevent="resolve">
+      <el-form label-width="var(--form-label-xl)" @submit.prevent="resolve">
         <el-form-item :label="messages.common.ecosystem">
-          <el-input v-model="form.ecosystem" :placeholder="messages.ingest.ecosystemPlaceholder" class="libref-w-200"/>
+          <el-input v-model="form.ecosystem" :placeholder="messages.ingest.ecosystemPlaceholder"/>
         </el-form-item>
         <el-form-item :label="messages.common.name">
-          <el-input v-model="form.name" :placeholder="messages.ingest.namePlaceholder" class="libref-w-280"/>
+          <el-input v-model="form.name" :placeholder="messages.ingest.namePlaceholder"/>
         </el-form-item>
         <el-form-item :label="messages.common.version">
-          <el-input v-model="form.version" :placeholder="messages.ingest.versionPlaceholder" class="libref-w-200"/>
+          <el-input v-model="form.version" :placeholder="messages.ingest.versionPlaceholder"/>
         </el-form-item>
         <el-form-item :label="messages.ingest.target">
           <el-radio-group v-model="resolveTarget">
@@ -82,18 +82,18 @@
     <div v-if="step === 1" class="libref-card">
       <h4>{{ messages.ingest.step2 }}</h4>
       <p class="libref-muted">{{ messages.ingest.probeAddress(probeAddress) }}</p>
-      <el-form class="libref-mt-2" @submit.prevent="probe">
+      <el-form label-width="var(--form-label-xl)" class="libref-mt-2" @submit.prevent="probe">
         <el-form-item :label="messages.ingest.probeDocSamples">
-          <el-input-number v-model="docSampleLimit" :min="1" :max="100" />
+          <el-input-number v-model="docSampleLimit" :min="1" :max="100" class="libref-w-120" />
         </el-form-item>
         <el-form-item :label="messages.ingest.probeDocPages">
-          <el-input-number v-model="docMaxPages" :min="1" />
+          <el-input-number v-model="docMaxPages" :min="1" class="libref-w-120" />
         </el-form-item>
         <el-form-item :label="messages.ingest.probeFetchSamples">
-          <el-input-number v-model="docFetchSampleLimit" :min="0" :max="100" />
+          <el-input-number v-model="docFetchSampleLimit" :min="0" :max="100" class="libref-w-120" />
         </el-form-item>
         <el-form-item :label="messages.ingest.probeScope">
-          <el-input v-model="docScope" type="textarea" :rows="3" :placeholder="messages.ingest.probeScopePlaceholder" class="libref-w-420" />
+          <el-input v-model="docScope" type="textarea" :rows="3" :placeholder="messages.ingest.probeScopePlaceholder" />
         </el-form-item>
         <el-form-item :label="messages.ingest.probePrefilter">
           <el-checkbox v-model="docPrefilter">{{ messages.ingest.probePrefilterHint }}</el-checkbox>
@@ -111,18 +111,18 @@
 
     <div v-if="step === 2" class="libref-card">
       <h4>{{ messages.ingest.step3 }}</h4>
-      <el-form @submit.prevent="submit">
+      <el-form label-width="var(--form-label-xl)" @submit.prevent="submit">
         <el-form-item :label="messages.ingest.libraryName">
-          <el-input v-model="form.name" class="libref-w-280"/>
+          <el-input v-model="form.name"/>
         </el-form-item>
         <el-form-item :label="messages.common.version">
-          <el-input v-model="submitVersion" :placeholder="messages.ingest.submitVersionPlaceholder" class="libref-w-200"/>
+          <el-input v-model="submitVersion" :placeholder="messages.ingest.submitVersionPlaceholder"/>
         </el-form-item>
         <el-form-item :label="messages.ingest.startUrl">
-          <el-input v-model="submitUrl" class="libref-w-420"/>
+          <el-input v-model="submitUrl"/>
         </el-form-item>
         <el-form-item :label="messages.ingest.maxPages">
-          <el-input-number v-model="maxPages" :min="1" />
+          <el-input-number v-model="maxPages" :min="1" class="libref-w-120" />
         </el-form-item>
         <el-form-item>
           <el-button @click="step = 1">{{ messages.common.previousStep }}</el-button>

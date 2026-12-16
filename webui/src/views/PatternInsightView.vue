@@ -15,9 +15,9 @@
       <KeyValue v-else-if="diagnosticsOpen && diagnosticsEntry" :entries="[diagnosticsEntry]" />
     </div>
     <div class="libref-card">
-      <el-form @submit.prevent="load">
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="load">
         <el-form-item :label="messages.common.view">
-          <LibrefSelect v-model="view" class="libref-w-220">
+          <LibrefSelect v-model="view">
             <el-option v-for="item in VIEWS" :key="item" :label="messages.patternInsight.views[item]" :value="item" />
           </LibrefSelect>
         </el-form-item>
@@ -28,44 +28,44 @@
           <TagInput v-model="containing" :placeholder="messages.patternInsight.containingPlaceholder" />
         </el-form-item>
         <el-form-item :label="messages.patternInsight.prefix">
-          <el-input v-model="prefix" clearable class="libref-w-220" />
+          <el-input v-model="prefix" clearable />
         </el-form-item>
         <ScopeFilter show-limit show-profile />
-        <el-form-item>
+        <el-form-item class="libref-span-all">
           <el-checkbox v-model="advanced">{{ messages.common.advancedFilters }}</el-checkbox>
         </el-form-item>
         <template v-if="advanced">
           <el-form-item :label="messages.patternInsight.ordered">
-            <LibrefSelect v-model="ordered" class="libref-w-160">
+            <LibrefSelect v-model="ordered">
               <el-option :label="messages.patternInsight.followConfig" value="default" />
               <el-option :label="messages.common.yes" value="true" />
               <el-option :label="messages.common.no" value="false" />
             </LibrefSelect>
           </el-form-item>
           <el-form-item :label="messages.common.dedup">
-            <LibrefSelect v-model="dedup" class="libref-w-160">
+            <LibrefSelect v-model="dedup">
               <el-option :label="messages.patternInsight.followConfig" value="default" />
               <el-option :label="messages.common.yes" value="true" />
               <el-option :label="messages.common.no" value="false" />
             </LibrefSelect>
           </el-form-item>
           <el-form-item :label="messages.patternInsight.perFileLimit">
-            <el-input-number v-model="perFileLimit" :min="1" :max="20" />
+            <el-input-number v-model="perFileLimit" :min="1" :max="20" class="libref-w-full" />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.api">
-            <el-input v-model="apiName" clearable class="libref-w-220" />
+            <el-input v-model="apiName" clearable />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.facet">
-            <el-input v-model="facet" clearable class="libref-w-180" />
+            <el-input v-model="facet" clearable />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.value">
-            <el-input v-model="value" clearable class="libref-w-180" />
+            <el-input v-model="value" clearable />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.compareProfile">
-            <el-input v-model="compareProfile" clearable class="libref-w-180" />
+            <el-input v-model="compareProfile" clearable />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.file">
-            <el-input v-model="file" clearable class="libref-w-260" />
+            <el-input v-model="file" clearable />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.confidence">
             <TagInput v-model="confidence" :placeholder="messages.common.tagPlaceholder" />
@@ -74,41 +74,41 @@
             <TagInput v-model="exclude" :placeholder="messages.common.tagPlaceholder" />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.category">
-            <el-input v-model="category" clearable class="libref-w-180" />
+            <el-input v-model="category" clearable />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.workflow">
-            <el-input v-model="workflow" clearable class="libref-w-180" />
+            <el-input v-model="workflow" clearable />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.orderBySupport">
-            <LibrefSelect v-model="orderBySupport" class="libref-w-160">
+            <LibrefSelect v-model="orderBySupport">
               <el-option :label="messages.patternInsight.followConfig" value="default" />
               <el-option :label="messages.common.yes" value="true" />
               <el-option :label="messages.common.no" value="false" />
             </LibrefSelect>
           </el-form-item>
           <el-form-item :label="messages.patternInsight.minSupport">
-            <el-input-number v-model="minSupport" :min="0" />
+            <el-input-number v-model="minSupport" :min="0" class="libref-w-full" />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.maxSupport">
-            <el-input-number v-model="maxSupport" :min="0" />
+            <el-input-number v-model="maxSupport" :min="0" class="libref-w-full" />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.minLength">
-            <el-input-number v-model="minLen" :min="0" />
+            <el-input-number v-model="minLen" :min="0" class="libref-w-full" />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.maxLength">
-            <el-input-number v-model="maxLen" :min="0" />
+            <el-input-number v-model="maxLen" :min="0" class="libref-w-full" />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.minHits">
-            <el-input-number v-model="minHits" :min="0" />
+            <el-input-number v-model="minHits" :min="0" class="libref-w-full" />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.minCalls">
-            <el-input-number v-model="minCalls" :min="0" />
+            <el-input-number v-model="minCalls" :min="0" class="libref-w-full" />
           </el-form-item>
           <el-form-item :label="messages.patternInsight.minScopes">
-            <el-input-number v-model="minScopes" :min="0" />
+            <el-input-number v-model="minScopes" :min="0" class="libref-w-full" />
           </el-form-item>
         </template>
-        <el-form-item>
+        <el-form-item class="libref-span-all">
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
       </el-form>

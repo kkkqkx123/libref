@@ -2,18 +2,18 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.imports" :description="messages.importInsight.description" />
     <div class="libref-card">
-      <el-form @submit.prevent="load">
-        <el-form-item :label="messages.common.view">
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="load">
+        <el-form-item :label="messages.common.view" class="libref-span-all">
           <el-radio-group v-model="view">
             <el-radio-button value="importers">{{ messages.importInsight.importers }}</el-radio-button>
             <el-radio-button value="imports">{{ messages.importInsight.imports }}</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="API">
-          <el-input v-model="apiName" clearable  :placeholder="messages.importInsight.placeholder" class="libref-w-280"/>
+          <el-input v-model="apiName" clearable  :placeholder="messages.importInsight.placeholder"/>
         </el-form-item>
         <ScopeFilter show-limit show-profile />
-        <el-form-item>
+        <el-form-item class="libref-span-all">
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
       </el-form>

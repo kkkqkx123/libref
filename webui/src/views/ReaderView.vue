@@ -2,12 +2,11 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.reader" :description="messages.reader.description" />
     <div class="libref-card">
-      <div class="libref-stack">
-      <el-form :inline="true" @submit.prevent="load">
-        <el-form-item :label="messages.reader.address">
-          <el-input v-model="url" placeholder="https://…" class="libref-w-320"/>
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="load">
+        <el-form-item :label="messages.reader.address" class="libref-span-all">
+          <el-input v-model="url" placeholder="https://…" />
         </el-form-item>
-        <el-form-item :label="messages.common.mode">
+        <el-form-item :label="messages.common.mode" class="libref-span-all">
           <el-radio-group v-model="mode">
             <el-radio-button value="page">{{ messages.reader.page }}</el-radio-button>
             <el-radio-button value="window">{{ messages.reader.window }}</el-radio-button>
@@ -15,20 +14,19 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="mode === 'window'" :label="messages.reader.position">
-          <el-input-number v-model="sortOrder" :min="0" class="libref-w-120"/>
+          <el-input-number v-model="sortOrder" :min="0" class="libref-w-full" />
         </el-form-item>
         <el-form-item v-if="mode === 'window'" :label="messages.reader.radius">
-          <el-input-number v-model="radius" :min="0" :max="20" class="libref-w-100"/>
+          <el-input-number v-model="radius" :min="0" :max="20" class="libref-w-full" />
         </el-form-item>
         <el-form-item v-if="mode === 'section'" :label="messages.reader.sourceGroup">
-          <el-input v-model="sourceGroupId" class="libref-w-200"/>
+          <el-input v-model="sourceGroupId" />
         </el-form-item>
-        <el-form-item>
+        <ScopeFilter />
+        <el-form-item class="libref-span-all">
           <el-button type="primary" :loading="loading" :disabled="!url" @click="load">{{ messages.common.open }}</el-button>
         </el-form-item>
       </el-form>
-      <ScopeFilter />
-      </div>
     </div>
     <LoadingPanel v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="load" />

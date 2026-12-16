@@ -2,8 +2,8 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.symbols" :description="messages.symbolInsight.description" />
     <div class="libref-card">
-      <el-form @submit.prevent="load">
-        <el-form-item :label="messages.common.view">
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="load">
+        <el-form-item :label="messages.common.view" class="libref-span-all">
           <el-radio-group v-model="view">
             <el-radio-button value="detail">{{ messages.symbolInsight.detail }}</el-radio-button>
             <el-radio-button value="file">{{ messages.symbolInsight.file }}</el-radio-button>
@@ -13,13 +13,13 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="API">
-          <el-input v-model="apiName" clearable  :placeholder="messages.symbolInsight.single" class="libref-w-280"/>
+          <el-input v-model="apiName" clearable  :placeholder="messages.symbolInsight.single"/>
         </el-form-item>
         <el-form-item :label="messages.apiInsight.multipleApis">
           <TagInput v-model="apis"  :placeholder="messages.common.tagPlaceholder" />
         </el-form-item>
         <ScopeFilter show-limit show-profile />
-        <el-form-item>
+        <el-form-item class="libref-span-all">
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
       </el-form>

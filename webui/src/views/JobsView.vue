@@ -71,44 +71,44 @@
           <el-input v-model="createForm.version" />
         </el-form-item>
         <el-form-item :label="messages.common.profile">
-          <el-input v-model="createForm.profile" placeholder="usage" class="libref-w-200" />
+          <el-input v-model="createForm.profile" placeholder="usage" />
         </el-form-item>
         <el-form-item :label="messages.jobs.includeAmbiguous">
           <el-checkbox v-model="createForm.include_ambiguous" />
         </el-form-item>
         <el-form-item :label="messages.jobs.topn">
-          <el-input-number v-model="createForm.topn" :min="1" />
+          <el-input-number v-model="createForm.topn" :min="1" class="libref-w-120" />
         </el-form-item>
         <template v-if="createForm.kind === 'mine_patterns'">
           <el-form-item :label="messages.jobs.minsup">
-            <el-input-number v-model="createForm.minsup" :min="1" />
+            <el-input-number v-model="createForm.minsup" :min="1" class="libref-w-120" />
           </el-form-item>
           <el-form-item :label="messages.jobs.minlen">
-            <el-input-number v-model="createForm.minlen" :min="1" />
+            <el-input-number v-model="createForm.minlen" :min="1" class="libref-w-120" />
           </el-form-item>
           <el-form-item :label="messages.jobs.maxlen">
-            <el-input-number v-model="createForm.maxlen" :min="1" />
+            <el-input-number v-model="createForm.maxlen" :min="1" class="libref-w-120" />
           </el-form-item>
           <el-form-item :label="messages.jobs.clusterThreshold">
-            <el-input-number v-model="createForm.cluster_threshold" :min="0" :max="1" :step="0.01" />
+            <el-input-number v-model="createForm.cluster_threshold" :min="0" :max="1" :step="0.01" class="libref-w-120" />
           </el-form-item>
           <el-form-item :label="messages.jobs.clusterMinSize">
-            <el-input-number v-model="createForm.cluster_min_size" :min="1" />
+            <el-input-number v-model="createForm.cluster_min_size" :min="1" class="libref-w-120" />
           </el-form-item>
           <el-form-item :label="messages.callInsight.resolveKinds">
             <TagInput v-model="createForm.resolve_kinds" :placeholder="messages.common.tagPlaceholder" />
           </el-form-item>
           <el-form-item :label="messages.callInsight.argCount">
-            <el-input-number v-model="createForm.min_args" :min="0" />
+            <el-input-number v-model="createForm.min_args" :min="0" class="libref-w-120" />
             <span class="libref-muted">—</span>
-            <el-input-number v-model="createForm.max_args" :min="0" />
+            <el-input-number v-model="createForm.max_args" :min="0" class="libref-w-120" />
           </el-form-item>
           <el-form-item :label="messages.jobs.sourceRoles">
             <TagInput v-model="createForm.source_roles" :placeholder="messages.common.tagPlaceholder" />
           </el-form-item>
         </template>
         <el-form-item :label="messages.jobs.macroPolicy">
-          <el-input v-model="createForm.macro_policy" clearable class="libref-w-220" />
+          <el-input v-model="createForm.macro_policy" clearable />
         </el-form-item>
       </el-form>
       <template #footer>

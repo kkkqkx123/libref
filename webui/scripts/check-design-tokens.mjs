@@ -287,6 +287,35 @@ function checkTemplateProps(text, where) {
   }
 }
 
+function checkFormLayout(text, where) {
+  // Every form declares its layout contract: top labels (filter grid),
+  // a label-width token (stacked edit form), or an explicit inline
+  // toolbar. A stacked form with neither leaves labels shrink-wrapped to
+  // their own text, so control columns staircase row by row.
+  for (const m of text.matchAll(/<el-form(?![-\w])[^>]*>/g)) {
+    const tag = m[0];
+    const declared =
+      /label-position="top"/.test(tag) ||
+      /label-width="var\(--form-label-(?:sm|md|lg|xl)\)"/.test(tag) ||
+      /:inline="true"/.test(tag);
+    if (!declared) {
+      throw new Error(
+        `${where} uses <el-form> without label-position="top", a label-width token, or :inline="true"; declare one layout contract`,
+      );
+    }
+  }
+  // The scope filter is a field group hosted by its page's single form;
+  // carrying its own form nests one layout system inside another.
+  if (/ScopeFilter\.vue$/.test(where)) {
+    if (/<el-form[\s>]/.test(text)) {
+      throw new Error(`${where} must not contain <el-form>; scope fields render inside the host form`);
+    }
+    if (!/<el-form-item\b/.test(text)) {
+      throw new Error(`${where} must render its fields as <el-form-item> elements`);
+    }
+  }
+}
+
 function checkClassPrefix(text, where) {
   // Custom classes stay namespaced; unprefixed names drift out of the system.
   const styles = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
@@ -318,6 +347,7 @@ function walk(dir) {
     const text = readFileSync(full, 'utf8');
     checkStyleText(text, full);
     if (full.endsWith('.vue')) {
+      checkFormLayout(text, full);
       checkShellLayout(text, full);
       checkTemplateProps(text, full);
       checkClassPrefix(text, full);

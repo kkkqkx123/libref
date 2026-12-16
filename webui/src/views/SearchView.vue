@@ -2,28 +2,38 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.search" :description="messages.search.description" />
     <div class="libref-card">
-      <div class="libref-stack">
-      <el-input
-        v-model="query"
-         :placeholder="messages.search.placeholder"
-        clearable
-        @keyup.enter="search"
-      >
-        <template #append>
-          <el-button type="primary" :loading="loading" @click="search">{{ messages.common.search }}</el-button>
-        </template>
-      </el-input>
-      <ScopeFilter show-preset />
-      <div class="libref-search-filters libref-filter-bar">
-        <LibrefSelect v-model="blockType" clearable :placeholder="messages.search.anyBlockType" class="libref-w-180">
-          <el-option v-for="item in BLOCK_TYPES" :key="item" :label="item" :value="item" />
-        </LibrefSelect>
-        <el-checkbox v-model="excludeDeprecated">{{ messages.search.excludeDeprecated }}</el-checkbox>
-        <el-checkbox v-model="alignedOnly">{{ messages.search.alignedOnly }}</el-checkbox>
-        <el-checkbox v-model="suggest">{{ messages.search.suggest }}</el-checkbox>
-        <el-checkbox v-model="scopeStore.includePrerelease">{{ messages.common.includePrerelease }}</el-checkbox>
-      </div>
-      </div>
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="search">
+        <el-form-item class="libref-span-all">
+          <el-input
+            v-model="query"
+            :placeholder="messages.search.placeholder"
+            clearable
+            @keyup.enter="search"
+          >
+            <template #append>
+              <el-button type="primary" :loading="loading" @click="search">{{ messages.common.search }}</el-button>
+            </template>
+          </el-input>
+        </el-form-item>
+        <ScopeFilter show-preset />
+        <el-form-item>
+          <LibrefSelect v-model="blockType" clearable :placeholder="messages.search.anyBlockType">
+            <el-option v-for="item in BLOCK_TYPES" :key="item" :label="item" :value="item" />
+          </LibrefSelect>
+        </el-form-item>
+        <el-form-item>
+          <el-checkbox v-model="excludeDeprecated">{{ messages.search.excludeDeprecated }}</el-checkbox>
+        </el-form-item>
+        <el-form-item>
+          <el-checkbox v-model="alignedOnly">{{ messages.search.alignedOnly }}</el-checkbox>
+        </el-form-item>
+        <el-form-item>
+          <el-checkbox v-model="suggest">{{ messages.search.suggest }}</el-checkbox>
+        </el-form-item>
+        <el-form-item>
+          <el-checkbox v-model="scopeStore.includePrerelease">{{ messages.common.includePrerelease }}</el-checkbox>
+        </el-form-item>
+      </el-form>
     </div>
     <LoadingPanel v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="search" />
@@ -47,7 +57,7 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElCheckbox, ElInput, ElOption } from 'element-plus';
+import { ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElOption } from 'element-plus';
 import LibrefSelect from '../components/common/LibrefSelect.vue';
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

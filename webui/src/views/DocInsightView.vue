@@ -2,8 +2,8 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.docInsight" :description="messages.docInsight.description" />
     <div class="libref-card">
-      <el-form @submit.prevent="load">
-        <el-form-item :label="messages.common.view">
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="load">
+        <el-form-item :label="messages.common.view" class="libref-span-all">
           <el-radio-group v-model="view">
             <el-radio-button v-for="name in VIEWS" :key="name" :value="name">
               {{ messages.docInsight[name] }}
@@ -11,29 +11,29 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item :label="messages.docInsight.facet">
-          <el-input v-model="facet" clearable class="libref-w-220" />
+          <el-input v-model="facet" clearable />
         </el-form-item>
         <el-form-item :label="messages.docInsight.api">
-          <el-input v-model="apiFilter" clearable class="libref-w-220" />
+          <el-input v-model="apiFilter" clearable />
         </el-form-item>
         <el-form-item :label="messages.patternInsight.pattern">
-          <el-input v-model="pattern" clearable class="libref-w-220" />
+          <el-input v-model="pattern" clearable />
         </el-form-item>
         <el-form-item :label="messages.docInsight.verdict">
-          <LibrefSelect v-model="verdict" clearable class="libref-w-160">
+          <LibrefSelect v-model="verdict" clearable>
             <el-option v-for="item in VERDICTS" :key="item" :label="item" :value="item" />
           </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.docInsight.blockType">
-          <LibrefSelect v-model="blockType" clearable class="libref-w-160">
+          <LibrefSelect v-model="blockType" clearable>
             <el-option v-for="item in BLOCK_TYPES" :key="item" :label="item" :value="item" />
           </LibrefSelect>
         </el-form-item>
         <el-form-item :label="messages.docInsight.documentId">
-          <el-input-number v-model="documentId" :min="1" />
+          <el-input-number v-model="documentId" :min="1" class="libref-w-full" />
         </el-form-item>
         <ScopeFilter show-limit show-profile />
-        <el-form-item>
+        <el-form-item class="libref-span-all">
           <el-button type="primary" :loading="loading" @click="load">{{ messages.common.query }}</el-button>
         </el-form-item>
       </el-form>
