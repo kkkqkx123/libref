@@ -15,6 +15,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from libref.config import setting_or_default
+
 _PROBE_CACHE: dict[str, tuple[float, RepoProbe]] = {}
 _PROBE_CACHE_CAP = 64
 
@@ -425,11 +427,11 @@ def probe_repo(
         or samples_per_dir > 50
     ):
         raise ValueError("samples_per_dir must be an integer between 1 and 50")
-    ttl = float(getattr(settings, "probe_cache_ttl_hours", 1.0) or 0.0)
+    ttl = float(setting_or_default(settings, "probe_cache_ttl_hours") or 0.0)
     limit = int(
         sample_limit
         if sample_limit is not None
-        else getattr(settings, "probe_sample_limit", 20)
+        else setting_or_default(settings, "probe_sample_limit")
     )
     try:
         only_text = _json.dumps(
@@ -465,6 +467,7 @@ def probe_repo(
         census = describe_source_files(
             root,
             ast_config.all_suffixes(),
+            max_file_bytes=int(setting_or_default(settings, "source_max_file_bytes")),
             subdir=subdir,
             exclude_patterns=exclude_list,
         )
@@ -508,6 +511,7 @@ def probe_repo(
         census = describe_source_files(
             acquired.root,
             ast_config.all_suffixes(),
+            max_file_bytes=int(setting_or_default(settings, "source_max_file_bytes")),
             subdir=subdir,
             exclude_patterns=exclude_list,
         )

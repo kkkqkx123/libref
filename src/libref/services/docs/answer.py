@@ -56,7 +56,7 @@ def _meter_llm_usage(
     Provider usage wins when present; otherwise tokens are estimated at ~4 chars/token
     and the estimate source is marked in the metrics counter.
     """
-    if not bool(getattr(settings, "quota_enabled", False)):
+    if not bool(settings.quota_enabled):
         return
     try:
         from libref.services.infra import metrics as _metrics
@@ -203,7 +203,7 @@ async def answer_query_async(
         raise LlmConfigError("chat is not enabled: enable chat and set an api key")
     # Prefer the usage-returning variant so token metering uses provider numbers.
     answer_chat_result = None
-    if chat is None and bool(getattr(settings, "quota_enabled", False)):
+    if chat is None and bool(settings.quota_enabled):
         from libref.services.factory import build_gateway
 
         answer_chat_result = build_gateway(settings).chat_result_fn()

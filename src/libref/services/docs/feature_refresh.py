@@ -21,6 +21,7 @@ from libref.chunking.doc_facets import (
     code_hash,
     fence_codes,
 )
+from libref.config import setting_or_default
 from libref.mining.doc_alignment import (
     TIER_CALL,
     TIER_CONTEXT,
@@ -67,10 +68,8 @@ _DELETE_ORDER = (
 )
 
 
-def _setting(settings, name: str, default):
-    if settings is not None and hasattr(settings, name):
-        return getattr(settings, name)
-    return default
+def _setting(settings, name: str):
+    return setting_or_default(settings, name)
 
 
 def _load_blocks(conn, version_id: int, tenant_id: str) -> list[DocBlock]:
@@ -513,7 +512,7 @@ def _write_feature_node_links(
 def _resolve_chat(settings, chat):
     if chat is not None:
         return chat
-    if not bool(_setting(settings, "doc_consistency_llm_enabled", False)):
+    if not bool(_setting(settings, "doc_consistency_llm_enabled")):
         return None
     try:
         from libref.services.infra.vectors import build_gateway
@@ -536,11 +535,11 @@ def _write_consistency(
 ) -> tuple[int, int]:
     from libref.services.infra.tenant import normalize_tenant
 
-    batch_size = int(getattr(settings, "doc_consistency_batch", 8) or 8)
-    prompt_version = str(getattr(settings, "induction_prompt_version", "v1") or "v1")
+    batch_size = int(settings.doc_consistency_batch or 8)
+    prompt_version = str(settings.induction_prompt_version or "v1")
     notes: dict[int, str] = {}
     failed = 0
-    if bool(getattr(settings, "doc_consistency_llm_enabled", False)) and callable(chat):
+    if bool(settings.doc_consistency_llm_enabled) and callable(chat):
         drift = [row for row in rows if row["verdict"] == "drift"][:batch_size]
         for row in drift:
             messages = [
@@ -621,7 +620,7 @@ def refresh_doc_features(
         "dropped": 0,
         "consistency_notes_failed": 0,
     }
-    if not bool(_setting(settings, "doc_feature_enabled", True)):
+    if not bool(_setting(settings, "doc_feature_enabled")):
         return counts
     if scope == "all":
         wanted = {"structure", "links", "coverage", "consistency"}
@@ -679,22 +678,18 @@ def refresh_doc_features(
             }
             for row in entity_rows
         }
-        weighted = bool(_setting(settings, "doc_align_weighted_context", False))
-        deprecation_window = int(_setting(settings, "doc_deprecation_window", 0))
+        weighted = bool(_setting(settings, "doc_align_weighted_context"))
+        deprecation_window = int(_setting(settings, "doc_deprecation_window"))
         excluded_titles = list(
-            _setting(settings, "doc_deprecation_excluded_titles", []) or []
+            _setting(settings, "doc_deprecation_excluded_titles") or []
         )
         thresholds = {
-            TIER_CALL: float(_setting(settings, "doc_align_call_min_confidence", 0.4)),
+            TIER_CALL: float(_setting(settings, "doc_align_call_min_confidence")),
             TIER_SIGNATURE: float(
-                _setting(settings, "doc_align_signature_min_confidence", 0.4)
+                _setting(settings, "doc_align_signature_min_confidence")
             ),
-            TIER_CONTEXT: float(
-                _setting(settings, "doc_align_context_min_confidence", 0.4)
-            ),
-            TIER_FUZZY: float(
-                _setting(settings, "doc_align_fuzzy_min_confidence", 0.4)
-            ),
+            TIER_CONTEXT: float(_setting(settings, "doc_align_context_min_confidence")),
+            TIER_FUZZY: float(_setting(settings, "doc_align_fuzzy_min_confidence")),
         }
         aliases, exported = _public_alias_names(conn, entity_version_id, tenant_id)
         all_names = {str(row["qualified_name"]) for row in entities}
@@ -703,21 +698,14 @@ def refresh_doc_features(
 
         if "structure" in wanted:
             enabled = list(
-                _setting(
-                    settings,
-                    "doc_feature_enabled_facets",
-                    list(DOC_FACETS),
-                )
-                or DOC_FACETS
+                _setting(settings, "doc_feature_enabled_facets") or DOC_FACETS
             )
             result = aggregate_doc_facets(
                 blocks,
                 enabled_facets=enabled,
-                terms_per_facet=int(
-                    _setting(settings, "doc_feature_terms_per_facet", 20)
-                ),
+                terms_per_facet=int(_setting(settings, "doc_feature_terms_per_facet")),
                 candidate_budget=int(
-                    _setting(settings, "doc_feature_candidate_budget", 200)
+                    _setting(settings, "doc_feature_candidate_budget")
                 ),
                 snippet_symbols=snippet_symbols,
                 entity_signatures=entity_signatures,
@@ -811,7 +799,7 @@ def refresh_doc_features(
                 pattern["pattern_hash"] = pattern_hash(
                     [str(item) for item in pattern["pattern"]]
                 )
-            min_support = int(_setting(settings, "doc_consistency_min_support", 2))
+            min_support = int(_setting(settings, "doc_consistency_min_support"))
             coverage = cover_patterns(enriched, patterns, min_support=min_support)
             if "coverage" in wanted:
                 counts["coverage"] = _write_coverage(

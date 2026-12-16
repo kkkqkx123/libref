@@ -21,6 +21,7 @@ from libref.astminer.models import (
     ParseEvidence,
 )
 from libref.astminer.snippet_status import classify_snippet_status
+from libref.config import setting_or_default
 from libref.services.code import snippet_records
 from libref.services.code.repo_persist import _sweep_calls, _upsert_calls
 from libref.services.code.usage_sources import register_source, source_target_status
@@ -507,10 +508,10 @@ def ingest_snippets(
                 target_prefixes=prefixes,
                 source_target_status=source_status,
                 stdlib_filter_enabled=bool(
-                    getattr(settings, "stdlib_filter_enabled", True)
+                    setting_or_default(settings, "stdlib_filter_enabled")
                 ),
                 stdlib_table_version=str(
-                    getattr(settings, "stdlib_table_version", "1")
+                    setting_or_default(settings, "stdlib_table_version")
                 ),
             )
             resolved = _relocate_snippet_calls(resolved, snippet)

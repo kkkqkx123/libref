@@ -9,6 +9,7 @@ import secrets
 import time
 from typing import TypedDict
 
+from libref.config import setting_or_default
 from libref.db.contract import MetadataSession
 from libref.services.infra.auth.identity import (
     KNOWN_SCOPES,
@@ -112,8 +113,6 @@ def validate_key_scopes(
 
 
 def _expiry(settings, expires_at: float | None) -> float:
-    from libref.config import setting_or_default
-
     default_hours = float(setting_or_default(settings, "api_key_default_ttl_hours"))
     max_hours = float(setting_or_default(settings, "api_key_max_ttl_hours"))
     now = time.time()
@@ -269,7 +268,7 @@ def lookup_principal(
 
 def dev_principal(settings) -> Principal:
     """Fixed principal for explicit loopback development without key checks."""
-    name = str(getattr(settings, "dev_principal", "dev-operator") or "dev-operator")
+    name = str(setting_or_default(settings, "dev_principal") or "dev-operator")
     return Principal(
         id=None,
         tenant_id="default",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, cast
 
 from pydantic import BeforeValidator, Field, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -49,9 +49,32 @@ class LibrefSettings(BaseSettings):
     )
     # Heartbeat and staleness horizon shared by job recovery and version locks.
     heartbeat_timeout: float = Field(default=600.0, gt=0)
+    # Graceful shutdown drain: seconds a serving process waits for running jobs.
+    drain_timeout: float = Field(default=30.0, ge=0)
+    # SQLite connection tuning, injected into the connection factory by the
+    # assembly layer; the db layer itself never reads settings.
+    sqlite_busy_timeout_ms: int = Field(default=5000, ge=0)
+    sqlite_cache_kib: int = Field(default=64000, ge=0)
     fetch_concurrency: int = Field(default=4, ge=1)
     request_timeout: float = Field(default=30.0, gt=0)
+    embedding_timeout: float = Field(default=30.0, gt=0)
+    rerank_timeout: float = Field(default=30.0, gt=0)
+    # Shared LLM transport policy: retries with exponential backoff, a circuit
+    # breaker on consecutive network failures, and an optional token-bucket
+    # rate limiter (unset rate disables limiting).
+    llm_max_retries: int = Field(default=3, ge=0)
+    llm_retry_base_delay_seconds: float = Field(default=0.5, ge=0)
+    llm_circuit_failure_threshold: int = Field(default=5, ge=1)
+    llm_circuit_cooldown_seconds: float = Field(default=30.0, ge=0)
+    llm_rate_per_sec: float | None = None
+    llm_burst: int = Field(default=8, ge=1)
     fetch_max_retries: int = Field(default=3, ge=0)
+    fetch_backoff_base_seconds: float = Field(default=0.5, ge=0)
+    fetch_backoff_cap_seconds: float = Field(default=8.0, gt=0)
+    fetch_delay_cap_seconds: float = Field(default=30.0, ge=0)
+    sitemap_max_depth: int = Field(default=3, ge=0)
+    seed_cache_cap: int = Field(default=256, ge=1)
+    source_max_file_bytes: int = Field(default=1000000, ge=1)
     fetch_max_bytes: int = Field(default=5242880, ge=1)
     crawl_delay_default: float = Field(default=1.0, ge=0)
     robots_cache_ttl_days: float = Field(default=7.0, ge=0)
@@ -289,16 +312,9 @@ class LibrefSettings(BaseSettings):
     registry_allow_private: bool = False
     # Mirror preset list, see crawler.registry.REGISTRY_MIRRORS; explicit registry_bases wins per key.
     registry_mirror: str = "default"
-    registry_bases: dict[str, str] = Field(
-        default_factory=lambda: {
-            "pypi": "https://pypi.org/pypi",
-            "npm": "https://registry.npmjs.org",
-            "maven": "https://repo1.maven.org/maven2",
-            "go": "https://proxy.golang.org",
-            "crates": "https://crates.io",
-            "nuget": "https://api.nuget.org/v3/registration5-gz-semver2",
-        }
-    )
+    # Explicit per-ecosystem bases only; empty means no explicit override, so
+    # resolution falls through the mirror preset to DEFAULT_REGISTRY_BASES.
+    registry_bases: dict[str, str] = Field(default_factory=dict)
     registry_overrides_file: Path | None = None
     registry_override_ttl_days: float = Field(default=180.0, ge=0)
     # Library discovery config: fuzzy name search across registries; ranking is deterministic, no model involved.
@@ -380,6 +396,8 @@ class LibrefSettings(BaseSettings):
     log_level: str = "WARNING"
     log_file: Path | None = None
     log_format: str = "text"
+    log_max_bytes: int = Field(default=5242880, ge=0)
+    log_backup_count: int = Field(default=1, ge=0)
 
     @model_validator(mode="after")
     def _freeze_paths(self) -> LibrefSettings:
@@ -473,7 +491,10 @@ def setting_or_default(settings: LibrefSettings | None, name: str):
     """Resolve from the settings-class default when no settings object exists, avoiding hand-written fallback literals in business code."""
     if settings is not None:
         return getattr(settings, name)
-    return LibrefSettings.model_fields[name].default
+    field = LibrefSettings.model_fields[name]
+    if field.default_factory is not None:
+        return cast(Any, field.default_factory)()
+    return field.default
 
 
 _LOADER_NAMES = {
@@ -481,6 +502,7 @@ _LOADER_NAMES = {
     "load_settings",
     "redacted_dict",
     "settings_fingerprint",
+    "settings_sources",
 }
 
 

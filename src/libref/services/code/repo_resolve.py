@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from libref.astminer.resolution import resolve_calls
+from libref.config import setting_or_default
 from libref.services.code.repo_chunks import _store_source_chunks
 from libref.services.code.repo_collect import _load_raw_batch
 from libref.services.code.repo_persist import _upsert_calls
@@ -70,9 +71,11 @@ async def process_repo_batches(
             target_prefixes=target_prefixes,
             source_target_status=source_status,
             stdlib_filter_enabled=bool(
-                getattr(settings, "stdlib_filter_enabled", True)
+                setting_or_default(settings, "stdlib_filter_enabled")
             ),
-            stdlib_table_version=str(getattr(settings, "stdlib_table_version", "1")),
+            stdlib_table_version=str(
+                setting_or_default(settings, "stdlib_table_version")
+            ),
         )
         batch_count, batch_wanted = _upsert_calls(
             conn, library_id, version_id, resolved, commit, tenant_id=tenant_id

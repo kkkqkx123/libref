@@ -70,7 +70,7 @@ class PagePipeline:
 
     def _gate_snapshot_write(self, store, tenant_id: str, size: int) -> bool:
         """Return False when the subject is over snapshot_bytes quota; records the denial."""
-        if not bool(getattr(self._settings, "quota_enabled", False)):
+        if not bool(self._settings.quota_enabled):
             return True
         try:
             from libref.services.infra import metrics as _metrics
@@ -105,7 +105,7 @@ class PagePipeline:
 
     def _account_page(self, store, tenant_id: str, *, snapshot_bytes: int) -> None:
         """Accumulate scrape_pages and written snapshot bytes for the tenant; best effort."""
-        if not bool(getattr(self._settings, "quota_enabled", False)):
+        if not bool(self._settings.quota_enabled):
             return
         try:
             from libref.services.infra import quota as _quota
@@ -373,8 +373,8 @@ class PagePipeline:
                 stage_ms,
                 detail,
             )
-        if bool(getattr(self._settings, "usage_mining_enabled", True)) and bool(
-            getattr(self._settings, "doc_code_mining_enabled", True)
+        if bool(self._settings.usage_mining_enabled) and bool(
+            self._settings.doc_code_mining_enabled
         ):
             conn = getattr(store, "_conn", None)
             if conn is not None:
@@ -386,7 +386,7 @@ class PagePipeline:
                     **{
                         str(key): str(value)
                         for key, value in dict(
-                            getattr(self._settings, "snippet_language_rules", {}) or {}
+                            self._settings.snippet_language_rules or {}
                         ).items()
                     },
                     **{
@@ -398,7 +398,7 @@ class PagePipeline:
                 }
                 candidate_languages = list(
                     (scope or {}).get("snippet_languages")
-                    or getattr(self._settings, "snippet_languages", [])
+                    or self._settings.snippet_languages
                     or []
                 )
 

@@ -10,6 +10,8 @@ import sys
 import time
 from pathlib import Path
 
+from libref.config import setting_or_default
+
 _configured_fingerprint: str | None = None
 
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
@@ -84,12 +86,16 @@ def setup_logging(settings) -> None:
     """Initialize logging from the effective config; idempotent and never raises."""
     global _configured_fingerprint
     try:
-        level = _normalize_level(getattr(settings, "log_level", "WARNING"))
+        level = _normalize_level(setting_or_default(settings, "log_level"))
         use_json = (
-            str(getattr(settings, "log_format", "text") or "text").lower() == "json"
+            str(setting_or_default(settings, "log_format") or "text").lower() == "json"
         )
-        log_file = getattr(settings, "log_file", None)
-        fingerprint = f"{level}|{use_json}|{log_file}"
+        log_file = setting_or_default(settings, "log_file")
+        log_max_bytes = int(setting_or_default(settings, "log_max_bytes"))
+        log_backup_count = int(setting_or_default(settings, "log_backup_count"))
+        fingerprint = (
+            f"{level}|{use_json}|{log_file}|{log_max_bytes}|{log_backup_count}"
+        )
         if fingerprint == _configured_fingerprint:
             return
         for handler in _our_handlers():
@@ -113,7 +119,10 @@ def setup_logging(settings) -> None:
                     path = Path.cwd() / path
                 path.parent.mkdir(parents=True, exist_ok=True)
                 file_handler = logging.handlers.RotatingFileHandler(
-                    path, maxBytes=5 * 1024 * 1024, backupCount=1, encoding="utf-8"
+                    path,
+                    maxBytes=max(0, log_max_bytes),
+                    backupCount=max(0, log_backup_count),
+                    encoding="utf-8",
                 )
                 file_handler.setFormatter(formatter)
                 logging.root.addHandler(file_handler)

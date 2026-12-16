@@ -75,7 +75,12 @@ def _mcp_tools_overrides(args: argparse.Namespace) -> dict:
 
 def _connect(settings: LibrefSettings, *, check_same_thread: bool = True):
     settings.db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = open_db(settings.db_path, check_same_thread=check_same_thread)
+    conn = open_db(
+        settings.db_path,
+        check_same_thread=check_same_thread,
+        busy_timeout_ms=settings.sqlite_busy_timeout_ms,
+        cache_kib=settings.sqlite_cache_kib,
+    )
     apply_migrations(conn)
     return conn
 

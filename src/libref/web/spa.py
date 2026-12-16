@@ -13,12 +13,14 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import FileResponse
 
+from libref.config import setting_or_default
+
 
 def spa_dir_for(settings) -> Path | None:
     """Resolve the SPA directory when enabled and carrying an entry file."""
-    if not bool(getattr(settings, "web_spa_enabled", True)):
+    if not bool(setting_or_default(settings, "web_spa_enabled")):
         return None
-    raw = str(getattr(settings, "web_spa_dir", "") or "")
+    raw = str(setting_or_default(settings, "web_spa_dir") or "")
     if not raw:
         return None
     directory = Path(raw).expanduser()

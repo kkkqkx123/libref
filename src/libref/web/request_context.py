@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import Depends, HTTPException, Request
 
+from libref.config import setting_or_default
 from libref.services.infra.auth import (
     PLATFORM_SCOPE,
     require_scopes,
@@ -166,7 +167,9 @@ class WebRequestContext:
         from libref.services.graph_query import GraphQueryService
         from libref.services.ops.index_requests import IndexRequestService
 
-        jobs = JobManager(conn)
+        jobs = JobManager(
+            conn, stale_after=float(setting_or_default(est, "heartbeat_timeout"))
+        )
         fb = {
             "search": svc,
             "pages": pages,

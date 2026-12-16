@@ -20,6 +20,9 @@ import httpx
 
 _DEFAULT_NO_PROXY = "localhost,127.0.0.1,::1"
 
+RETRY_BASE_SECONDS = 0.05
+RETRY_CAP_SECONDS = 0.4
+
 
 def _is_ipv4(hostname: str) -> bool:
     try:
@@ -131,13 +134,19 @@ def retry_after_seconds(value: str | None) -> float:
     return max(0.0, (deadline - datetime.now(UTC)).total_seconds())
 
 
-def backoff_delay(attempt: int, *, base: float = 0.05, cap: float = 0.4) -> float:
+def backoff_delay(
+    attempt: int, *, base: float = RETRY_BASE_SECONDS, cap: float = RETRY_CAP_SECONDS
+) -> float:
     """Exponential backoff with a small jitter to avoid synchronized retries."""
     return min(max(base * (2**attempt), 0.0), cap) + random.uniform(0.0, 0.02)
 
 
 def compute_retry_delay(
-    resp: httpx.Response | None, attempt: int, *, base: float = 0.05, cap: float = 0.4
+    resp: httpx.Response | None,
+    attempt: int,
+    *,
+    base: float = RETRY_BASE_SECONDS,
+    cap: float = RETRY_CAP_SECONDS,
 ) -> float:
     """Wait hint wins over backoff; the sum stays bounded by the cap plus jitter."""
     seen = retry_after_seconds(
@@ -147,7 +156,9 @@ def compute_retry_delay(
 
 
 def _retry_after_delay(resp: httpx.Response, attempt: int) -> float:
-    return compute_retry_delay(resp, attempt, base=0.05, cap=0.4)
+    return compute_retry_delay(
+        resp, attempt, base=RETRY_BASE_SECONDS, cap=RETRY_CAP_SECONDS
+    )
 
 
 async def resilient_get(
@@ -165,7 +176,9 @@ async def resilient_get(
             resp = await client.get(url, headers=headers)
         except _RETRYABLE_TRANSPORT as exc:
             last_error = f"{type(exc).__name__}: {exc}"
-            await asyncio.sleep(backoff_delay(attempt, base=0.05, cap=0.4))
+            await asyncio.sleep(
+                backoff_delay(attempt, base=RETRY_BASE_SECONDS, cap=RETRY_CAP_SECONDS)
+            )
             continue
         if resp.status_code == 429 or resp.status_code >= 500:
             last_resp = resp

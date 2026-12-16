@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from libref.config import setting_or_default
 from libref.services.code.repo_collect import _collect_decl_index
 from libref.services.code.repo_source import lookup_index_source_cached
 
@@ -134,7 +135,7 @@ def prepare_repo_index(
         from libref.services.ops.retention import check_quota
 
         check_quota(settings_dir, int(repos_quota_mb), "repos")
-    if settings is not None and bool(getattr(settings, "quota_enabled", False)):
+    if bool(setting_or_default(settings, "quota_enabled")):
         from libref.crawler.scope import BudgetExceeded as _BudgetExceeded
         from libref.services.infra import metrics as _metrics
         from libref.services.infra import quota as _quota
@@ -195,7 +196,7 @@ def prepare_repo_index(
         conn, repo_name, source, update=update, revision=revision
     )
     update_source_commit(conn, source_id, commit)
-    if settings is not None and bool(getattr(settings, "quota_enabled", False)):
+    if bool(setting_or_default(settings, "quota_enabled")):
         from libref.services.infra.quota import add_usage as _add_repo_usage
         from libref.services.ops.retention import dir_size_bytes as _dir_size
 
@@ -241,7 +242,7 @@ def prepare_repo_index(
             if cfg is not None:
                 by_name[cfg.name] = cfg
         ast_engine.warm_configs(by_name.values())
-    if settings is not None and bool(getattr(settings, "usage_mining_enabled", True)):
+    if bool(setting_or_default(settings, "usage_mining_enabled")):
         from libref.astminer.code_blocks import rust_doc_blocks
         from libref.services.code.usage_ingest import ingest_snippets
 
@@ -269,7 +270,7 @@ def prepare_repo_index(
                 commit_sha=commit,
                 settings=settings,
             )
-    batch_size = max(1, int(getattr(settings, "index_batch_files", 200) or 200))
+    batch_size = max(1, int(setting_or_default(settings, "index_batch_files") or 200))
     done, fingerprint = resume_offset(conn, version_id, CODE_KIND, files, fresh=fresh)
     counts: dict[str, Any] = {
         "resumed_skipped": done,

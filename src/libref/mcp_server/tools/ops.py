@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+from libref.config import setting_or_default
 from libref.errors import LibrefError
 from libref.limits import (
     INSIGHT_ROWS,
@@ -84,7 +85,14 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
                     "jobs",
                     __import__(
                         "libref.services.infra.jobs", fromlist=["JobManager"]
-                    ).JobManager(_rcj),
+                    ).JobManager(
+                        _rcj,
+                        stale_after=float(
+                            setting_or_default(
+                                _bundlej.get("settings"), "heartbeat_timeout"
+                            )
+                        ),
+                    ),
                 ).show(job_id, limit, tenant_id=_tenant(principal))
             finally:
                 _close(_rcj, _scj)

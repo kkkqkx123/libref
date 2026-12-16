@@ -15,14 +15,39 @@ SECRET_FIELDS = frozenset(
 
 CONFIG_FILE_NAME = "libref.toml"
 
+# Built-in ecosystem registry bases; the single source shared by the settings
+# default documentation and the registry resolver fallback.
+DEFAULT_REGISTRY_BASES: dict[str, str] = {
+    "pypi": "https://pypi.org/pypi",
+    "npm": "https://registry.npmjs.org",
+    "maven": "https://repo1.maven.org/maven2",
+    "go": "https://proxy.golang.org",
+    "crates": "https://crates.io",
+    "nuget": "https://api.nuget.org/v3/registration5-gz-semver2",
+}
+
 SECTION_FIELDS: dict[str, frozenset[str]] = {
     "server": frozenset(
-        {"db_path", "heartbeat_timeout", "instance_id", "deployment_id"}
+        {
+            "db_path",
+            "heartbeat_timeout",
+            "drain_timeout",
+            "sqlite_busy_timeout_ms",
+            "sqlite_cache_kib",
+            "instance_id",
+            "deployment_id",
+        }
     ),
     "crawler": frozenset(
         {
             "fetch_concurrency",
             "request_timeout",
+            "fetch_backoff_base_seconds",
+            "fetch_backoff_cap_seconds",
+            "fetch_delay_cap_seconds",
+            "sitemap_max_depth",
+            "seed_cache_cap",
+            "source_max_file_bytes",
             "fetch_max_retries",
             "fetch_max_bytes",
             "crawl_delay_default",
@@ -114,6 +139,7 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "embedding_api_base",
             "embedding_api_key",
             "embed_batch",
+            "embedding_timeout",
         }
     ),
     "rerank": frozenset(
@@ -123,6 +149,17 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "rerank_candidate_limit",
             "rerank_top_n",
             "rerank_truncate",
+            "rerank_timeout",
+        }
+    ),
+    "llm": frozenset(
+        {
+            "llm_max_retries",
+            "llm_retry_base_delay_seconds",
+            "llm_circuit_failure_threshold",
+            "llm_circuit_cooldown_seconds",
+            "llm_rate_per_sec",
+            "llm_burst",
         }
     ),
     "retrieval": frozenset(
@@ -175,6 +212,7 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "fts_w_path",
             "answer_strong_threshold",
             "answer_weak_threshold",
+            "retrieval_debug",
         }
     ),
     "doc_features": frozenset(
@@ -212,6 +250,7 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "discovery_topn",
             "discovery_cache_ttl_days",
             "discovery_offline",
+            "discovery_github_token",
         }
     ),
     "chat": frozenset(
@@ -265,7 +304,9 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "deletion_log_ttl_days",
         }
     ),
-    "logging": frozenset({"log_level", "log_file", "log_format"}),
+    "logging": frozenset(
+        {"log_level", "log_file", "log_format", "log_max_bytes", "log_backup_count"}
+    ),
 }
 
 RESERVED_SECTIONS: frozenset[str] = frozenset()

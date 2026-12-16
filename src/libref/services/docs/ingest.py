@@ -392,9 +392,7 @@ class IngestService:
                 *(f"{step}_ms" for step in PIPELINE_STEPS),
             )
         }
-        _stale_after = float(
-            getattr(self._settings, "heartbeat_timeout", 600.0) or 600.0
-        )
+        _stale_after = float(self._settings.heartbeat_timeout or 600.0)
         from libref.services.infra.tenant import normalize_tenant as _nt
 
         tenant_id = _nt(tenant_id)
@@ -418,17 +416,23 @@ class IngestService:
                     client,
                     ttl_days=self._settings.robots_cache_ttl_days,
                     user_agent=self._settings.user_agent,
+                    max_retries=self._settings.fetch_max_retries,
                 )
                 seeder = UrlSeeder(
                     client,
                     robots,
                     cache_ttl_hours=self._settings.seeder_cache_ttl_hours,
+                    max_sitemap_depth=self._settings.sitemap_max_depth,
+                    seed_cache_cap=self._settings.seed_cache_cap,
                 )
                 fetcher = HttpFetcher(
                     client,
                     max_retries=self._settings.fetch_max_retries,
                     default_delay=self._settings.crawl_delay_default,
                     max_body_bytes=self._settings.fetch_max_bytes,
+                    backoff_base=self._settings.fetch_backoff_base_seconds,
+                    backoff_cap=self._settings.fetch_backoff_cap_seconds,
+                    delay_cap=self._settings.fetch_delay_cap_seconds,
                 )
                 discover_start = _time.monotonic()
                 # Refresh intent re-discovers: reusing seeds within TTL would hide
@@ -608,9 +612,7 @@ class IngestService:
                     save_visited,
                 )
 
-                batch_size = max(
-                    1, int(getattr(self._settings, "ingest_batch_pages", 200) or 200)
-                )
+                batch_size = max(1, int(self._settings.ingest_batch_pages or 200))
                 done, fingerprint = resume_offset(
                     self._conn, version_id, DOCS_KIND, accepted, fresh=fresh
                 )

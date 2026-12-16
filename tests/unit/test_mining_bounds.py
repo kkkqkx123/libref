@@ -8,6 +8,7 @@ from libref.errors import LibrefError
 from libref.services.code.mining_refresh import (
     DEFAULT_MAXLEN,
     DEFAULT_MINSUP,
+    MAX_MAXLEN,
     mine_job_params,
     validate_mining_params,
 )
@@ -26,7 +27,7 @@ def test_default_mining_params_are_accepted() -> None:
         (2, 10, 1),
         (2, 1, 2),
         (2, 10, 11),
-        (2, DEFAULT_MAXLEN + 1, 2),
+        (2, MAX_MAXLEN + 1, 2),
     ],
 )
 def test_unbounded_mining_params_are_rejected(
@@ -41,28 +42,25 @@ def test_job_params_use_the_same_bounds() -> None:
         mine_job_params("demo", "0.1", minsup=1)
 
 
-def test_resolve_mining_params_fills_production_bounds() -> None:
+def test_resolve_mining_params_fills_default_bounds() -> None:
     from libref.services.code.mining_refresh.params import (
-        PRODUCTION_MAXLEN,
-        PRODUCTION_MINE_PARAMS,
-        PRODUCTION_MINSUP,
-        PRODUCTION_TOPN,
+        DEFAULT_MAXLEN,
+        DEFAULT_MINE_PARAMS,
+        DEFAULT_MINSUP,
+        DEFAULT_TOPN,
         resolve_mining_params,
     )
 
     resolved = resolve_mining_params({})
     assert resolved == {
-        "minsup": PRODUCTION_MINSUP,
+        "minsup": DEFAULT_MINSUP,
         "minlen": 2,
-        "maxlen": PRODUCTION_MAXLEN,
-        "topn": PRODUCTION_TOPN,
+        "maxlen": DEFAULT_MAXLEN,
+        "topn": DEFAULT_TOPN,
     }
-    assert resolved == {
-        "minsup": PRODUCTION_MINE_PARAMS["minsup"],
-        "minlen": PRODUCTION_MINE_PARAMS["minlen"],
-        "maxlen": PRODUCTION_MINE_PARAMS["maxlen"],
-        "topn": PRODUCTION_MINE_PARAMS["topn"],
-    }
+    assert resolved == DEFAULT_MINE_PARAMS
+    # The validation bound itself remains acceptable as an explicit choice.
+    validate_mining_params(2, MAX_MAXLEN, 2)
     explicit = resolve_mining_params({"minsup": 5, "topn": 7})
     assert explicit["minsup"] == 5
     assert explicit["topn"] == 7

@@ -36,7 +36,7 @@ class AppContext:
         """
         from libref.db.assembly import build_metadata_session
 
-        backend = getattr(self.settings, "metadata_backend", "sqlite")
+        backend = self.settings.metadata_backend
         if backend != "sqlite":
             if self.storage is not None:
                 return self.storage.metadata
@@ -51,7 +51,12 @@ class AppContext:
         path.parent.mkdir(parents=True, exist_ok=True)
         # Fresh per-request session: sharing one connection across server threads
         # trips the driver thread-affinity check.
-        session = SqliteSession.open(path, check_same_thread=check_same_thread)
+        session = SqliteSession.open(
+            path,
+            check_same_thread=check_same_thread,
+            busy_timeout_ms=getattr(self.settings, "sqlite_busy_timeout_ms", 5000),
+            cache_kib=getattr(self.settings, "sqlite_cache_kib", 64000),
+        )
         session.apply_migrations()
         return session
 
@@ -86,9 +91,8 @@ class AppContext:
         mining = MiningReadService(conn, self.settings)
         jobs = JobManager(
             conn,
-            instance_id=str(
-                getattr(self.settings, "instance_id", "libref-1") or "libref-1"
-            ),
+            stale_after=float(self.settings.heartbeat_timeout),
+            instance_id=str(self.settings.instance_id or "libref-1"),
         )
         return {
             "search": search,

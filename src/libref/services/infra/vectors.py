@@ -20,25 +20,25 @@ def profile_from_settings(settings):
     from libref.store.vec_store import VectorProfile
 
     return VectorProfile(
-        backend=str(getattr(settings, "vector_backend", "simvec")),
-        distance=str(getattr(settings, "vector_distance", "cosine")),
-        index=str(getattr(settings, "simvec_index", "hnsw")),
-        hnsw_m=int(getattr(settings, "simvec_hnsw_m", 16)),
-        hnsw_ef_construct=int(getattr(settings, "simvec_hnsw_ef_construct", 100)),
-        full_scan_threshold=int(getattr(settings, "simvec_full_scan_threshold", 10000)),
-        ef_search=int(getattr(settings, "simvec_hnsw_ef_search", 40)),
-        max_indexing_threads=getattr(settings, "simvec_max_indexing_threads", None),
-        stale_rebuild_ratio=getattr(settings, "simvec_stale_rebuild_ratio", None),
-        search_ef=getattr(settings, "simvec_search_ef", None),
-        qdrant_on_disk_vectors=getattr(settings, "qdrant_on_disk_vectors", None),
-        qdrant_on_disk_payload=getattr(settings, "qdrant_on_disk_payload", None),
-        qdrant_shard_number=getattr(settings, "qdrant_shard_number", None),
-        qdrant_replication_factor=getattr(settings, "qdrant_replication_factor", None),
+        backend=str(settings.vector_backend),
+        distance=str(settings.vector_distance),
+        index=str(settings.simvec_index),
+        hnsw_m=int(settings.simvec_hnsw_m),
+        hnsw_ef_construct=int(settings.simvec_hnsw_ef_construct),
+        full_scan_threshold=int(settings.simvec_full_scan_threshold),
+        ef_search=int(settings.simvec_hnsw_ef_search),
+        max_indexing_threads=settings.simvec_max_indexing_threads,
+        stale_rebuild_ratio=settings.simvec_stale_rebuild_ratio,
+        search_ef=settings.simvec_search_ef,
+        qdrant_on_disk_vectors=settings.qdrant_on_disk_vectors,
+        qdrant_on_disk_payload=settings.qdrant_on_disk_payload,
+        qdrant_shard_number=settings.qdrant_shard_number,
+        qdrant_replication_factor=settings.qdrant_replication_factor,
         qdrant_write_consistency_factor=getattr(
             settings, "qdrant_write_consistency_factor", None
         ),
-        qdrant_hnsw_m=getattr(settings, "qdrant_hnsw_m", None),
-        qdrant_hnsw_ef_construct=getattr(settings, "qdrant_hnsw_ef_construct", None),
+        qdrant_hnsw_m=settings.qdrant_hnsw_m,
+        qdrant_hnsw_ef_construct=settings.qdrant_hnsw_ef_construct,
         qdrant_full_scan_threshold=getattr(
             settings, "qdrant_full_scan_threshold", None
         ),
@@ -55,11 +55,7 @@ def collection_name_from_settings(settings) -> str:
     """Collection name from the declared deployment identity, else from the database file."""
     from libref.store.vec_store import collection_for_deployment
 
-    deployment = str(
-        getattr(settings, "deployment_id", "")
-        or getattr(settings, "instance_id", "")
-        or ""
-    )
+    deployment = str(settings.deployment_id or settings.instance_id or "")
     return collection_for_deployment(
         str(settings.vector_collection), deployment, settings.db_path
     )
@@ -67,9 +63,23 @@ def collection_name_from_settings(settings) -> str:
 
 def build_gateway(settings):
     """Build the shared LLM gateway for the given settings."""
+    from libref.crawler.http import (
+        proxy_bypass_mounts,
+        proxy_disabled,
+        resolve_no_proxy_text,
+        resolve_proxy_url,
+    )
     from libref.llm import LlmGateway
 
-    return LlmGateway(settings)
+    proxy = resolve_proxy_url(settings)
+    mounts = None
+    if proxy:
+        no_proxy_text = resolve_no_proxy_text(settings)
+        if proxy_disabled(no_proxy_text):
+            proxy = None
+        else:
+            mounts = proxy_bypass_mounts(no_proxy_text)
+    return LlmGateway(settings, proxy=proxy, mounts=mounts)
 
 
 def build_store(settings):
@@ -78,8 +88,8 @@ def build_store(settings):
 
     collection = collection_name_from_settings(settings)
     profile = profile_from_settings(settings)
-    write_batch = int(getattr(settings, "vector_write_batch", 512))
-    max_points = getattr(settings, "vector_max_points", None)
+    write_batch = int(settings.vector_write_batch)
+    max_points = settings.vector_max_points
     if settings.vector_backend == "simvec":
         return SimvecVecStore(
             simvec_root_for(settings.db_path, settings.simvec_dir),
@@ -95,10 +105,10 @@ def build_store(settings):
         timeout=settings.qdrant_timeout,
         api_key=settings.qdrant_api_key,
         https=settings.qdrant_https,
-        prefer_grpc=bool(getattr(settings, "qdrant_grpc", False)),
-        grpc_port=int(getattr(settings, "qdrant_grpc_port", 6334)),
-        prefix=getattr(settings, "qdrant_prefix", None),
-        pool_size=getattr(settings, "qdrant_pool_size", None),
+        prefer_grpc=bool(settings.qdrant_grpc),
+        grpc_port=int(settings.qdrant_grpc_port),
+        prefix=settings.qdrant_prefix,
+        pool_size=settings.qdrant_pool_size,
         search_hnsw_ef=settings.qdrant_search_hnsw_ef,
         search_exact=settings.qdrant_search_exact,
         write_batch=write_batch,
@@ -109,9 +119,7 @@ def build_store(settings):
 
 def build_vector(settings, gateway=None):
     """Build vector store and embed function, returning (None, None, gateway) when disabled."""
-    from libref.llm import LlmGateway
-
-    gw = gateway if gateway is not None else LlmGateway(settings)
+    gw = gateway if gateway is not None else build_gateway(settings)
     embed = gw.embed_fn()
     if embed is None:
         return None, None, gw

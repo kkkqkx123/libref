@@ -23,6 +23,8 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from libref.config import setting_or_default
+
 _API_TIMEOUT_FALLBACK = 10.0
 _GITLAB_PAGE_SIZE = 100
 _GITLAB_MAX_PAGES = 10
@@ -42,7 +44,7 @@ class RemoteAcquisition:
 
 
 def _reuse_base(settings) -> Path | None:
-    configured = getattr(settings, "repos_dir", None)
+    configured = setting_or_default(settings, "repos_dir")
     if configured is not None:
         root = Path(configured).parent / _REUSE_DIRNAME
     else:
@@ -131,6 +133,7 @@ async def _github_census(
     suffixes,
     subdir,
     exclude_patterns=None,
+    max_file_bytes: int = 1_000_000,
 ) -> tuple[dict, bool, bool] | None:
     from libref.astminer.repos import census_of_relpaths
 
@@ -160,13 +163,24 @@ async def _github_census(
         size = entry.get("size")
         items.append((path, size if isinstance(size, int) else None))
     census = census_of_relpaths(
-        items, suffixes=suffixes, subdir=subdir, exclude_patterns=exclude_patterns
+        items,
+        suffixes=suffixes,
+        max_file_bytes=max_file_bytes,
+        subdir=subdir,
+        exclude_patterns=exclude_patterns,
     )
     return census, bool(body.get("truncated")), True
 
 
 async def _gitlab_census(
-    host: str, project: str, *, timeout: float, suffixes, subdir, exclude_patterns=None
+    host: str,
+    project: str,
+    *,
+    timeout: float,
+    suffixes,
+    subdir,
+    exclude_patterns=None,
+    max_file_bytes: int = 1_000_000,
 ) -> tuple[dict, bool, bool] | None:
     from libref.astminer.repos import census_of_relpaths
 
@@ -205,7 +219,11 @@ async def _gitlab_census(
         else:
             truncated = True
     census = census_of_relpaths(
-        items, suffixes=suffixes, subdir=subdir, exclude_patterns=exclude_patterns
+        items,
+        suffixes=suffixes,
+        max_file_bytes=max_file_bytes,
+        subdir=subdir,
+        exclude_patterns=exclude_patterns,
     )
     return census, truncated, False
 
@@ -221,7 +239,7 @@ async def _hosting_census(
                 "Accept": "application/vnd.github+json",
                 "User-Agent": "libref-probe/0.1",
             }
-            token = getattr(settings, "discovery_github_token", None)
+            token = setting_or_default(settings, "discovery_github_token")
             if token:
                 headers["Authorization"] = f"Bearer {token}"
             async with httpx.AsyncClient(
@@ -234,6 +252,9 @@ async def _hosting_census(
                     suffixes=suffixes,
                     subdir=subdir,
                     exclude_patterns=exclude_patterns,
+                    max_file_bytes=setting_or_default(
+                        settings, "source_max_file_bytes"
+                    ),
                 )
         gitlab = _gitlab_target(source)
         if gitlab is not None:
@@ -243,6 +264,7 @@ async def _hosting_census(
                 timeout=timeout,
                 suffixes=suffixes,
                 subdir=subdir,
+                max_file_bytes=setting_or_default(settings, "source_max_file_bytes"),
                 exclude_patterns=exclude_patterns,
             )
         return None
@@ -266,7 +288,12 @@ def _collect_tree(
 
 
 def git_tree_census(
-    source: str, *, suffixes, subdir, exclude_patterns=None
+    source: str,
+    *,
+    suffixes,
+    subdir,
+    exclude_patterns=None,
+    max_file_bytes: int = 1_000_000,
 ) -> dict | None:
     """Bare blobless clone plus in-git tree walk; no working tree, no blob downloads."""
     import random as _random
@@ -304,7 +331,11 @@ def git_tree_census(
         from libref.astminer.repos import census_of_relpaths
 
         return census_of_relpaths(
-            out, suffixes=suffixes, subdir=subdir, exclude_patterns=exclude_patterns
+            out,
+            suffixes=suffixes,
+            max_file_bytes=max_file_bytes,
+            subdir=subdir,
+            exclude_patterns=exclude_patterns,
         )
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -316,7 +347,7 @@ def acquire_remote(
     """Cheapest tier first; raises RuntimeError only when every tier fails."""
     from libref.astminer.repos import describe_source_files
 
-    ttl = float(getattr(settings, "probe_cache_ttl_hours", 1.0) or 0.0)
+    ttl = float(setting_or_default(settings, "probe_cache_ttl_hours") or 0.0)
     base = _reuse_base(settings)
     slot = base / _reuse_key(source) if base is not None else None
     if slot is not None and _slot_fresh(slot, ttl):
@@ -326,8 +357,7 @@ def acquire_remote(
             pass
         return RemoteAcquisition(kind="root", root=slot, source_note="reused-clone")
     timeout = float(
-        getattr(settings, "probe_fetch_timeout", _API_TIMEOUT_FALLBACK)
-        or _API_TIMEOUT_FALLBACK
+        setting_or_default(settings, "probe_fetch_timeout") or _API_TIMEOUT_FALLBACK
     )
     hosted = asyncio.run(
         _hosting_census(
@@ -349,7 +379,11 @@ def acquire_remote(
             truncated=truncated,
         )
     tree_census = git_tree_census(
-        source, suffixes=suffixes, subdir=subdir, exclude_patterns=exclude_patterns
+        source,
+        suffixes=suffixes,
+        subdir=subdir,
+        exclude_patterns=exclude_patterns,
+        max_file_bytes=setting_or_default(settings, "source_max_file_bytes"),
     )
     if tree_census is not None:
         return RemoteAcquisition(
@@ -409,7 +443,11 @@ def acquire_remote(
                 _time.sleep(min(0.5 * (2**attempt), 8.0) + _random.uniform(0.0, 0.1))
                 continue
         census = describe_source_files(
-            tmp / "repo", suffixes, subdir=subdir, exclude_patterns=exclude_patterns
+            tmp / "repo",
+            suffixes,
+            max_file_bytes=setting_or_default(settings, "source_max_file_bytes"),
+            subdir=subdir,
+            exclude_patterns=exclude_patterns,
         )
         return RemoteAcquisition(
             kind="census", census=census, source_note="shallow-clone"

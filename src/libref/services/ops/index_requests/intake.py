@@ -118,7 +118,7 @@ class Intake:
     def _charge_quota(
         self, principal: Principal | None, tenant_id: str, request_id: str
     ) -> None:
-        if not bool(getattr(self._settings, "quota_enabled", False)):
+        if not bool(self._settings.quota_enabled):
             return
         from libref.services.infra import quota
 

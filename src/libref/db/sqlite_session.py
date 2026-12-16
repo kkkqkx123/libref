@@ -45,11 +45,25 @@ class SqliteSession:
         self._guard = threading.RLock()
 
     @classmethod
-    def open(cls, path: str | Path, *, check_same_thread: bool = True) -> SqliteSession:
+    def open(
+        cls,
+        path: str | Path,
+        *,
+        check_same_thread: bool = True,
+        busy_timeout_ms: int = 5000,
+        cache_kib: int = 64000,
+    ) -> SqliteSession:
         """Open a database file and apply the PRAGMA set used everywhere."""
         from libref.db.conn import open_db
 
-        return cls(open_db(path, check_same_thread=check_same_thread))
+        return cls(
+            open_db(
+                path,
+                check_same_thread=check_same_thread,
+                busy_timeout_ms=busy_timeout_ms,
+                cache_kib=cache_kib,
+            )
+        )
 
     @property
     def raw(self) -> sqlite3.Connection:

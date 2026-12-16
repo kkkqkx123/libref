@@ -30,9 +30,12 @@ def test_defaults(tmp_path, monkeypatch) -> None:
     assert s.embedding_dim == 1024
     assert s.embedding_api_base == "https://api.siliconflow.cn/v1"
     assert s.embedding_api_key is None
-    assert s.registry_bases["pypi"] == "https://pypi.org/pypi"
-    assert s.registry_bases["npm"] == "https://registry.npmjs.org"
-    assert s.registry_bases["maven"] == "https://repo1.maven.org/maven2"
+    assert s.registry_bases == {}
+    from libref.config_defaults import DEFAULT_REGISTRY_BASES
+
+    assert DEFAULT_REGISTRY_BASES["pypi"] == "https://pypi.org/pypi"
+    assert DEFAULT_REGISTRY_BASES["npm"] == "https://registry.npmjs.org"
+    assert DEFAULT_REGISTRY_BASES["maven"] == "https://repo1.maven.org/maven2"
     assert s.registry_mirror == "default"
     assert s.http_proxy is None
     assert s.no_proxy is None
@@ -362,3 +365,83 @@ def test_qdrant_structure_section_keys(monkeypatch, tmp_path) -> None:
     assert s.qdrant_grpc is True
     assert s.qdrant_grpc_port == 7334
     assert s.vector_max_points == 1_000_000
+
+
+def test_section_fields_cover_every_field() -> None:
+    from libref.config_defaults import SECTION_FIELDS
+
+    union = set().union(*SECTION_FIELDS.values())
+    assert union == set(LibrefSettings.model_fields)
+
+
+def test_config_doc_lists_every_field() -> None:
+    import re
+
+    doc = Path(__file__).resolve().parents[2] / "docs" / "app" / "config.md"
+    fields = set(
+        re.findall(
+            r"^\|\s*([a-z0-9_]+)\s*\|", doc.read_text(encoding="utf-8"), re.MULTILINE
+        )
+    )
+    assert fields == set(LibrefSettings.model_fields)
+
+
+def test_setting_or_default_resolves_factory_defaults() -> None:
+    from libref.config import setting_or_default
+
+    assert setting_or_default(None, "snippet_languages") == []
+    bases = setting_or_default(None, "registry_bases")
+    assert bases == {}
+    bases["pypi"] = "mutated"
+    assert setting_or_default(None, "registry_bases") == {}
+    facets = setting_or_default(None, "doc_feature_enabled_facets")
+    assert "term_candidates" in facets
+
+
+def test_new_operational_defaults(monkeypatch, tmp_path) -> None:
+    _isolated_env(monkeypatch, tmp_path)
+    s = LibrefSettings()
+    assert s.drain_timeout == 30.0
+    assert s.sqlite_busy_timeout_ms == 5000
+    assert s.sqlite_cache_kib == 64000
+    assert s.embedding_timeout == 30.0
+    assert s.rerank_timeout == 30.0
+    assert s.llm_max_retries == 3
+    assert s.llm_retry_base_delay_seconds == 0.5
+    assert s.llm_circuit_failure_threshold == 5
+    assert s.llm_circuit_cooldown_seconds == 30.0
+    assert s.llm_rate_per_sec is None
+    assert s.llm_burst == 8
+    assert s.fetch_backoff_base_seconds == 0.5
+    assert s.fetch_backoff_cap_seconds == 8.0
+    assert s.fetch_delay_cap_seconds == 30.0
+    assert s.sitemap_max_depth == 3
+    assert s.seed_cache_cap == 256
+    assert s.source_max_file_bytes == 1_000_000
+    assert s.log_max_bytes == 5242880
+    assert s.log_backup_count == 1
+
+
+def test_retrieval_debug_section_and_secret_rejection(monkeypatch, tmp_path) -> None:
+    _isolated_env(monkeypatch, tmp_path)
+    conf = tmp_path / "r.toml"
+    conf.write_text("[retrieval]\nretrieval_debug = true\n", encoding="utf-8")
+    assert load_settings(conf).retrieval_debug is True
+    bad = tmp_path / "bad.toml"
+    bad.write_text('[discovery]\ndiscovery_github_token = "tok"\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="discovery_github_token.*environment"):
+        load_settings(bad)
+
+
+def test_settings_sources_labels(monkeypatch, tmp_path) -> None:
+    from libref.config import settings_sources
+
+    _isolated_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("LIBREF_FETCH_CONCURRENCY", "7")
+    conf = tmp_path / "s.toml"
+    conf.write_text("[crawler]\nrequest_timeout = 9\n", encoding="utf-8")
+    sources = settings_sources(conf, {"log_level": "DEBUG"})
+    assert sources["log_level"] == "override"
+    assert sources["fetch_concurrency"] == "environment"
+    assert sources["request_timeout"] == "config file"
+    assert sources["web_port"] == "default"

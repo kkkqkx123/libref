@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from libref.config import setting_or_default
 from libref.services.infra.jobs import JobManager
 from libref.services.ops.index_requests.intake import Intake
 from libref.services.ops.index_requests.lifecycle import Lifecycle
@@ -37,4 +38,11 @@ class IndexRequestService(Intake, Lifecycle, Queries):
     def __init__(self, conn, settings, jobs: JobManager | None = None) -> None:
         self._conn = conn
         self._settings = settings
-        self._jobs = jobs if jobs is not None else JobManager(conn)
+        self._jobs = (
+            jobs
+            if jobs is not None
+            else JobManager(
+                conn,
+                stale_after=float(setting_or_default(settings, "heartbeat_timeout")),
+            )
+        )

@@ -8,7 +8,7 @@
 * 环境变量：字段名前加 `LIBREF_` 前缀，如 `db_path` 对应 `LIBREF_DB_PATH`，另支持同目录 `.env` 文件注入。
 * 配置文件：`libref.toml`，按显式路径、当前目录、用户配置目录顺序查找。分节写法的节名与键名见各表“文件键”列（如 `[retrieval] rrf_k`）；与字段同名的顶层键同样接受。未知节与未知键直接报错。
 * 密钥：`embedding_api_key/chat_api_key/discovery_github_token/bootstrap_admin_key/postgres_url/qdrant_api_key` 只走环境变量，写入文件即报错。`config-show` 打印脱敏后的有效配置，已设置的密钥显示为掩码。
-* 路径：`db_path/registry_overrides_file/snapshot_dir/repos_dir/log_file/simvec_dir` 支持 `~` 展开；文件中为相对路径时相对配置文件所在目录，运行时传入的相对路径相对当前工作目录。
+* 路径：`db_path/registry_overrides_file/snapshot_dir/repos_dir/log_file/simvec_dir/web_spa_dir` 支持 `~` 展开；文件中为相对路径时相对配置文件所在目录，运行时传入的相对路径相对当前工作目录。
 * 校验：未知覆盖键报错；`log_level` 仅接受 `DEBUG/INFO/WARNING/ERROR`，`log_format` 仅接受 `text/json`；`snippet_cap` 须大于 `snippet_radius`；`rerank_top_n` 不得超过 `rerank_candidate_limit`；`chunk_embed_min_tokens` 不得超过 `chunk_embed_max_tokens`；`chunk_bm25_min_terms` 不得超过 `chunk_bm25_max_terms`；`answer_weak_threshold` 不得超过 `answer_strong_threshold`；HNSW 构造 ef 不得低于 `max(2*m, 4)`；`qdrant_write_consistency_factor` 不得超过 `qdrant_replication_factor`；选用 `qdrant` 后端时 `qdrant_url` 必填，选用 `postgres` 后端时 `postgres_url` 必填。数值字段的上下界见各表。
 * 指纹：有效快照的哈希用于核对多端配置是否一致，`config-show` 与 Web 健康检查均可查看。
 
@@ -18,6 +18,9 @@
 |---|---|---|---|---|
 | db_path | 路径 | `~/.local/share/libref/libref.db` | LIBREF_DB_PATH | 本机控制面 SQLite 位置与派生索引命名依据 |
 | heartbeat_timeout | 浮点（>0） | 600.0 | LIBREF_HEARTBEAT_TIMEOUT | 任务心跳与版本锁的过期阈值，秒 |
+| drain_timeout | 浮点（≥0） | 30.0 | LIBREF_DRAIN_TIMEOUT | 服务关机时等待在途任务排空的上限，秒 |
+| sqlite_busy_timeout_ms | 整数（≥0） | 5000 | LIBREF_SQLITE_BUSY_TIMEOUT_MS | SQLite 忙等超时，毫秒 |
+| sqlite_cache_kib | 整数（≥0） | 64000 | LIBREF_SQLITE_CACHE_KIB | SQLite 页缓存，KiB |
 | deployment_id | 字符串 | 空 | LIBREF_DEPLOYMENT_ID | 共享向量服务的部署标识；空时回退到 `instance_id` |
 
 ## 抓取（[crawler]）
@@ -27,6 +30,12 @@
 | fetch_concurrency | 整数（≥1） | 4 | LIBREF_FETCH_CONCURRENCY | 抓取并发数 |
 | request_timeout | 浮点（>0） | 30.0 | LIBREF_REQUEST_TIMEOUT | 抓取超时，秒 |
 | fetch_max_retries | 整数（≥0） | 3 | LIBREF_FETCH_MAX_RETRIES | 抓取重试上限 |
+| fetch_backoff_base_seconds | 浮点（≥0） | 0.5 | LIBREF_FETCH_BACKOFF_BASE_SECONDS | 抓取重试退避基线，秒 |
+| fetch_backoff_cap_seconds | 浮点（>0） | 8.0 | LIBREF_FETCH_BACKOFF_CAP_SECONDS | 抓取退避与站点惩罚上限，秒 |
+| fetch_delay_cap_seconds | 浮点（≥0） | 30.0 | LIBREF_FETCH_DELAY_CAP_SECONDS | 单站抓取间隔上限，秒 |
+| sitemap_max_depth | 整数（≥0） | 3 | LIBREF_SITEMAP_MAX_DEPTH | 站点地图索引嵌套深度上限 |
+| seed_cache_cap | 整数（≥1） | 256 | LIBREF_SEED_CACHE_CAP | 进程内种子发现缓存条数上限 |
+| source_max_file_bytes | 整数（≥1） | 1000000 | LIBREF_SOURCE_MAX_FILE_BYTES | 源文件体积上限，字节，超限跳过 |
 | fetch_max_bytes | 整数（≥1） | 5242880 | LIBREF_FETCH_MAX_BYTES | 单页响应体上限，字节，超限记失败 |
 | crawl_delay_default | 浮点（≥0） | 1.0 | LIBREF_CRAWL_DELAY_DEFAULT | 默认抓取间隔，秒 |
 | robots_cache_ttl_days | 浮点（≥0） | 7.0 | LIBREF_ROBOTS_CACHE_TTL_DAYS | robots 缓存有效期，天 |
@@ -130,6 +139,7 @@
 | embedding_api_base | 字符串 | https://api.siliconflow.cn/v1 | LIBREF_EMBEDDING_API_BASE | 嵌入接口地址 |
 | embedding_api_key | 密钥/空 | 空 | LIBREF_EMBEDDING_API_KEY | 缺省禁用向量路 |
 | embed_batch | 整数（≥1） | 64 | LIBREF_EMBED_BATCH | 嵌入批大小 |
+| embedding_timeout | 浮点（>0） | 30.0 | LIBREF_EMBEDDING_TIMEOUT | 嵌入请求超时，秒 |
 
 模型名变化按版本懒重嵌，维度变化重建集合。
 
@@ -142,6 +152,7 @@
 | rerank_candidate_limit | 整数（≥1） | 30 | LIBREF_RERANK_CANDIDATE_LIMIT | 候选下限 |
 | rerank_top_n | 整数（≥1） | 10 | LIBREF_RERANK_TOP_N | 重排窗口上限，不得超过候选下限 |
 | rerank_truncate | 整数（≥1） | 500 | LIBREF_RERANK_TRUNCATE | 重排输入截断，与材料上限取小 |
+| rerank_timeout | 浮点（>0） | 30.0 | LIBREF_RERANK_TIMEOUT | 重排请求超时，秒 |
 
 关闭时混合检索保留融合顺序并标记未启用。
 
@@ -223,7 +234,7 @@
 | registry_offline | 布尔 | 关 | LIBREF_REGISTRY_OFFLINE | 离线模式，无缓存直接报错 |
 | registry_allow_private | 布尔 | 关 | LIBREF_REGISTRY_ALLOW_PRIVATE | 允许私有包解析 |
 | registry_mirror | 字符串 | default | LIBREF_REGISTRY_MIRROR | 镜像预设 |
-| registry_bases | 字典 | 六生态默认地址 | LIBREF_REGISTRY_BASES | 各生态基地址，优先于镜像 |
+| registry_bases | 字典 | 空（仅显式覆盖） | LIBREF_REGISTRY_BASES | 各生态显式基地址，优先于镜像；内置六生态默认地址为最后回退 |
 | registry_overrides_file | 路径/空 | 空 | LIBREF_REGISTRY_OVERRIDES_FILE | 外部地址覆盖文件 |
 | registry_override_ttl_days | 浮点（≥0） | 180.0 | LIBREF_REGISTRY_OVERRIDE_TTL_DAYS | 覆盖有效期，天 |
 
@@ -251,6 +262,17 @@
 | chat_enable_thinking | 布尔 | 关 | LIBREF_CHAT_ENABLE_THINKING | 思考模式开关 |
 | material_limit | 整数（≥1） | 1500 | LIBREF_MATERIAL_LIMIT | 单材料上限 |
 | answer_total_budget | 整数（≥1） | 6000 | LIBREF_ANSWER_TOTAL_BUDGET | 回答材料总预算（硬上限），按排序分配，超出部分整条丢弃并以省略标记告知模型 |
+
+## 模型网关（[llm]）
+
+| 字段 | 类型 | 默认 | 环境变量 | 影响 |
+|---|---|---|---|---|
+| llm_max_retries | 整数（≥0） | 3 | LIBREF_LLM_MAX_RETRIES | 嵌入、重排与问答共用的重试上限 |
+| llm_retry_base_delay_seconds | 浮点（≥0） | 0.5 | LIBREF_LLM_RETRY_BASE_DELAY_SECONDS | 重试退避基线，秒，指数增长 |
+| llm_circuit_failure_threshold | 整数（≥1） | 5 | LIBREF_LLM_CIRCUIT_FAILURE_THRESHOLD | 连续网络失败触发熔断的次数 |
+| llm_circuit_cooldown_seconds | 浮点（≥0） | 30.0 | LIBREF_LLM_CIRCUIT_COOLDOWN_SECONDS | 熔断冷却，秒，期满放行一次探查 |
+| llm_rate_per_sec | 数值（>0）/空 | 空 | LIBREF_LLM_RATE_PER_SEC | 每端点令牌桶速率，空表示不限流 |
+| llm_burst | 整数（≥1） | 8 | LIBREF_LLM_BURST | 令牌桶突发容量 |
 
 ## 服务暴露（[mcp]、[auth]、[web]）
 
@@ -305,3 +327,5 @@
 | log_level | 字面量 | WARNING | LIBREF_LOG_LEVEL | `DEBUG/INFO/WARNING/ERROR` |
 | log_file | 路径/空 | 空 | LIBREF_LOG_FILE | 日志文件，缺省只写标准错误 |
 | log_format | 字面量 | text | LIBREF_LOG_FORMAT | `text/json` |
+| log_max_bytes | 整数（≥0） | 5242880 | LIBREF_LOG_MAX_BYTES | 日志文件轮转大小，字节，0 表示不轮转 |
+| log_backup_count | 整数（≥0） | 1 | LIBREF_LOG_BACKUP_COUNT | 日志文件保留备份数 |

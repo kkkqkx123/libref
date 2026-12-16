@@ -246,7 +246,9 @@ class McpContext:
         from libref.services.infra.jobs import JobManager
         from libref.services.ops.index_requests import IndexRequestService
 
-        local_jobs = JobManager(conn)
+        local_jobs = JobManager(
+            conn, stale_after=float(resolve_settings.heartbeat_timeout)
+        )
         return (
             conn,
             {

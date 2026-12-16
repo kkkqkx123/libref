@@ -17,7 +17,11 @@ def build_metadata_session(settings) -> MetadataSession:
     """Open the metadata backend selected by settings."""
     backend = getattr(settings, "metadata_backend", "sqlite")
     if backend == "sqlite":
-        return SqliteSession.open(settings.db_path)
+        return SqliteSession.open(
+            settings.db_path,
+            busy_timeout_ms=getattr(settings, "sqlite_busy_timeout_ms", 5000),
+            cache_kib=getattr(settings, "sqlite_cache_kib", 64000),
+        )
     if backend == "postgres":
         from libref.db.postgres_session import PostgresSession
 

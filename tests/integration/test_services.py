@@ -158,9 +158,13 @@ def test_read_section_locators_carry_document_ids(conn, monkeypatch, tmp_path):
     section = svc.read_section("https://d.example/s.html", "sg-a")
     assert page is not None and section is not None
     page_ids = [item["id"] for item in page["chunk_details"]]
-    assert len(page_ids) == 2 and len(set(page_ids)) == 2 and all(i > 0 for i in page_ids)
+    assert (
+        len(page_ids) == 2 and len(set(page_ids)) == 2 and all(i > 0 for i in page_ids)
+    )
     assert [item["sort_order"] for item in page["chunk_details"]] == [0, 1]
-    assert all(item["url"] == "https://d.example/s.html" for item in page["chunk_details"])
+    assert all(
+        item["url"] == "https://d.example/s.html" for item in page["chunk_details"]
+    )
     assert [item["id"] for item in section["chunk_details"]] == page_ids
     assert [item["sort_order"] for item in section["chunk_details"]] == [0, 1]
 

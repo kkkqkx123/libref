@@ -35,6 +35,7 @@ class RobotsChecker:
         client,  # httpx.AsyncClient
         ttl_days: float | None = None,
         user_agent: str | None = None,
+        max_retries: int | None = None,
     ) -> None:
         from libref.config import LibrefSettings
 
@@ -45,6 +46,10 @@ class RobotsChecker:
             fields["robots_cache_ttl_days"].default if ttl_days is None else ttl_days
         )
         resolved_ua = fields["user_agent"].default if user_agent is None else user_agent
+        resolved_retries = (
+            fields["fetch_max_retries"].default if max_retries is None else max_retries
+        )
+        self._max_retries = max(0, int(resolved_retries))
         self._ttl = resolved_ttl * 86400
         self._ua = resolved_ua
         ensure_robots_cache(conn)
@@ -143,30 +148,40 @@ class RobotsChecker:
     async def _fetch_body(self, url: str) -> str | None:
         import httpx
 
-        from libref.crawler.http import backoff_delay
+        from libref.crawler.http import (
+            RETRY_BASE_SECONDS,
+            RETRY_CAP_SECONDS,
+            backoff_delay,
+        )
 
         parts = urlsplit(url)
         scheme = (parts.scheme or "https").lower()
         target = f"{scheme}://{parts.netloc}/robots.txt"
-        for attempt in range(3):
+        for attempt in range(self._max_retries + 1):
             try:
                 resp = await self._client.get(target)
             except httpx.HTTPError:
-                if attempt >= 2:
+                if attempt >= self._max_retries:
                     return None
                 import asyncio as _asyncio
 
-                await _asyncio.sleep(backoff_delay(attempt, base=0.05, cap=0.4))
+                await _asyncio.sleep(
+                    backoff_delay(
+                        attempt, base=RETRY_BASE_SECONDS, cap=RETRY_CAP_SECONDS
+                    )
+                )
                 continue
             if resp.status_code == 429 or resp.status_code >= 500:
-                if attempt >= 2:
+                if attempt >= self._max_retries:
                     return None
                 import asyncio as _asyncio
 
                 from libref.crawler.http import compute_retry_delay
 
                 await _asyncio.sleep(
-                    compute_retry_delay(resp, attempt, base=0.05, cap=0.4)
+                    compute_retry_delay(
+                        resp, attempt, base=RETRY_BASE_SECONDS, cap=RETRY_CAP_SECONDS
+                    )
                 )
                 continue
             if resp.status_code >= 400:

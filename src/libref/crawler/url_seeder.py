@@ -107,10 +107,14 @@ class UrlSeeder:
         client: httpx.AsyncClient,
         robots: RobotsChecker | None,
         cache_ttl_hours: float = 0.0,
+        max_sitemap_depth: int = _MAX_SITEMAP_DEPTH,
+        seed_cache_cap: int = _SEED_CACHE_CAP,
     ) -> None:
         self._client = client
         self._robots = robots
         self._cache_ttl = max(0.0, cache_ttl_hours) * 3600
+        self._max_sitemap_depth = max_sitemap_depth
+        self._seed_cache_cap = max(1, seed_cache_cap)
 
     async def discover(
         self,
@@ -210,7 +214,7 @@ class UrlSeeder:
                 llms_levels=list(getattr(result, "llms_levels", [])),
             )
         if self._cache_ttl > 0:
-            while len(_SEED_CACHE) >= _SEED_CACHE_CAP:
+            while len(_SEED_CACHE) >= self._seed_cache_cap:
                 oldest = next(iter(_SEED_CACHE))
                 del _SEED_CACHE[oldest]
             _SEED_CACHE[start_url] = (time.time(), outcome)
@@ -439,9 +443,9 @@ class UrlSeeder:
     ) -> tuple[list[str], bool]:
         if "<sitemapindex" not in text:
             return self._parse_loc_tags(text), False
-        if depth >= _MAX_SITEMAP_DEPTH:
+        if depth >= self._max_sitemap_depth:
             raise BudgetExceeded(
-                f"sitemap index nesting over depth {_MAX_SITEMAP_DEPTH}: {base_url}"
+                f"sitemap index nesting over depth {self._max_sitemap_depth}: {base_url}"
             )
         nested: list[str] = []
         for child in self._parse_sitemap_locs(text):

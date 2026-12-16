@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import BaseModel, Field
 
+from libref.config_defaults import DEFAULT_REGISTRY_BASES
+
 SUPPORTED_ECOSYSTEMS = ("pypi", "npm", "maven", "go", "crates", "nuget")
 
 ECOSYSTEM_ALIASES = {
@@ -50,15 +52,6 @@ def canonical_ecosystem(ecosystem: str | None) -> str | None:
         return text
     return ECOSYSTEM_ALIASES.get(text)
 
-
-DEFAULT_REGISTRY_BASES = {
-    "pypi": "https://pypi.org/pypi",
-    "npm": "https://registry.npmjs.org",
-    "maven": "https://repo1.maven.org/maven2",
-    "go": "https://proxy.golang.org",
-    "crates": "https://crates.io",
-    "nuget": "https://api.nuget.org/v3/registration5-gz-semver2",
-}
 
 # Named whole-group mirror presets; an explicit registry_bases takes per-key precedence over this table.
 # Only mirrors with a verified same-interface address are listed; missing keys fall back to the default base.
@@ -171,17 +164,17 @@ def normalize_name(ecosystem: str, name: str) -> str:
 
 
 def registry_base_for(ecosystem: str, settings) -> str:
-    """Resolve the ecosystem base URL: an explicit mapping wins per-key, else fall back to the preset entry for that ecosystem."""
+    """Resolve the ecosystem base URL: explicit registry_bases win per key, then the mirror preset, then the built-in default."""
     eco = canonical_ecosystem(ecosystem) or ecosystem.strip().lower()
     if eco not in SUPPORTED_ECOSYSTEMS:
         raise ValueError(f"unsupported ecosystem: {ecosystem}")
-    fields_set: set[str] = getattr(settings, "model_fields_set", set()) or set()
-    if "registry_bases" in fields_set:
-        bases = dict(getattr(settings, "registry_bases", None) or {})
-        if eco in bases and str(bases[eco]).strip():
-            return str(bases[eco]).rstrip("/")
+    from libref.config import setting_or_default
+
+    bases = dict(setting_or_default(settings, "registry_bases") or {})
+    if eco in bases and str(bases[eco]).strip():
+        return str(bases[eco]).rstrip("/")
     mirror = (
-        str(getattr(settings, "registry_mirror", "default") or "default")
+        str(setting_or_default(settings, "registry_mirror") or "default")
         .strip()
         .lower()
     )

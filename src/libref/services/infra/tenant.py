@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from libref.config import setting_or_default
 from libref.db.contract import TENANT_EXEMPT_TABLES as _EXEMPT_TABLES
 
 DEFAULT_TENANT = "default"
@@ -164,7 +165,7 @@ def validate_scrape_target(start_url: str, settings) -> str:
         raise ValueError("scrape target host is empty")
     lowered = host.lower()
     # Host allowlist gates external fetching when configured.
-    allowed = list(getattr(settings, "allowed_hosts", None) or [])
+    allowed = list(setting_or_default(settings, "allowed_hosts") or [])
     if allowed:
         norm_allowed = {
             str(h).strip().lower().rstrip(".") for h in allowed if str(h).strip()
@@ -174,7 +175,7 @@ def validate_scrape_target(start_url: str, settings) -> str:
         ):
             raise ValueError(f"scrape host not allowlisted: {host}")
     # Loopback and private ranges are rejected except for dev-local loopback.
-    auth_mode = str(getattr(settings, "auth_mode", "enforced") or "enforced")
+    auth_mode = str(setting_or_default(settings, "auth_mode") or "enforced")
     is_loopback_name = lowered in (
         "localhost",
         "localhost.",

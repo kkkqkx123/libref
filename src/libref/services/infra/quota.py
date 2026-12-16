@@ -13,6 +13,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from libref.config import setting_or_default
 from libref.db.contract import MetadataSession
 from libref.db.schema import QUOTA_RUNTIME_SQL
 from libref.services.infra.timestamps import iso_utc
@@ -179,7 +180,7 @@ def _config_fallback(resource: str, settings) -> tuple[int, str] | None:
     if mapping is None or settings is None:
         return None
     field, window = mapping
-    value = getattr(settings, field, 0)
+    value = setting_or_default(settings, field)
     return int(value or 0), window
 
 

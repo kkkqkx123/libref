@@ -347,15 +347,12 @@ async def probe_docs_async(
     cache_key = _doc_cache_key(
         start_url, scope, int(limit), int(fetch_total), max_pages, prefilter
     )
-    cached = _doc_cache_get(
-        cache_key, float(getattr(settings, "probe_cache_ttl_hours", 1.0) or 0.0)
-    )
+    cached = _doc_cache_get(cache_key, float(settings.probe_cache_ttl_hours or 0.0))
     if cached is not None:
         return cached
     effective_scope = dict(scope or {})
     follow = bool(
-        effective_scope.get("follow_links", False)
-        or getattr(settings, "follow_links_default", False)
+        effective_scope.get("follow_links", False) or settings.follow_links_default
     )
     async with build_async_client(settings) as client:
         robots = RobotsChecker(
@@ -363,11 +360,14 @@ async def probe_docs_async(
             client,
             ttl_days=settings.robots_cache_ttl_days,
             user_agent=settings.user_agent,
+            max_retries=settings.fetch_max_retries,
         )
         seeder = UrlSeeder(
             client,
             robots,
             cache_ttl_hours=settings.probe_cache_ttl_hours,
+            max_sitemap_depth=settings.sitemap_max_depth,
+            seed_cache_cap=settings.seed_cache_cap,
         )
         prefixes = tuple(effective_scope.get("path_prefixes") or ())
         seed = await seeder.discover(
@@ -386,7 +386,7 @@ async def probe_docs_async(
             details, code_stats = await _fetch_sample_heads(
                 client,
                 fetch_urls,
-                timeout_s=float(getattr(settings, "probe_fetch_timeout", 10.0) or 10.0),
+                timeout_s=float(settings.probe_fetch_timeout or 10.0),
             )
         else:
             details = []

@@ -64,7 +64,7 @@ def build_web_app(
         yield
         try:
             manager = context.job_manager if context is not None else None
-            drain(manager, timeout=float(getattr(settings, "drain_timeout", 30.0)))
+            drain(manager, timeout=float(settings.drain_timeout))
         except Exception:
             logging.getLogger(__name__).debug("drain on shutdown failed", exc_info=True)
 
@@ -114,12 +114,10 @@ def build_web_app(
         app.add_middleware(
             SpaMiddleware,
             directory=spa_directory,
-            mcp_prefix=str(getattr(settings, "mcp_path", "/mcp") or "/mcp"),
+            mcp_prefix=str(settings.mcp_path or "/mcp"),
             api_paths=api_paths,
         )
-    elif bool(getattr(settings, "web_spa_enabled", True)) and str(
-        getattr(settings, "web_spa_dir", "") or ""
-    ):
+    elif bool(settings.web_spa_enabled) and str(settings.web_spa_dir or ""):
         logging.getLogger(__name__).warning(
             "spa directory is missing index.html; running in pure-API mode"
         )

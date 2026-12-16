@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 
+from libref.config import setting_or_default
 from libref.services.code.repo_chunks import _sweep_source_pages
 from libref.services.code.repo_ids import call_uid
 from libref.services.code.repo_persist import (
@@ -77,7 +78,7 @@ async def index_repo_async(
     only_files: list[str] | None = None,
     exclude_patterns: list[str] | None = None,
     max_files: int | None = None,
-    max_file_bytes: int = 1_000_000,
+    max_file_bytes: int | None = None,
     heartbeat=None,
     tenant_id: str = "default",
     source_role: str = "implementation",
@@ -86,10 +87,12 @@ async def index_repo_async(
     warm_ast: bool = False,
     revision: str | None = None,
 ) -> dict[str, int]:
+    if max_file_bytes is None:
+        max_file_bytes = int(setting_or_default(settings, "source_max_file_bytes"))
     """Lock one version across doc and code writers, then run the ingest."""
     from libref.services.infra.version_lock import version_lock
 
-    _stale_after = float(getattr(settings, "heartbeat_timeout", 600.0) or 600.0)
+    _stale_after = float(setting_or_default(settings, "heartbeat_timeout") or 0.0)
     from libref.services.infra.tenant import normalize_tenant as _ntc
 
     tenant_id = _ntc(tenant_id)
@@ -146,7 +149,7 @@ async def _index_repo_inner(
     only_files: list[str] | None = None,
     exclude_patterns: list[str] | None = None,
     max_files: int | None = None,
-    max_file_bytes: int = 1_000_000,
+    max_file_bytes: int | None = None,
     heartbeat=None,
     tenant_id: str = "default",
     source_role: str = "implementation",
@@ -155,6 +158,8 @@ async def _index_repo_inner(
     warm_ast: bool = False,
     revision: str | None = None,
 ) -> dict[str, int]:
+    if max_file_bytes is None:
+        max_file_bytes = int(setting_or_default(settings, "source_max_file_bytes"))
     prepared = prepare_repo_index(
         conn,
         library,
@@ -360,7 +365,7 @@ def index_repo(
     only_files: list[str] | None = None,
     exclude_patterns: list[str] | None = None,
     max_files: int | None = None,
-    max_file_bytes: int = 1_000_000,
+    max_file_bytes: int | None = None,
     heartbeat=None,
     tenant_id: str = "default",
     source_role: str = "implementation",
@@ -369,6 +374,8 @@ def index_repo(
     warm_ast: bool = False,
     revision: str | None = None,
 ) -> dict[str, int]:
+    if max_file_bytes is None:
+        max_file_bytes = int(setting_or_default(settings, "source_max_file_bytes"))
     return asyncio.run(
         index_repo_async(
             conn,
@@ -417,7 +424,7 @@ def index_repo_by_name(
     only_files: list[str] | None = None,
     exclude_patterns: list[str] | None = None,
     max_files: int | None = None,
-    max_file_bytes: int = 1_000_000,
+    max_file_bytes: int | None = None,
     heartbeat=None,
     tenant_id: str = "default",
     source_role: str = "implementation",
@@ -426,6 +433,8 @@ def index_repo_by_name(
     warm_ast: bool = False,
     revision: str | None = None,
 ) -> dict[str, int]:
+    if max_file_bytes is None:
+        max_file_bytes = int(setting_or_default(settings, "source_max_file_bytes"))
     return asyncio.run(
         index_repo_by_name_async(
             conn,
@@ -470,7 +479,7 @@ async def index_repo_by_name_async(
     only_files: list[str] | None = None,
     exclude_patterns: list[str] | None = None,
     max_files: int | None = None,
-    max_file_bytes: int = 1_000_000,
+    max_file_bytes: int | None = None,
     heartbeat=None,
     tenant_id: str = "default",
     source_role: str = "implementation",
@@ -479,6 +488,8 @@ async def index_repo_by_name_async(
     warm_ast: bool = False,
     revision: str | None = None,
 ) -> dict[str, int]:
+    if max_file_bytes is None:
+        max_file_bytes = int(setting_or_default(settings, "source_max_file_bytes"))
     from libref.services.registry.resolver import resolve_repo
 
     if explicit_source is not None:

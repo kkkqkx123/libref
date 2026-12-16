@@ -119,7 +119,8 @@ class EmbeddingConfig:
             api_key=settings.embedding_api_key,
             model=settings.embedding_model,
             dim=settings.embedding_dim,
-            timeout=settings.request_timeout,
+            timeout=settings.embedding_timeout,
+            retries=settings.llm_max_retries,
             batch_size=settings.embed_batch,
         )
         config.validate()
@@ -149,6 +150,8 @@ class EmbeddingClient:
         on_retry: Callable[[RetryAttempt], None] | None = None,
         preprocessor: Preprocessor | None = None,
         resilience: Resilience | None = None,
+        proxy: str | None = None,
+        mounts: dict | None = None,
     ) -> None:
         if not api_key:
             raise LlmConfigError("embedding api key is empty")
@@ -172,6 +175,17 @@ class EmbeddingClient:
         self._on_retry = on_retry
         self._pre = preprocessor if preprocessor is not None else Preprocessor()
         self._resilience = resilience
+        self._proxy = proxy
+        self._mounts = mounts
+
+    def _owned_client(self) -> httpx.AsyncClient:
+        """Build the transport client, applying the configured proxy and bypass mounts when present."""
+        kwargs: dict = {"timeout": self._timeout}
+        if self._proxy:
+            kwargs["proxy"] = self._proxy
+        if self._mounts:
+            kwargs["mounts"] = self._mounts
+        return httpx.AsyncClient(**kwargs)
 
     @property
     def model(self) -> str:
@@ -211,7 +225,7 @@ class EmbeddingClient:
             return EmbeddingResult([], {"prompt_tokens": 0, "total_tokens": 0})
         if client is not None:
             return await self._run_batches(client, texts)
-        async with httpx.AsyncClient(timeout=self._timeout) as owned:
+        async with self._owned_client() as owned:
             return await self._run_batches(owned, texts)
 
     async def _run_batches(

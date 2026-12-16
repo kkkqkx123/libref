@@ -10,11 +10,12 @@ import httpx
 if TYPE_CHECKING:
     from libref.config import LibrefSettings
 
+from libref.config import setting_or_default
 from libref.llm.chat import ChatClient, ChatConfig, ChatFn, ChatResult, ChatStreamFn
 from libref.llm.embeddings import EmbeddingClient, EmbeddingConfig, EmbedFn
 from libref.llm.rerank import RerankClient, RerankConfig, RerankFn
 from libref.llm.resilience import CircuitBreaker, RateLimiter, Resilience
-from libref.llm.retry import RetryAttempt
+from libref.llm.retry import RetryAttempt, RetryPolicy
 
 
 class LlmGateway:
@@ -30,13 +31,42 @@ class LlmGateway:
         on_retry: Callable[[RetryAttempt], None] | None = None,
         breaker_kwargs: dict[str, Any] | None = None,
         rate_per_sec: float | None = None,
-        burst: int = 8,
+        burst: int | None = None,
+        proxy: str | None = None,
+        mounts: dict | None = None,
     ) -> None:
         self._settings = settings
         self._on_retry = on_retry
-        self._breaker_kwargs = breaker_kwargs if breaker_kwargs is not None else {}
-        self._rate = rate_per_sec
-        self._burst = burst
+        self._breaker_kwargs = (
+            breaker_kwargs
+            if breaker_kwargs is not None
+            else {
+                "failure_threshold": int(
+                    setting_or_default(settings, "llm_circuit_failure_threshold")
+                ),
+                "cooldown": float(
+                    setting_or_default(settings, "llm_circuit_cooldown_seconds")
+                ),
+            }
+        )
+        self._rate = (
+            rate_per_sec
+            if rate_per_sec is not None
+            else setting_or_default(settings, "llm_rate_per_sec")
+        )
+        self._burst = (
+            burst
+            if burst is not None
+            else int(setting_or_default(settings, "llm_burst"))
+        )
+        self._retry_policy = RetryPolicy(
+            max_retries=int(setting_or_default(settings, "llm_max_retries")),
+            base_delay=float(
+                setting_or_default(settings, "llm_retry_base_delay_seconds")
+            ),
+        )
+        self._proxy = proxy
+        self._mounts = mounts
         self._shared: dict[str, Resilience] = {}
 
     def resilience_for(self, base: str) -> Resilience:
@@ -68,8 +98,11 @@ class LlmGateway:
             timeout=config.timeout,
             batch_size=config.batch_size,
             preprocessor=config.preprocessor,
+            retry_policy=self._retry_policy,
             on_retry=self._on_retry,
             resilience=self.resilience_for(config.base),
+            proxy=self._proxy,
+            mounts=self._mounts,
         )
         if transport is None:
             return client.encode
@@ -97,8 +130,11 @@ class LlmGateway:
             model=config.model,
             timeout=config.timeout,
             truncate=config.truncate,
+            retry_policy=self._retry_policy,
             on_retry=self._on_retry,
             resilience=self.resilience_for(config.base),
+            proxy=self._proxy,
+            mounts=self._mounts,
         )
         if transport is None:
             return client.score
@@ -125,8 +161,11 @@ class LlmGateway:
             model=config.model,
             timeout=config.timeout,
             enable_thinking=config.enable_thinking,
+            retry_policy=self._retry_policy,
             on_retry=self._on_retry,
             resilience=self.resilience_for(config.base),
+            proxy=self._proxy,
+            mounts=self._mounts,
         )
 
     def chat_fn(

@@ -11,6 +11,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from libref import observe
+from libref.config import setting_or_default
 from libref.services.infra import metrics as request_metrics
 from libref.services.infra.auth import (
     AuthDenied,
@@ -117,7 +118,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
     def _quota_gate(self, request: Request, principal) -> JSONResponse | None:
         """Count the request and enforce http_requests quota; None means allowed."""
         settings = self._settings_snapshot(request)
-        if not bool(getattr(settings, "quota_enabled", False)):
+        if not bool(setting_or_default(settings, "quota_enabled")):
             return None
         from libref.services.infra import quota
 

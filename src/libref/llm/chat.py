@@ -95,7 +95,7 @@ class ChatConfig:
     api_key: str
     model: str
     timeout: float = 60.0
-    retries: int = 2
+    retries: int = 3
     enable_thinking: bool = False
 
     def validate(self) -> None:
@@ -121,6 +121,7 @@ class ChatConfig:
             api_key=api_key,
             model=settings.chat_model,
             timeout=settings.chat_timeout,
+            retries=settings.llm_max_retries,
             enable_thinking=settings.chat_enable_thinking,
         )
         config.validate()
@@ -145,11 +146,13 @@ class ChatClient:
         api_key: str,
         model: str,
         timeout: float = 30.0,
-        retries: int = 2,
+        retries: int = 3,
         enable_thinking: bool = False,
         retry_policy: RetryPolicy | None = None,
         on_retry: Callable[[RetryAttempt], None] | None = None,
         resilience: Resilience | None = None,
+        proxy: str | None = None,
+        mounts: dict | None = None,
     ) -> None:
         if not api_key:
             raise LlmConfigError("chat api key is empty")
@@ -169,6 +172,17 @@ class ChatClient:
         self._on_retry = on_retry
         self._resilience = resilience
         self._thinking = enable_thinking
+        self._proxy = proxy
+        self._mounts = mounts
+
+    def _owned_client(self) -> httpx.AsyncClient:
+        """Build the transport client, applying the configured proxy and bypass mounts when present."""
+        kwargs: dict = {"timeout": self._timeout}
+        if self._proxy:
+            kwargs["proxy"] = self._proxy
+        if self._mounts:
+            kwargs["mounts"] = self._mounts
+        return httpx.AsyncClient(**kwargs)
 
     async def complete(
         self,
@@ -190,7 +204,7 @@ class ChatClient:
         _check_messages(messages)
         if client is not None:
             return await self._post(client, messages)
-        async with httpx.AsyncClient(timeout=self._timeout) as owned:
+        async with self._owned_client() as owned:
             return await self._post(owned, messages)
 
     async def _post(
@@ -262,7 +276,7 @@ class ChatClient:
             async for chunk in self._stream_with(client, messages):
                 yield chunk
             return
-        async with httpx.AsyncClient(timeout=self._timeout) as owned:
+        async with self._owned_client() as owned:
             async for chunk in self._stream_with(owned, messages):
                 yield chunk
 

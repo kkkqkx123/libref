@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 from urllib.parse import urlsplit
 
+from libref.config import setting_or_default
 from libref.db.contract import MetadataSession
 from libref.services.infra.auth.identity import AuthDenied, Principal
 from libref.services.infra.auth.keys import dev_principal, lookup_principal
@@ -95,10 +96,10 @@ def authenticate_request(
     origin: str | None,
 ) -> Principal:
     """Resolve one request to a principal; the only HTTP authentication entry."""
-    mode = str(getattr(settings, "auth_mode", "enforced") or "enforced")
+    mode = str(setting_or_default(settings, "auth_mode") or "enforced")
     if mode == "dev":
         return dev_principal(settings)
-    allowed = list(getattr(settings, "allowed_origins", None) or [])
+    allowed = list(setting_or_default(settings, "allowed_origins") or [])
     if not is_allowed_origin(origin, allowed):
         raise AuthDenied(403, "origin_forbidden", "origin not allowed")
     raw = parse_bearer(authorization)

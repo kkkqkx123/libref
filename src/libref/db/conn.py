@@ -7,7 +7,13 @@ import threading
 from pathlib import Path
 
 
-def open_db(path: str | Path, *, check_same_thread: bool = True) -> sqlite3.Connection:
+def open_db(
+    path: str | Path,
+    *,
+    check_same_thread: bool = True,
+    busy_timeout_ms: int = 5000,
+    cache_kib: int = 64000,
+) -> sqlite3.Connection:
     """Open a connection and set PRAGMAs; the caller is responsible for running migrations afterwards.
 
     When reusing a connection across threads the thread-affinity check must be explicitly
@@ -16,10 +22,10 @@ def open_db(path: str | Path, *, check_same_thread: bool = True) -> sqlite3.Conn
     conn = sqlite3.connect(path, check_same_thread=check_same_thread)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
-    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute(f"PRAGMA busy_timeout={max(0, int(busy_timeout_ms))}")
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA temp_store=MEMORY")
-    conn.execute("PRAGMA cache_size=-64000")
+    conn.execute(f"PRAGMA cache_size=-{max(0, int(cache_kib))}")
     return conn
 
 

@@ -249,7 +249,9 @@ class PageService:
             parsed = _parse_meta(raw)
             units.append(_chunk_unit(content, parsed, int(order or 0)))
             details.append(
-                _chunk_locator(content, parsed, doc_id=doc_id, url=url, sort_order=order)
+                _chunk_locator(
+                    content, parsed, doc_id=doc_id, url=url, sort_order=order
+                )
             )
         content = _doc_envelope(url, meta.get("title"), meta.get("path"), units)
         return {
@@ -393,7 +395,9 @@ class PageService:
             parsed = _parse_meta(raw)
             units.append(_chunk_unit(content, parsed, int(order or 0)))
             details.append(
-                _chunk_locator(content, parsed, doc_id=doc_id, url=url, sort_order=order)
+                _chunk_locator(
+                    content, parsed, doc_id=doc_id, url=url, sort_order=order
+                )
             )
         content = _doc_envelope(
             url,

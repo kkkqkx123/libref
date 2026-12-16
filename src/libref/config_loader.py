@@ -65,16 +65,16 @@ def _flatten_document(path: Path, document: Mapping[str, Any]) -> dict[str, Any]
                 nested = f"{name}.{key}"
                 if isinstance(item, dict) and nested in SECTION_FIELDS:
                     for sub, sub_item in item.items():
+                        _reject_secret(path, sub)
                         if sub not in SECTION_FIELDS[nested]:
                             raise ConfigError(
                                 f"unknown config key '{nested}.{sub}' in {path}"
                             )
-                        _reject_secret(path, sub)
                         flat[sub] = sub_item
                     continue
+                _reject_secret(path, key)
                 if key not in allowed:
                     raise ConfigError(f"unknown config key '{name}.{key}' in {path}")
-                _reject_secret(path, key)
                 flat[key] = item
         elif isinstance(value, dict) and name in RESERVED_SECTIONS:
             if value:
@@ -176,6 +176,40 @@ def redacted_dict(settings: LibrefSettings) -> dict[str, Any]:
         if isinstance(value, Path):
             dumped[key] = str(value)
     return dumped
+
+
+def settings_sources(
+    config: str | Path | None = None,
+    overrides: Mapping[str, Any] | None = None,
+) -> dict[str, str]:
+    """Label every field with the source that supplied its effective value.
+
+    Precedence mirrors load_settings: explicit overrides, then environment
+    (including the local injected file), then the config file, then defaults.
+    """
+    path = resolve_config_file(config)
+    file_fields: set[str] = set()
+    if path is not None:
+        try:
+            with open(path, "rb") as handle:
+                document = tomllib.load(handle)
+        except (tomllib.TOMLDecodeError, OSError) as exc:
+            raise ConfigError(f"config file is not readable: {path}: {exc}") from exc
+        if isinstance(document, dict):
+            file_fields = set(_flatten_document(path, document))
+    env_fields = _env_covered_fields()
+    override_fields = set(overrides or {})
+    sources: dict[str, str] = {}
+    for name in LibrefSettings.model_fields:
+        if name in override_fields:
+            sources[name] = "override"
+        elif name in env_fields:
+            sources[name] = "environment"
+        elif name in file_fields:
+            sources[name] = "config file"
+        else:
+            sources[name] = "default"
+    return sources
 
 
 def settings_fingerprint(settings: LibrefSettings) -> str:

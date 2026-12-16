@@ -42,11 +42,17 @@ class HttpFetcher:
         max_retries: int = 3,
         default_delay: float = 1.0,
         max_body_bytes: int | None = None,
+        backoff_base: float = 0.5,
+        backoff_cap: float = _BACKOFF_CAP,
+        delay_cap: float = _DELAY_CAP,
     ) -> None:
         self._client = client
         self._max_retries = max_retries
         self._default_delay = default_delay
         self._max_body_bytes = max_body_bytes
+        self._backoff_base = backoff_base
+        self._backoff_cap = backoff_cap
+        self._delay_cap = delay_cap
         self._last_request_at: dict[str, float] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._penalty_until: dict[str, float] = {}
@@ -69,7 +75,7 @@ class HttpFetcher:
                 headers["If-Modified-Since"] = last_modified
 
         delay = crawl_delay if crawl_delay is not None else self._default_delay
-        delay = min(max(delay, 0.0), _DELAY_CAP)
+        delay = min(max(delay, 0.0), self._delay_cap)
         error: str | None = None
         for attempt in range(self._max_retries + 1):
             await self._throttle(url, delay)
@@ -91,7 +97,10 @@ class HttpFetcher:
                         )
                         await asyncio.sleep(
                             compute_retry_delay(
-                                resp, attempt, base=0.5, cap=_BACKOFF_CAP
+                                resp,
+                                attempt,
+                                base=self._backoff_base,
+                                cap=self._backoff_cap,
                             )
                         )
                         continue
@@ -116,7 +125,11 @@ class HttpFetcher:
             except (httpx.HTTPError, OSError, TimeoutError) as exc:
                 error = f"{type(exc).__name__}: {exc}"
                 await self._mark(url)
-                await asyncio.sleep(backoff_delay(attempt, base=0.5, cap=_BACKOFF_CAP))
+                await asyncio.sleep(
+                    backoff_delay(
+                        attempt, base=self._backoff_base, cap=self._backoff_cap
+                    )
+                )
                 continue
         return FetchOutcome(url=url, status="failed", error=error)
 
@@ -152,7 +165,7 @@ class HttpFetcher:
         host = urlsplit(url).netloc.lower()
         level = self._penalty_level.get(host, 0) + 1
         self._penalty_level[host] = level
-        backoff = min(0.5 * (2**level), _BACKOFF_CAP)
+        backoff = min(self._backoff_base * (2**level), self._backoff_cap)
         self._penalty_until[host] = (
             time.monotonic() + max(backoff, retry_after) + random.uniform(0.0, 0.1)
         )

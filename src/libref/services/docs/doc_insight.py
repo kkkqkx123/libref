@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from libref.config import setting_or_default
+
 VIEWS = ("features", "links", "coverage", "consistency")
 
 
@@ -337,7 +339,7 @@ class DocInsightService:
 
         old = load(before_id)
         new = load(after_id)
-        limit = int(getattr(self._settings, "drift_topn", 20) or 20)
+        limit = int(setting_or_default(self._settings, "drift_topn") or 20)
         out: list[dict[str, Any]] = []
         for key in sorted(set(new) - set(old)):
             out.append(

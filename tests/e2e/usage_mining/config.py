@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from libref.services.code.mining_refresh.params import PRODUCTION_MINE_PARAMS
+from libref.services.code.mining_refresh.params import DEFAULT_MINE_PARAMS
 
 HERE = Path(__file__).resolve().parent.parent
 ROOT = HERE.parent.parent
@@ -14,7 +14,7 @@ PROFILES = {
     "dpdk-on-mtl": "reference_project",
 }
 ROLE_OF_PROFILE = {"implementation": "implementation", "usage": "*", **PROFILES}
-MINE_PARAMS = dict(PRODUCTION_MINE_PARAMS)
+MINE_PARAMS = dict(DEFAULT_MINE_PARAMS)
 REVIEW_THRESHOLDS = {
     "unresolved_rate": 0.75,
     "prefix_candidate_rate": 0.60,

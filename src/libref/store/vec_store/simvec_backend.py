@@ -81,16 +81,16 @@ def _simvec_load_failure(
             "run from a source checkout that has crates/simvec"
         )
     detail = f"{type(exc).__name__}: {exc}" if exc is not None else "unknown error"
-    target = f"from {lib_hint}" if lib_hint else "(simvec_lib/SIMVEC_LIB is unset)"
+    target = f"from {lib_hint}" if lib_hint else "(simvec_lib is unset)"
     return (
         f"the simvec Python wrapper imported but the native library failed to load "
         f"{target}: {detail}. Build it with cargo build --release --features c_api "
-        "--manifest-path crates/simvec/Cargo.toml and point simvec_lib/SIMVEC_LIB at "
+        "--manifest-path crates/simvec/Cargo.toml and point the simvec_lib setting at "
         "the resulting libsimvec"
     )
 
 
-def _load_simvec_module(importlib):
+def _load_simvec_module(importlib, lib_hint: str | None = None):
     """Import the wrapper: an installed package first, then the source tree.
 
     Installed wins because the runtime image ships the wrapper into
@@ -119,7 +119,7 @@ def _load_simvec_module(importlib):
     raise SimvecLoadError(
         _simvec_load_failure(
             first,
-            lib_hint=os.environ.get("SIMVEC_LIB"),
+            lib_hint=lib_hint,
             source=source,
             packaged=packaged,
         )
@@ -138,12 +138,15 @@ def _import_simvec_binding(lib: str | os.PathLike[str] | None = None):
         # different library needs a fresh module rather than the cached one.
         if _BOUND_LIB is not None and wanted != _BOUND_LIB:
             _forget_simvec_modules()
+    # The installed wrapper resolves the native library at import time from
+    # the SIMVEC_LIB environment bridge; an explicit configured path is the
+    # only value this backend writes there.
     try:
-        module = _load_simvec_module(importlib)
+        module = _load_simvec_module(importlib, lib_hint=wanted)
     except SimvecLoadError:
         _forget_simvec_modules()
         raise
-    _BOUND_LIB = wanted if wanted is not None else os.environ.get("SIMVEC_LIB")
+    _BOUND_LIB = wanted
     return module
 
 

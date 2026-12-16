@@ -73,7 +73,8 @@ class RerankConfig:
             base=settings.embedding_api_base,
             api_key=settings.embedding_api_key,
             model=settings.rerank_model,
-            timeout=settings.request_timeout,
+            timeout=settings.rerank_timeout,
+            retries=settings.llm_max_retries,
             truncate=settings.rerank_truncate,
         )
         config.validate()
@@ -95,6 +96,8 @@ class RerankClient:
         retry_policy: RetryPolicy | None = None,
         on_retry: Callable[[RetryAttempt], None] | None = None,
         resilience: Resilience | None = None,
+        proxy: str | None = None,
+        mounts: dict | None = None,
     ) -> None:
         if not api_key:
             raise LlmConfigError("rerank api key is empty")
@@ -114,6 +117,17 @@ class RerankClient:
         )
         self._on_retry = on_retry
         self._resilience = resilience
+        self._proxy = proxy
+        self._mounts = mounts
+
+    def _owned_client(self) -> httpx.AsyncClient:
+        """Build the transport client, applying the configured proxy and bypass mounts when present."""
+        kwargs: dict = {"timeout": self._timeout}
+        if self._proxy:
+            kwargs["proxy"] = self._proxy
+        if self._mounts:
+            kwargs["mounts"] = self._mounts
+        return httpx.AsyncClient(**kwargs)
 
     async def score(
         self,
@@ -130,7 +144,7 @@ class RerankClient:
             raise LlmInvalidRequestError("rerank query is empty")
         if client is not None:
             return await self._post(client, query, documents, top_n)
-        async with httpx.AsyncClient(timeout=self._timeout) as owned:
+        async with self._owned_client() as owned:
             return await self._post(owned, query, documents, top_n)
 
     async def _post(

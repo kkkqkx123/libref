@@ -14,7 +14,12 @@ from libref.cli.common import (
     applied_count,
     as_error,
 )
-from libref.config import redacted_dict, resolve_config_file, settings_fingerprint
+from libref.config import (
+    redacted_dict,
+    resolve_config_file,
+    settings_fingerprint,
+    settings_sources,
+)
 from libref.errors import LibrefError, invalid_argument, unavailable
 from libref.services.factory import build_maintenance_service
 from libref.services.infra.jobs import JobManager
@@ -251,9 +256,10 @@ def cmd_review(args: argparse.Namespace) -> int:
 def cmd_job_show(args: argparse.Namespace) -> int:
     import json as _json
 
-    conn = _connect(_load_settings(args))
+    settings = _load_settings(args)
+    conn = _connect(settings)
     try:
-        mgr = JobManager(conn)
+        mgr = JobManager(conn, stale_after=settings.heartbeat_timeout)
         if getattr(args, "list", False) or getattr(args, "job_id", None) is None:
             out = mgr.show(None, limit=args.limit)
             for job in out["jobs"]:
@@ -429,12 +435,23 @@ def cmd_config_show(args: argparse.Namespace) -> int:
 
     settings = _load_settings(args)
     path = resolve_config_file(getattr(args, "config", None))
+    overrides: dict = {}
+    if getattr(args, "log_level", None) is not None:
+        overrides["log_level"] = args.log_level
+    if getattr(args, "log_file", None) is not None:
+        overrides["log_file"] = args.log_file
+    if getattr(args, "log_format", None) is not None:
+        overrides["log_format"] = args.log_format
+    if getattr(args, "debug", False):
+        overrides["retrieval_debug"] = True
+    sources = settings_sources(getattr(args, "config", None), overrides)
     print(
         _json.dumps(
             {
                 "file": str(path) if path is not None else "",
                 "fingerprint": settings_fingerprint(settings),
                 "settings": redacted_dict(settings),
+                "sources": sources,
             },
             ensure_ascii=False,
             indent=2,
@@ -455,9 +472,9 @@ def _startup_auth_state(settings, conn) -> bool:
 
 def _ensure_bootstrap(settings, conn) -> None:
     """Idempotently create the platform administrator from the bootstrap key."""
-    if str(getattr(settings, "auth_mode", "enforced") or "enforced") != "enforced":
+    if str(settings.auth_mode or "enforced") != "enforced":
         return
-    raw = getattr(settings, "bootstrap_admin_key", None)
+    raw = settings.bootstrap_admin_key
     if _startup_auth_state(settings, conn) or not raw:
         return
     from libref.services.infra.auth import bootstrap_admin
@@ -501,8 +518,8 @@ def _prepare_auth(
         )
         check_startup(
             host,
-            auth_mode=str(getattr(settings, "auth_mode", "enforced") or "enforced"),
-            bootstrap_key=getattr(settings, "bootstrap_admin_key", None),
+            auth_mode=str(settings.auth_mode or "enforced"),
+            bootstrap_key=settings.bootstrap_admin_key,
             has_principals=present,
         )
     except Exception as exc:
@@ -542,7 +559,10 @@ def _drain_and_close(settings, conn) -> None:
     from libref.services.infra.runtime import drain
 
     try:
-        drain(JobManager(conn), timeout=float(getattr(settings, "drain_timeout", 30.0)))
+        drain(
+            JobManager(conn, stale_after=settings.heartbeat_timeout),
+            timeout=float(settings.drain_timeout),
+        )
     except Exception:
         logging.getLogger(__name__).debug("drain on shutdown failed", exc_info=True)
     conn.close()
@@ -600,8 +620,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
         )
         mcp = _build_mcp(conn, settings, context=ctx)
         transport_kwargs: dict = {}
-        allowed_hosts = list(getattr(settings, "allowed_hosts", None) or [])
-        allowed_origins = list(getattr(settings, "allowed_origins", None) or [])
+        allowed_hosts = list(settings.allowed_hosts or [])
+        allowed_origins = list(settings.allowed_origins or [])
         if allowed_hosts or allowed_origins:
             from mcp.server.transport_security import TransportSecuritySettings
 
@@ -617,7 +637,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
                 allowed_origins=allowed_origins,
             )
         transport_kwargs["host"] = host
-        mcp_path = str(getattr(settings, "mcp_path", "/mcp") or "/mcp")
+        mcp_path = str(settings.mcp_path or "/mcp")
         mcp_starlette = mcp.streamable_http_app(
             streamable_http_path=mcp_path, **transport_kwargs
         )
@@ -649,7 +669,11 @@ def cmd_serve(args: argparse.Namespace) -> int:
                         build_index_request_runner,
                     )
 
-                    mgr = JobManager(worker_conn, instance_id=str(settings.instance_id))
+                    mgr = JobManager(
+                        worker_conn,
+                        stale_after=settings.heartbeat_timeout,
+                        instance_id=str(settings.instance_id),
+                    )
                     mgr.recover(requeue=True)
                     scrape_runner = build_scrape_runner(
                         settings,
@@ -726,14 +750,16 @@ def cmd_serve(args: argparse.Namespace) -> int:
             combined.add_middleware(
                 SpaMiddleware,
                 directory=spa_directory,
-                mcp_prefix=str(getattr(settings, "mcp_path", "/mcp") or "/mcp"),
+                mcp_prefix=str(settings.mcp_path or "/mcp"),
                 api_paths={
                     str(getattr(route, "path", ""))
                     for route in routes
                     if getattr(route, "path", "")
                 },
             )
-        uvicorn.run(combined, host=host, port=port, log_level="warning")
+        uvicorn.run(
+            combined, host=host, port=port, log_level=str(settings.log_level).lower()
+        )
         return 0
     finally:
         try:
