@@ -8,6 +8,7 @@
 * 环境变量：字段名前加 `LIBREF_` 前缀（如 `job_wait_timeout_seconds` 对应 `LIBREF_JOB_WAIT_TIMEOUT_SECONDS`）。
 * 配置文件：`libref.toml`，按显式路径、当前目录、用户配置目录（`~/.config/libref/libref.toml`）顺序查找；分节写法与字段同名顶层键两形态并存，未知节与未知键直接报错。
 * 密钥字段（下表标「是」）只走环境变量，写入配置文件即报错；`config-show` 输出脱敏快照并可查看每个字段的来源标注。
+* 前端设置：管理页的配置页签经 Web 出口读取同一脱敏快照（值、来源、分节与指纹），其中 12 项运行时开关（`chat_enabled`、`rerank_enabled`、`discovery_enabled`、`discovery_offline`、`registry_offline`、`registry_mirror`、`usage_mining_enabled`、`doc_code_mining_enabled`、`snapshot_enabled`、`retrieval_debug`、`quota_enabled`、`log_level`）可由平台级主体修改，修改写回当前生效的配置文件并刷新快照立即生效；已被环境变量覆盖的字段拒绝前端写入。密钥、启动绑定、鉴权边界与标定参数不开放前端写入，仅只读展示。
 * 路径字段支持 `~` 展开：文件中相对路径相对配置文件所在目录，运行时相对路径相对启动目录，均冻结为绝对路径。
 * 向量集合形态字段（距离、图参数、落盘、分片、副本等）变更会触发集合重建；检索期与连接期参数就地生效。
 

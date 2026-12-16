@@ -214,6 +214,144 @@ def test_config_refresh_failure_is_visible_and_audited(tmp_path, monkeypatch) ->
         conn.close()
 
 
+def test_config_view_is_redacted_and_scoped(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    conn, settings, client = _setup(
+        tmp_path, monkeypatch, embedding_api_key="sk-test-secret"
+    )
+    try:
+        _, dev_key = _key(conn, settings, name="dev", roles=["developer"])
+        assert client.get("/admin/config", headers=_auth(dev_key)).status_code == 403
+
+        _, ops_key = _key(conn, settings, name="ops", roles=["sys_admin"])
+        res = client.get("/admin/config", headers=_auth(ops_key))
+        assert res.status_code == 200
+        body = res.json()
+        assert body["values"]["embedding_api_key"] == "***"
+        assert "chat_enabled" in body["writable_fields"]
+        assert "embedding_api_key" not in body["writable_fields"]
+        assert "chat_enabled" in body["sections"]["chat"]
+        assert body["sources"]["chat_enabled"] == "default"
+        assert body["fingerprint"]
+        rows = conn.execute(
+            "SELECT action FROM audit_log WHERE action='config.view'"
+        ).fetchall()
+        assert rows == [("config.view",)]
+    finally:
+        conn.close()
+
+
+def test_config_update_requires_platform_and_persists(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    conn, settings, client = _setup(tmp_path, monkeypatch)
+    try:
+        _, ops_key = _key(conn, settings, name="ops", roles=["sys_admin"])
+        denied = client.put(
+            "/admin/config", json={"chat_enabled": True}, headers=_auth(ops_key)
+        )
+        assert denied.status_code == 403
+
+        _, root_key = _key(conn, settings, name="root", roles=[PLATFORM_ROLE])
+        bad_mirror = client.put(
+            "/admin/config",
+            json={"registry_mirror": "nope"},
+            headers=_auth(root_key),
+        )
+        assert bad_mirror.status_code == 400
+        secret_attempt = client.put(
+            "/admin/config",
+            json={"embedding_api_key": "sk-x"},
+            headers=_auth(root_key),
+        )
+        assert secret_attempt.status_code == 422
+
+        res = client.put(
+            "/admin/config",
+            json={
+                "chat_enabled": True,
+                "registry_mirror": "cn",
+                "log_level": "INFO",
+            },
+            headers=_auth(root_key),
+        )
+        assert res.status_code == 200
+        assert res.json()["fingerprint"] != res.json()["old_fingerprint"]
+        view = client.get("/admin/config", headers=_auth(root_key)).json()
+        assert view["values"]["chat_enabled"] is True
+        assert view["values"]["registry_mirror"] == "cn"
+        assert view["sources"]["chat_enabled"] == "config file"
+        persisted = (tmp_path / ".config" / "libref" / "libref.toml").read_text(
+            encoding="utf-8"
+        )
+        assert "chat_enabled = true" in persisted
+        assert "registry_mirror" in persisted
+        rows = conn.execute(
+            "SELECT result FROM audit_log WHERE action='config.update' ORDER BY id"
+        ).fetchall()
+        assert rows[-1] == ("ok",)
+    finally:
+        conn.close()
+
+
+def test_config_update_rejects_env_covered_field(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    conn, settings, client = _setup(tmp_path, monkeypatch)
+    try:
+        _, root_key = _key(conn, settings, name="root", roles=[PLATFORM_ROLE])
+        monkeypatch.setenv("LIBREF_CHAT_ENABLED", "false")
+        res = client.put(
+            "/admin/config", json={"chat_enabled": True}, headers=_auth(root_key)
+        )
+        assert res.status_code == 400
+        assert "environment" in res.json()["detail"]
+        assert not (tmp_path / "libref.toml").exists()
+    finally:
+        conn.close()
+
+
+def test_config_update_rolls_back_when_rebuild_fails(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    db_path = tmp_path / "rollback.db"
+    conn = open_db(db_path, check_same_thread=False)
+    apply_migrations(conn)
+    settings = make_settings(
+        monkeypatch,
+        tmp_path,
+        db_path=str(db_path),
+        auth_mode="enforced",
+        allowed_origins=["https://app.internal"],
+    )
+    from libref.services.infra.context import build_context
+
+    app = build_web_app(conn, settings, context=build_context(settings))
+
+    def _boom(ctx, fresh):
+        raise RuntimeError("rebuild broke")
+
+    import libref.services.infra.context as context_module
+
+    monkeypatch.setattr(context_module, "refresh_context", _boom)
+    client = TestClient(app)
+    try:
+        _, root_key = _key(conn, settings, name="root", roles=[PLATFORM_ROLE])
+        res = client.put(
+            "/admin/config", json={"chat_enabled": True}, headers=_auth(root_key)
+        )
+        assert res.status_code == 500
+        view = client.get("/admin/config", headers=_auth(root_key)).json()
+        assert view["values"]["chat_enabled"] is False
+        persisted = (tmp_path / ".config" / "libref" / "libref.toml").read_text(
+            encoding="utf-8"
+        )
+        assert "chat_enabled = false" in persisted
+        rows = conn.execute(
+            "SELECT result FROM audit_log WHERE action='config.update'"
+        ).fetchall()
+        assert rows == [("failed",)]
+    finally:
+        conn.close()
+
+
 def test_feedback_resolve_is_tenant_scoped(tmp_path, monkeypatch) -> None:
     conn, settings, client = _setup(tmp_path, monkeypatch)
     try:

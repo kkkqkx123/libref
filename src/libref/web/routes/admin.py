@@ -15,6 +15,8 @@ from libref.web.api import (
     ApiKeyResponse,
     ApiValidationError,
     ConfigRefreshResponse,
+    ConfigUpdateRequest,
+    ConfigViewResponse,
     ErrorResponse,
     IssuedKey,
     KeyAttach,
@@ -291,6 +293,98 @@ def register(app, ctx) -> None:
             return {"ok": True}
         finally:
             close_rc(rc, should_close)
+
+    @app.get("/admin/config", response_model=ConfigViewResponse)
+    def admin_config_view(
+        request: Request, principal=Depends(_guard)
+    ) -> dict[str, Any]:
+        _need(principal, "admin:config")
+        from libref.services.infra.config_admin import config_view
+        from libref.services.ops.audit import write_audit
+
+        est = _eff_settings(request)
+        view = config_view(est)
+        write_audit(
+            conn,
+            tenant_id=_tenant_of(principal),
+            principal_id=_principal_id(principal),
+            action="config.view",
+            target=str(view["fingerprint"])[:12],
+            request_id=str(getattr(request.state, "request_id", "")),
+        )
+        try:
+            ectx = ctx.eff_context(request)
+        except Exception:  # noqa: BLE001
+            ectx = None
+        return {**view, "generation": int(getattr(ectx, "generation", 0) or 0)}
+
+    @app.put("/admin/config", response_model=ConfigRefreshResponse)
+    def admin_config_update(
+        body: ConfigUpdateRequest,
+        request: Request,
+        principal=Depends(_guard),
+    ) -> dict[str, Any]:
+        _need(principal, PLATFORM_SCOPE)
+        from libref.config import ConfigError
+        from libref.services.infra.config_admin import update_frontend_config
+        from libref.services.ops.audit import write_audit
+
+        updates = body.model_dump(exclude_none=True)
+        est = _eff_settings(request)
+        old_fp = settings_fingerprint(est)
+        if not updates:
+            raise ApiRejection(400, "invalid_argument", "no writable fields provided")
+        try:
+            fresh = update_frontend_config(est, updates)
+        except (ConfigError, ValueError) as exc:
+            write_audit(
+                conn,
+                tenant_id=_tenant_of(principal),
+                principal_id=_principal_id(principal),
+                action="config.update",
+                target=old_fp[:12],
+                result="denied",
+                request_id=str(getattr(request.state, "request_id", "")),
+            )
+            raise ApiRejection(400, "invalid_argument", str(exc)) from exc
+        new_fp = settings_fingerprint(fresh)
+        try:
+            from libref.observe import setup_logging as _setup_logging
+            from libref.services.infra.context import (
+                refresh_context as _refresh_ctx,
+            )
+
+            app_ctx = getattr(request.app.state, "context", None)
+            if app_ctx is not None:
+                request.app.state.context = _refresh_ctx(app_ctx, fresh)
+            request.app.state.settings = fresh
+            _setup_logging(fresh)
+        except Exception as exc:
+            try:
+                update_frontend_config(est, {key: getattr(est, key) for key in updates})
+            except Exception:  # noqa: BLE001, S110
+                pass
+            write_audit(
+                conn,
+                tenant_id=_tenant_of(principal),
+                principal_id=_principal_id(principal),
+                action="config.update",
+                target=f"{old_fp[:12]}->{new_fp[:12]}",
+                result="failed",
+                request_id=str(getattr(request.state, "request_id", "")),
+            )
+            raise ApiRejection(
+                500, "config_refresh_failed", f"config rebuild failed: {exc}"
+            ) from exc
+        write_audit(
+            conn,
+            tenant_id=_tenant_of(principal),
+            principal_id=_principal_id(principal),
+            action="config.update",
+            target=f"{old_fp[:12]}->{new_fp[:12]}",
+            request_id=str(getattr(request.state, "request_id", "")),
+        )
+        return {"ok": True, "old_fingerprint": old_fp, "fingerprint": new_fp}
 
     @app.post("/admin/config/refresh", response_model=ConfigRefreshResponse)
     def admin_config_refresh(

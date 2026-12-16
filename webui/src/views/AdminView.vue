@@ -116,6 +116,13 @@
       </el-tab-pane>
 
       <el-tab-pane v-if="canConfig" :label="messages.admin.quotaTab" name="quota">
+        <div class="libref-stack-lg">
+        <el-alert
+          v-if="configView && configView.values.quota_enabled === false"
+          type="warning"
+          :closable="false"
+          :title="messages.admin.quotaDisabledHint"
+        />
         <div class="libref-card">
           <div class="libref-quota-head libref-card-head">
             <h4>{{ messages.admin.quotaTab }}</h4>
@@ -144,6 +151,64 @@
               </template>
             </el-table-column>
           </el-table>
+        </div>
+        </div>
+      </el-tab-pane>
+
+      <el-tab-pane v-if="canConfig" :label="messages.admin.configTab" name="config">
+        <div class="libref-stack-lg">
+          <div class="libref-card">
+            <h4>{{ messages.admin.configTab }}</h4>
+            <el-alert
+              v-if="!canPlatform"
+              type="info"
+              :closable="false"
+              :title="messages.admin.configWritableHint"
+            />
+            <el-form label-width="var(--form-label-lg)" class="libref-config-form">
+              <el-form-item v-for="field in configBooleanFields" :key="field" :label="field">
+                <el-switch v-model="configForm[field]" :disabled="!canPlatform" />
+              </el-form-item>
+              <el-form-item label="registry_mirror">
+                <LibrefSelect v-model="configForm.registry_mirror" :disabled="!canPlatform">
+                  <el-option label="default" value="default" />
+                  <el-option label="cn" value="cn" />
+                </LibrefSelect>
+              </el-form-item>
+              <el-form-item label="log_level">
+                <LibrefSelect v-model="configForm.log_level" :disabled="!canPlatform">
+                  <el-option v-for="level in LOG_LEVELS" :key="level" :label="level" :value="level" />
+                </LibrefSelect>
+              </el-form-item>
+            </el-form>
+            <div class="libref-config-actions">
+              <el-button type="primary" :disabled="!canPlatform" :loading="configSaving" @click="saveConfig">
+                {{ messages.admin.configSave }}
+              </el-button>
+              <span v-if="configView" class="libref-muted libref-mono">
+                {{ configView.fingerprint.slice(0, 12) }} · gen {{ configView.generation }}
+              </span>
+            </div>
+          </div>
+          <div class="libref-card">
+            <el-form :inline="true" @submit.prevent>
+              <el-form-item :label="messages.admin.configField">
+                <el-input v-model="configFilter" clearable :placeholder="messages.admin.configFilterPlaceholder" class="libref-w-200" />
+              </el-form-item>
+            </el-form>
+            <LoadingPanel v-if="configLoading" :rows="3" />
+            <el-table v-else :data="configRows" stripe class="libref-w-full">
+              <el-table-column prop="section" :label="messages.admin.configSection" width="120" />
+              <el-table-column prop="field" :label="messages.admin.configField" width="230" />
+              <el-table-column prop="value" :label="messages.admin.configValue" show-overflow-tooltip />
+              <el-table-column prop="source" :label="messages.admin.configSource" width="120" />
+              <el-table-column :label="messages.admin.configWritableTag" width="110">
+                <template #default="scope">
+                  <el-tag v-if="scope.row.writable" size="small">{{ messages.admin.configWritableTag }}</el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
         </div>
       </el-tab-pane>
 
@@ -208,7 +273,7 @@
 <script setup lang="ts">
 import {
   ElAlert, ElButton, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber,
-  ElOption, ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag,
+  ElOption, ElSwitch, ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag,
 } from 'element-plus';
 import { ElMessageBox } from 'element-plus';
 import LibrefSelect from '../components/common/LibrefSelect.vue';
@@ -216,6 +281,7 @@ import { computed, onUnmounted, reactive, ref, watch } from 'vue';
 import { api, ApiError } from '../api/client';
 import type {
   ApiKeyRow,
+  ConfigView,
   MetricsResponse,
   PrincipalSummary,
   QuotaPolicy,
@@ -235,6 +301,51 @@ import { notifyError, notifySuccess } from '../stores/notify';
 const format = useFormatters();
 const canKeys = computed(() => hasScope('admin:keys'));
 const canConfig = computed(() => hasScope('admin:config'));
+const canPlatform = computed(() => hasScope('platform:admin'));
+
+const CONFIG_BOOLEAN_FIELDS = [
+  'chat_enabled',
+  'rerank_enabled',
+  'discovery_enabled',
+  'discovery_offline',
+  'registry_offline',
+  'usage_mining_enabled',
+  'doc_code_mining_enabled',
+  'snapshot_enabled',
+  'retrieval_debug',
+  'quota_enabled',
+];
+const configBooleanFields = CONFIG_BOOLEAN_FIELDS;
+const LOG_LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR'];
+const configLoading = ref(false);
+const configSaving = ref(false);
+const configFilter = ref('');
+const configView = ref<ConfigView | null>(null);
+const configForm = reactive<Record<string, boolean | string>>({
+  registry_mirror: 'default',
+  log_level: 'WARNING',
+});
+
+const configRows = computed(() => {
+  const view = configView.value;
+  if (!view) return [];
+  const filter = configFilter.value.trim().toLowerCase();
+  const rows: Array<{ section: string; field: string; value: string; source: string; writable: boolean }> = [];
+  for (const [section, fields] of Object.entries(view.sections)) {
+    for (const field of fields) {
+      if (filter && !field.toLowerCase().includes(filter)) continue;
+      const raw = view.values[field];
+      rows.push({
+        section,
+        field,
+        value: raw === null || raw === undefined ? '' : typeof raw === 'object' ? JSON.stringify(raw) : String(raw),
+        source: view.sources[field] ?? '',
+        writable: view.writable_fields.includes(field),
+      });
+    }
+  }
+  return rows;
+});
 const tab = ref(canKeys.value ? 'keys' : 'status');
 let metricsTimer: number | null = null;
 
@@ -423,6 +534,45 @@ async function loadMetrics(): Promise<void> {
   }
 }
 
+async function loadConfig(): Promise<void> {
+  if (!canConfig.value) return;
+  configLoading.value = true;
+  try {
+    const { data } = await api('/admin/config', {});
+    configView.value = data;
+    for (const field of data.writable_fields) {
+      const value = data.values[field];
+      if (typeof value === 'boolean' || typeof value === 'string') configForm[field] = value;
+    }
+  } catch (err) {
+    notifyError(err, messages.value.admin.configLoadFailed);
+  } finally {
+    configLoading.value = false;
+  }
+}
+
+async function saveConfig(): Promise<void> {
+  const view = configView.value;
+  if (!view || configSaving.value) return;
+  const body: Record<string, boolean | string> = {};
+  for (const field of view.writable_fields) {
+    if (configForm[field] !== undefined && configForm[field] !== view.values[field]) {
+      body[field] = configForm[field];
+    }
+  }
+  if (Object.keys(body).length === 0) return;
+  configSaving.value = true;
+  try {
+    await api('/admin/config', { method: 'PUT', body });
+    notifySuccess(messages.value.admin.configSaved);
+    await loadConfig();
+  } catch (err) {
+    notifyError(err, messages.value.admin.configUpdateFailed);
+  } finally {
+    configSaving.value = false;
+  }
+}
+
 async function loadQuotas(): Promise<void> {
   if (!canConfig.value) return;
   quotaLoading.value = true;
@@ -496,7 +646,13 @@ watch(
     }
     if (next === 'quota') {
       stopMetricsPolling();
+      void loadConfig();
       void loadQuotas();
+      return;
+    }
+    if (next === 'config') {
+      stopMetricsPolling();
+      void loadConfig();
       return;
     }
     if (next !== 'status') {
@@ -522,6 +678,14 @@ void loadKeys();
 .libref-separation-ok {
   color: var(--text-secondary);
   font-size: var(--fs-xs);
+}
+.libref-config-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.libref-config-form {
+  margin-top: var(--sp-3);
 }
 .libref-quota-head {
   margin-bottom: var(--sp-3);

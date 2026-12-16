@@ -105,3 +105,5 @@ export type MetricsResponse = Schema<'MetricsResponse'>;
 export type OkResponse = Schema<'OkResponse'>;
 export type OkIdResponse = Schema<'OkIdResponse'>;
 export type ConfigRefreshResponse = Schema<'ConfigRefreshResponse'>;
+export type ConfigView = Schema<'ConfigViewResponse'>;
+export type ConfigUpdateRequest = Schema<'ConfigUpdateRequest'>;

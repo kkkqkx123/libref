@@ -134,6 +134,7 @@ export interface Seed {
   previewIdentities: PrincipalResponse[];
   keys: ApiKeyRow[];
   quotas: QuotaPolicy[];
+  configValues: Record<string, unknown>;
   sources: SourceSeed[];
   nextIds: {
     job: number;
@@ -195,6 +196,39 @@ export function createSeed(): Seed {
   };
   return {
     fingerprint: 'mock-fingerprint-1',
+    configValues: {
+      chat_enabled: false,
+      rerank_enabled: false,
+      discovery_enabled: true,
+      discovery_offline: false,
+      registry_offline: false,
+      registry_mirror: 'default',
+      usage_mining_enabled: true,
+      doc_code_mining_enabled: true,
+      snapshot_enabled: false,
+      retrieval_debug: false,
+      quota_enabled: false,
+      log_level: 'WARNING',
+      chat_enable_thinking: false,
+      render_js_default: false,
+      follow_links_default: false,
+      embedding_api_base: 'https://api.siliconflow.cn/v1',
+      chat_api_base: 'https://api.siliconflow.cn/v1',
+      chat_model: 'Qwen/Qwen3.5-4B',
+      rerank_model: 'BAAI/bge-reranker-v2-m3',
+      github_api_base: 'https://api.github.com',
+      web_search_url: 'https://html.duckduckgo.com/html/',
+      http_proxy: null,
+      no_proxy: null,
+      registry_bases: {},
+      registry_search_bases: {},
+      mcp_enabled_tools: null,
+      mcp_disabled_tools: [],
+      embedding_api_key: '',
+      embedding_model: 'BAAI/bge-m3',
+      vector_backend: 'simvec',
+      web_port: 8001,
+    },
     libraries: [
       {
         id: 1,

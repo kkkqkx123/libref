@@ -639,3 +639,46 @@ def test_search_endpoints_follow_explicit_bases(monkeypatch, tmp_path) -> None:
     assert web_search_url_for(settings, "demo").startswith(
         "https://search.example.test/html?"
     )
+
+
+def test_frontend_persist_merges_into_existing_file(monkeypatch, tmp_path) -> None:
+    from libref.config_loader import persist_frontend_overrides
+
+    _isolated_env(monkeypatch, tmp_path)
+    conf = tmp_path / "libref.toml"
+    conf.write_text("[crawler]\nfetch_concurrency = 9\n", encoding="utf-8")
+    written = persist_frontend_overrides(
+        {"chat_enabled": True, "registry_mirror": "cn", "log_level": "INFO"}
+    )
+    assert written == conf
+    loaded = load_settings(conf)
+    assert loaded.chat_enabled is True
+    assert loaded.registry_mirror == "cn"
+    assert loaded.log_level == "INFO"
+    assert loaded.fetch_concurrency == 9
+
+
+def test_frontend_persist_creates_user_config_when_absent(
+    monkeypatch, tmp_path
+) -> None:
+    from libref.config_loader import persist_frontend_overrides
+
+    _isolated_env(monkeypatch, tmp_path)
+    written = persist_frontend_overrides({"quota_enabled": True})
+    assert written == tmp_path / ".config" / "libref" / "libref.toml"
+    assert load_settings(written).quota_enabled is True
+
+
+def test_frontend_persist_rejects_unwritable_and_env_covered(
+    monkeypatch, tmp_path
+) -> None:
+    from libref.config_loader import persist_frontend_overrides
+
+    _isolated_env(monkeypatch, tmp_path)
+    with pytest.raises(ConfigError, match="not frontend-writable"):
+        persist_frontend_overrides({"embedding_api_key": "secret"})
+    monkeypatch.setenv("LIBREF_CHAT_ENABLED", "false")
+    with pytest.raises(ConfigError, match="supplied by the environment"):
+        persist_frontend_overrides({"chat_enabled": True})
+    assert not (tmp_path / "libref.toml").exists()
+    assert not (tmp_path / ".config" / "libref" / "libref.toml").exists()

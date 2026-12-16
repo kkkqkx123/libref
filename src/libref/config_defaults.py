@@ -342,6 +342,42 @@ PATH_FIELDS = frozenset(
     }
 )
 
+# Fields an operator may change from the web admin console. The set is kept
+# deliberately narrow: reversible runtime toggles and non-secret connection
+# endpoints only, never secrets, collection shape, startup-bound paths,
+# security boundaries, or calibration values.
+FRONTEND_WRITABLE_FIELDS = frozenset(
+    {
+        "chat_enabled",
+        "rerank_enabled",
+        "discovery_enabled",
+        "discovery_offline",
+        "registry_offline",
+        "registry_mirror",
+        "usage_mining_enabled",
+        "doc_code_mining_enabled",
+        "snapshot_enabled",
+        "retrieval_debug",
+        "quota_enabled",
+        "log_level",
+        "chat_enable_thinking",
+        "render_js_default",
+        "follow_links_default",
+        "embedding_api_base",
+        "chat_api_base",
+        "chat_model",
+        "rerank_model",
+        "github_api_base",
+        "web_search_url",
+        "http_proxy",
+        "no_proxy",
+        "registry_bases",
+        "registry_search_bases",
+        "mcp_enabled_tools",
+        "mcp_disabled_tools",
+    }
+)
+
 MASKED_VALUE = "***"
 
 URL_FIELDS = frozenset({"qdrant_url"})

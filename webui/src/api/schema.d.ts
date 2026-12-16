@@ -808,6 +808,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Config View */
+        get: operations["admin_config_view_admin_config_get"];
+        /** Admin Config Update */
+        put: operations["admin_config_update_admin_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/config/refresh": {
         parameters: {
             query?: never;
@@ -1070,6 +1088,88 @@ export interface components {
             old_fingerprint: string;
             /** Fingerprint */
             fingerprint: string;
+        };
+        /** ConfigUpdateRequest */
+        ConfigUpdateRequest: {
+            /** Chat Enabled */
+            chat_enabled?: boolean | null;
+            /** Rerank Enabled */
+            rerank_enabled?: boolean | null;
+            /** Discovery Enabled */
+            discovery_enabled?: boolean | null;
+            /** Discovery Offline */
+            discovery_offline?: boolean | null;
+            /** Registry Offline */
+            registry_offline?: boolean | null;
+            /** Registry Mirror */
+            registry_mirror?: string | null;
+            /** Usage Mining Enabled */
+            usage_mining_enabled?: boolean | null;
+            /** Doc Code Mining Enabled */
+            doc_code_mining_enabled?: boolean | null;
+            /** Snapshot Enabled */
+            snapshot_enabled?: boolean | null;
+            /** Retrieval Debug */
+            retrieval_debug?: boolean | null;
+            /** Quota Enabled */
+            quota_enabled?: boolean | null;
+            /** Log Level */
+            log_level?: ("DEBUG" | "INFO" | "WARNING" | "ERROR") | null;
+            /** Chat Enable Thinking */
+            chat_enable_thinking?: boolean | null;
+            /** Render Js Default */
+            render_js_default?: boolean | null;
+            /** Follow Links Default */
+            follow_links_default?: boolean | null;
+            /** Embedding Api Base */
+            embedding_api_base?: string | null;
+            /** Chat Api Base */
+            chat_api_base?: string | null;
+            /** Chat Model */
+            chat_model?: string | null;
+            /** Rerank Model */
+            rerank_model?: string | null;
+            /** Github Api Base */
+            github_api_base?: string | null;
+            /** Web Search Url */
+            web_search_url?: string | null;
+            /** Http Proxy */
+            http_proxy?: string | null;
+            /** No Proxy */
+            no_proxy?: string | null;
+            /** Registry Bases */
+            registry_bases?: {
+                [key: string]: string;
+            } | null;
+            /** Registry Search Bases */
+            registry_search_bases?: {
+                [key: string]: string;
+            } | null;
+            /** Mcp Enabled Tools */
+            mcp_enabled_tools?: string[] | null;
+            /** Mcp Disabled Tools */
+            mcp_disabled_tools?: string[] | null;
+        };
+        /** ConfigViewResponse */
+        ConfigViewResponse: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Generation */
+            generation: number;
+            /** Values */
+            values: {
+                [key: string]: components["schemas"]["JsonValue-Output"];
+            };
+            /** Sources */
+            sources: {
+                [key: string]: string;
+            };
+            /** Sections */
+            sections: {
+                [key: string]: string[];
+            };
+            /** Writable Fields */
+            writable_fields: string[];
         };
         /** DependencyResponse */
         DependencyResponse: {
@@ -5508,6 +5608,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rejection */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_config_view_admin_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigViewResponse"];
+                };
+            };
+            /** @description Rejection */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_config_update_admin_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigRefreshResponse"];
                 };
             };
             /** @description Validation Error */

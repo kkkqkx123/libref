@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
@@ -15,6 +16,7 @@ from pydantic import ValidationError
 from libref.config import ConfigError, LibrefSettings
 from libref.config_defaults import (
     CONFIG_FILE_NAME,
+    FRONTEND_WRITABLE_FIELDS,
     MASKED_VALUE,
     PATH_FIELDS,
     RESERVED_SECTIONS,
@@ -210,6 +212,99 @@ def settings_sources(
         else:
             sources[name] = "default"
     return sources
+
+
+_FIELD_SECTION = {
+    field: section for section, fields in SECTION_FIELDS.items() for field in fields
+}
+
+
+def writable_config_path() -> Path:
+    """Config file a frontend edit persists to: the located file, else the user config path."""
+    located = resolve_config_file()
+    if located is not None:
+        return located
+    return Path.home() / ".config" / "libref" / CONFIG_FILE_NAME
+
+
+def _toml_value(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return repr(value)
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, list):
+        return "[" + ", ".join(_toml_value(item) for item in value) + "]"
+    if isinstance(value, dict):
+        parts = []
+        for key, item in value.items():
+            bare = str(key)
+            rendered_key = (
+                bare
+                if bare.replace("_", "").replace("-", "").isalnum()
+                else json.dumps(bare, ensure_ascii=False)
+            )
+            parts.append(f"{rendered_key} = {_toml_value(item)}")
+        return "{" + ", ".join(parts) + "}"
+    raise ConfigError(f"cannot persist config value of type {type(value).__name__}")
+
+
+def _dump_document(document: Mapping[str, Any]) -> str:
+    lines: list[str] = []
+    for key, value in document.items():
+        if not isinstance(value, dict):
+            lines.append(f"{key} = {_toml_value(value)}")
+    for key, value in document.items():
+        if isinstance(value, dict):
+            if lines:
+                lines.append("")
+            lines.append(f"[{key}]")
+            for field, item in value.items():
+                lines.append(f"{field} = {_toml_value(item)}")
+    return "\n".join(lines) + "\n"
+
+
+def persist_frontend_overrides(updates: Mapping[str, Any]) -> Path:
+    """Merge frontend-writable updates into the located config file and replace it atomically."""
+    rejected = sorted(set(updates) - FRONTEND_WRITABLE_FIELDS)
+    if rejected:
+        raise ConfigError(
+            f"config keys are not frontend-writable: {', '.join(rejected)}"
+        )
+    covered = sorted(set(updates) & _env_covered_fields())
+    if covered:
+        raise ConfigError(
+            f"config keys are supplied by the environment and cannot be set here: {', '.join(covered)}"
+        )
+    path = writable_config_path()
+    document: dict[str, Any] = {}
+    if path.is_file():
+        with open(path, "rb") as handle:
+            loaded = tomllib.load(handle)
+        if not isinstance(loaded, dict):
+            raise ConfigError(f"config file must hold tables: {path}")
+        document = loaded
+    for field, value in updates.items():
+        section = document.setdefault(_FIELD_SECTION[field], {})
+        if not isinstance(section, dict):
+            raise ConfigError(
+                f"config section [{_FIELD_SECTION[field]}] in {path} is not a table"
+            )
+        if value is None:
+            # Clearing a nullable field removes its key; the built-in default applies.
+            section.pop(field, None)
+        else:
+            section[field] = value
+        document.pop(field, None)
+    text = _dump_document(document)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.parent / f".{path.name}.tmp.{os.getpid()}"
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
+    return path
 
 
 def settings_fingerprint(settings: LibrefSettings) -> str:

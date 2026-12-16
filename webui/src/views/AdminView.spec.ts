@@ -48,11 +48,42 @@ function signIn(scopes: string[]) {
   authStore.ready = true;
 }
 
+const configView = {
+  fingerprint: 'fp1234567890abcdef',
+  generation: 1,
+  values: {
+    chat_enabled: false,
+    quota_enabled: false,
+    registry_mirror: 'default',
+    log_level: 'WARNING',
+    embedding_api_key: '***',
+    web_port: 8001,
+  },
+  sources: {
+    chat_enabled: 'default',
+    quota_enabled: 'default',
+    registry_mirror: 'default',
+    log_level: 'default',
+    embedding_api_key: '***',
+    web_port: 'default',
+  },
+  sections: {
+    chat: ['chat_enabled'],
+    quota: ['quota_enabled'],
+    registry: ['registry_mirror'],
+    logging: ['log_level'],
+    embeddings: ['embedding_api_key'],
+    web: ['web_port'],
+  },
+  writable_fields: ['chat_enabled', 'quota_enabled', 'registry_mirror', 'log_level'],
+};
+
 function routesFor(url: string): unknown {
   if (url === '/admin/keys') return { data: { items: [] }, requestId: 'r1' };
   if (url === '/admin/principals') {
     return { data: { items: principals }, requestId: 'r2' };
   }
+  if (url === '/admin/config') return { data: configView, requestId: 'r4' };
   return { data: {}, requestId: 'r3' };
 }
 
@@ -105,6 +136,42 @@ describe('AdminView', () => {
     expect(text).toContain('assistant');
     expect(text).toContain('kb_admin + sys_admin');
     expect(text).toContain(messages.value.admin.separationHint(1));
+  });
+
+  it('shows the config tab read-only without the platform scope', async () => {
+    const wrapper = await mountView(['read', 'admin:config']);
+
+    const tab = tabByLabel(wrapper, messages.value.admin.configTab);
+    expect(tab).toBeDefined();
+    tab!.trigger('click');
+    await flushPromises();
+
+    expect(requested('/admin/config')).toHaveLength(1);
+    const text = wrapper.text();
+    expect(text).toContain('embedding_api_key');
+    expect(text).toContain('***');
+    expect(text).toContain(messages.value.admin.configWritableHint);
+    const save = wrapper.findAll('button').find((b) => b.text() === messages.value.admin.configSave);
+    expect(save?.attributes('disabled')).toBeDefined();
+  });
+
+  it('saves only changed switches for platform admins', async () => {
+    const wrapper = await mountView(['read', 'admin:config', 'platform:admin']);
+
+    tabByLabel(wrapper, messages.value.admin.configTab)!.trigger('click');
+    await flushPromises();
+
+    const firstSwitch = wrapper.findAll('.el-switch')[0];
+    await firstSwitch.trigger('click');
+    const save = wrapper.findAll('button').find((b) => b.text() === messages.value.admin.configSave);
+    await save!.trigger('click');
+    await flushPromises();
+
+    const puts = apiMock.mock.calls.filter(
+      (call) => call[0] === '/admin/config' && call[1]?.method === 'PUT',
+    );
+    expect(puts).toHaveLength(1);
+    expect(puts[0][1].body).toEqual({ chat_enabled: true });
   });
 
   it('shows the healthy marker when no principal conflicts', async () => {

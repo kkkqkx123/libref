@@ -1363,3 +1363,45 @@ class ConfigRefreshResponse(ContractModel):
     ok: bool
     old_fingerprint: str
     fingerprint: str
+
+
+class ConfigViewResponse(ContractModel):
+    fingerprint: str
+    generation: int
+    values: dict[str, JsonValue]
+    sources: dict[str, str]
+    sections: dict[str, list[str]]
+    writable_fields: list[str]
+
+
+class ConfigUpdateRequest(BaseModel):
+    # Only the frontend-writable runtime toggles; unknown keys are rejected.
+    model_config = ConfigDict(extra="forbid")
+
+    chat_enabled: bool | None = None
+    rerank_enabled: bool | None = None
+    discovery_enabled: bool | None = None
+    discovery_offline: bool | None = None
+    registry_offline: bool | None = None
+    registry_mirror: str | None = Field(default=None, min_length=1)
+    usage_mining_enabled: bool | None = None
+    doc_code_mining_enabled: bool | None = None
+    snapshot_enabled: bool | None = None
+    retrieval_debug: bool | None = None
+    quota_enabled: bool | None = None
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] | None = None
+    chat_enable_thinking: bool | None = None
+    render_js_default: bool | None = None
+    follow_links_default: bool | None = None
+    embedding_api_base: str | None = Field(default=None, min_length=1)
+    chat_api_base: str | None = Field(default=None, min_length=1)
+    chat_model: str | None = Field(default=None, min_length=1)
+    rerank_model: str | None = Field(default=None, min_length=1)
+    github_api_base: str | None = Field(default=None, min_length=1)
+    web_search_url: str | None = Field(default=None, min_length=1)
+    http_proxy: str | None = None
+    no_proxy: str | None = None
+    registry_bases: dict[str, str] | None = None
+    registry_search_bases: dict[str, str] | None = None
+    mcp_enabled_tools: list[str] | None = None
+    mcp_disabled_tools: list[str] | None = None

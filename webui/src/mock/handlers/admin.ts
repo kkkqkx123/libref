@@ -197,6 +197,78 @@ export const adminHandlers: MockRegistry = {
     return { ok: true };
   },
 
+  'GET /admin/config': (ctx) => {
+    adminFault();
+    requireScope(ctx, 'admin:config');
+    const store = getStore();
+    const values = { ...store.configValues };
+    if (values.embedding_api_key) values.embedding_api_key = '***';
+    for (const field of ['chat_enable_thinking', 'render_js_default', 'follow_links_default', 'embedding_api_base', 'chat_api_base', 'chat_model', 'rerank_model', 'github_api_base', 'web_search_url', 'http_proxy', 'no_proxy', 'registry_bases', 'registry_search_bases', 'mcp_enabled_tools', 'mcp_disabled_tools']) {
+      if (!(field in values)) (values as Record<string, unknown>)[field] = null;
+    }
+    if (!(values.registry_bases)) (values as Record<string, unknown>).registry_bases = {};
+    if (!(values.registry_search_bases)) (values as Record<string, unknown>).registry_search_bases = {};
+    if (!(values.mcp_enabled_tools)) (values as Record<string, unknown>).mcp_enabled_tools = null;
+    if (!(values.mcp_disabled_tools)) (values as Record<string, unknown>).mcp_disabled_tools = [];
+    const sections: Record<string, string[]> = {
+      chat: ['chat_enabled', 'chat_api_base', 'chat_model', 'chat_enable_thinking'],
+      rerank: ['rerank_enabled', 'rerank_model'],
+      discovery: ['discovery_enabled', 'discovery_offline', 'github_api_base', 'web_search_url'],
+      registry: ['registry_offline', 'registry_mirror', 'registry_bases', 'registry_search_bases'],
+      crawler: ['usage_mining_enabled', 'doc_code_mining_enabled', 'render_js_default', 'follow_links_default', 'http_proxy', 'no_proxy'],
+      retention: ['snapshot_enabled'],
+      retrieval: ['retrieval_debug'],
+      quota: ['quota_enabled'],
+      logging: ['log_level'],
+      embeddings: ['embedding_api_key', 'embedding_model', 'embedding_api_base'],
+      mcp: ['mcp_enabled_tools', 'mcp_disabled_tools'],
+      storage: ['vector_backend'],
+      web: ['web_port'],
+    };
+    const sources = Object.fromEntries(Object.keys(values).map((key) => [key, 'default']));
+    return {
+      fingerprint: store.fingerprint,
+      generation: store.generation,
+      values,
+      sources,
+      sections,
+      writable_fields: Object.values(sections)
+        .flat()
+        .filter((field) => field in store.configValues || ['chat_enable_thinking','render_js_default','follow_links_default','embedding_api_base','chat_api_base','chat_model','rerank_model','github_api_base','web_search_url','http_proxy','no_proxy','registry_bases','registry_search_bases','mcp_enabled_tools','mcp_disabled_tools'].includes(field)),
+    };
+  },
+
+  'PUT /admin/config': (ctx) => {
+    adminFault();
+    requireScope(ctx, 'platform:admin');
+    const body = bodyOf(ctx);
+    const store = getStore();
+    const writable = new Set([
+      'chat_enabled', 'rerank_enabled', 'discovery_enabled', 'discovery_offline',
+      'registry_offline', 'registry_mirror', 'usage_mining_enabled',
+      'doc_code_mining_enabled', 'snapshot_enabled', 'retrieval_debug',
+      'quota_enabled', 'log_level', 'chat_enable_thinking', 'render_js_default',
+      'follow_links_default', 'embedding_api_base', 'chat_api_base', 'chat_model',
+      'rerank_model', 'github_api_base', 'web_search_url', 'http_proxy', 'no_proxy',
+      'registry_bases', 'registry_search_bases', 'mcp_enabled_tools', 'mcp_disabled_tools',
+    ]);
+    const updates = Object.entries(body).filter(([key]) => writable.has(key));
+    if (updates.length === 0) fail(400, 'invalid_argument', 'no writable fields provided');
+    for (const [key, value] of updates) {
+      if (key === 'registry_mirror' && value !== 'default' && value !== 'cn') {
+        fail(400, 'invalid_argument', `unknown registry mirror: ${String(value)}`);
+      }
+      if (key === 'log_level' && !['DEBUG', 'INFO', 'WARNING', 'ERROR'].includes(String(value))) {
+        fail(400, 'invalid_argument', `invalid log_level: ${String(value)}`);
+      }
+      store.configValues[key] = value as never;
+    }
+    const old = store.fingerprint;
+    store.fingerprint = `mock-fingerprint-${store.generation + 1}`;
+    store.generation += 1;
+    return { ok: true, old_fingerprint: old, fingerprint: store.fingerprint };
+  },
+
   'POST /admin/config/refresh': (ctx) => {
     adminFault();
     requireScope(ctx, 'admin:config');
