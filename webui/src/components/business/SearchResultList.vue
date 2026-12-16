@@ -7,10 +7,10 @@
       class="libref-result-card"
     >
       <div class="libref-result-title libref-meta-row libref-between">
-        <span class="libref-ellipsis">{{ item.title || item.url }}</span>
+        <span class="libref-ellipsis" :title="item.title || item.url">{{ item.title || item.url }}</span>
         <el-tag size="small" type="info">{{ scoreText(item.score) }}</el-tag>
       </div>
-      <div class="libref-muted libref-mono libref-ellipsis">{{ item.url }}</div>
+      <div class="libref-muted libref-mono libref-ellipsis" :title="item.url">{{ item.url }}</div>
       <p class="libref-result-snippet">{{ item.snippet }}</p>
       <div class="libref-result-meta libref-meta-row">
         <el-tag v-if="item.library" size="small">{{ item.library }}</el-tag>

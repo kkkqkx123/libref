@@ -138,7 +138,7 @@
           <StatusBadge :status="item.status" />
           <span class="libref-mono">#{{ item.id }}</span>
           <span class="libref-muted">{{ item.kind }}</span>
-          <span class="libref-row-title">{{ item.target }}</span>
+          <span class="libref-row-title" :title="item.target">{{ item.target }}</span>
         </div>
         <div class="libref-muted">
           {{ item.requester || messages.common.unknown }} · {{ item.created_at }} ·

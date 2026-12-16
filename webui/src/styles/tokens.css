@@ -361,6 +361,25 @@ p {
   -webkit-user-select: text;
 }
 
+/* Text selection follows the text role, never a per-page choice: content
+   text (headings, body copy, table cells, preformatted blocks, data tags)
+   stays selectable by default, while control chrome (buttons, checkbox and
+   radio labels, pager numbers, the select value above) keeps the upstream
+   Element Plus no-select behaviour. Navigation labels are control chrome
+   even though upstream leaves them selectable, so they join the same rule:
+   menu items, sidebar group titles, tab labels, dropdown items, and select
+   dropdown options carry no copyable data, and a drag starting on them must
+   not anchor a page selection. Editable input text is the one exception the
+   select rule above already restores. */
+.el-menu-item,
+.el-tabs__item,
+.el-dropdown-menu__item,
+.el-select-dropdown__item,
+.libref-sidebar-title {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* Dialog and drawer titles follow the L2 card title scale. */
 .el-dialog__title,
 .el-drawer__title {

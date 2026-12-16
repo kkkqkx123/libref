@@ -40,9 +40,10 @@
       <div v-if="candidates.length > 0" class="libref-reader-candidates">
         <p class="libref-muted">{{ messages.reader.candidateHint(candidates.length) }}</p>
         <ul class="libref-note-list">
-          <li v-for="row in candidates" :key="row.url">
-            <el-button link type="primary" @click="openCandidate(row)">
-              {{ row.title || row.url }}
+          <li v-for="row in candidates" :key="row.url" class="libref-meta-row">
+            <span class="libref-mono libref-ellipsis libref-reader-candidate-text" :title="row.url">{{ row.title || row.url }}</span>
+            <el-button link type="primary" size="small" @click="openCandidate(row)">
+              {{ messages.reader.open }}
             </el-button>
           </li>
         </ul>
@@ -345,5 +346,9 @@ if (url.value) void load();
 .libref-reader-candidates {
   margin-top: var(--sp-4);
   text-align: left;
+}
+.libref-reader-candidate-text {
+  flex: 1;
+  min-width: 0;
 }
 </style>

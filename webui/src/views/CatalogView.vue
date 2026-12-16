@@ -15,7 +15,7 @@
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="reload" />
     <template v-else>
       <EmptyState v-if="filteredLibraries.length === 0" :description="messages.catalog.empty" />
-      <el-table v-else :data="pagedLibraries" stripe @row-click="openLibraryRow" class="libref-w-full">
+      <el-table v-else :data="pagedLibraries" stripe @row-click="onLibraryRowClick" class="libref-w-full">
         <el-table-column prop="name" :label="messages.catalog.library" />
         <el-table-column prop="ecosystem" :label="messages.common.ecosystem" width="120" />
         <el-table-column prop="versions" :label="messages.catalog.versions" width="100" />
@@ -128,7 +128,7 @@
       <ErrorState v-else-if="pagesError" :message="pagesError" :request-id="pagesRequestId" @retry="loadPages" />
       <template v-else>
         <EmptyState v-if="pageRows.length === 0" :description="messages.catalog.pagesEmpty" />
-        <el-table v-else :data="pageRows" stripe @row-click="openPage" class="libref-w-full">
+        <el-table v-else :data="pageRows" stripe @row-click="onPageRowClick" class="libref-w-full">
           <el-table-column prop="title" :label="messages.catalog.pageTitle" show-overflow-tooltip>
             <template #default="scope">{{ scope.row.title || scope.row.url }}</template>
           </el-table-column>
@@ -205,6 +205,7 @@ import { notifyError } from '../stores/notify';
 import { ecosystemOptions } from '../stores/catalog';
 import { scopeStore, setLibrary } from '../stores/scope';
 import { readNumber, readString, useQuerySync } from '../utils/query';
+import { hasActiveTextSelection } from '../utils/selection';
 
 const route = useRoute();
 const router = useRouter();
@@ -367,6 +368,18 @@ function asLibrary(row: unknown): LibraryRow {
 
 function openLibraryRow(row: unknown): void {
   void toggleVersions(asLibrary(row));
+}
+
+// Row activation stands down after a drag selection: the mouseup ending a
+// copy is also a row click, and opening the row would destroy the selection.
+function onLibraryRowClick(row: unknown): void {
+  if (hasActiveTextSelection()) return;
+  openLibraryRow(row);
+}
+
+function onPageRowClick(row: unknown): void {
+  if (hasActiveTextSelection()) return;
+  openPage(row);
 }
 
 function drill(row: LibraryRow, target: 'search' | 'answer'): void {

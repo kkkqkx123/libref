@@ -6,7 +6,7 @@
       class="libref-evidence-row libref-meta-row"
     >
       <ConfidenceBadge v-if="confidenceOf(row)" :confidence="confidenceOf(row)" />
-      <span class="libref-mono libref-ellipsis libref-evidence-main">{{ mainOf(row) }}</span>
+      <span class="libref-mono libref-ellipsis libref-evidence-main" :title="mainOf(row)">{{ mainOf(row) }}</span>
       <span class="libref-muted libref-evidence-sub">{{ subOf(row) }}</span>
       <el-button
         v-if="inspectLabel"

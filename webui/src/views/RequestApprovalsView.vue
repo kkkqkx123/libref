@@ -33,7 +33,7 @@
       <template v-else>
         <EmptyState v-if="filtered.length === 0" :description="messages.requests.emptyFiltered" />
         <template v-else>
-          <el-table :data="paged" stripe class="libref-w-full" @row-click="openDetail">
+          <el-table :data="paged" stripe class="libref-w-full" @row-click="onRowClick">
             <el-table-column prop="id" label="ID" width="80">
               <template #default="scope">
                 <span class="libref-mono">#{{ scope.row.id }}</span>
@@ -139,6 +139,7 @@ import { useFormatters } from '../i18n/format';
 import { notifyError, notifySuccess } from '../stores/notify';
 import { formatCell } from '../utils/format';
 import { readNumber, readString, useQuerySync } from '../utils/query';
+import { hasActiveTextSelection } from '../utils/selection';
 
 // The pending endpoint only takes a limit, so kind/keyword filtering and
 // paging happen client-side over one bounded fetch of the approval queue.
@@ -332,6 +333,13 @@ async function reload(): Promise<void> {
   } finally {
     loading.value = false;
   }
+}
+
+// Row activation stands down after a drag selection: the mouseup ending a
+// copy is also a row click, and opening the row would destroy the selection.
+function onRowClick(row: IndexRequest): void {
+  if (hasActiveTextSelection()) return;
+  void openDetail(row);
 }
 
 async function openDetail(row: IndexRequest): Promise<void> {

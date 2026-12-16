@@ -5,7 +5,7 @@
         <template v-for="group in visibleGroups" :key="group.name">
           <div class="libref-sidebar-title" aria-hidden="true">{{ group.name }}</div>
           <el-menu-item v-for="item in group.items" :key="item.path" :index="item.path">
-            <span class="libref-sidebar-label">{{ item.title }}</span>
+            <span class="libref-sidebar-label" :title="item.title">{{ item.title }}</span>
           </el-menu-item>
         </template>
       </el-menu>

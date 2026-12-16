@@ -24,7 +24,7 @@
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="reload" />
     <template v-else>
       <EmptyState v-if="jobs.length === 0" :description="messages.jobs.empty" />
-      <el-table v-else :data="jobs" stripe @row-click="openDetail" class="libref-w-full">
+      <el-table v-else :data="jobs" stripe @row-click="onRowClick" class="libref-w-full">
         <el-table-column prop="id" :label="messages.jobs.id" width="90" />
         <el-table-column prop="kind" :label="messages.jobs.kind" width="160" />
         <el-table-column prop="status" :label="messages.jobs.status" width="120">
@@ -140,6 +140,7 @@ import StatusBadge from '../components/common/StatusBadge.vue';
 import { hasScope } from '../stores/auth';
 import { notifyError, notifySuccess } from '../stores/notify';
 import { useQuerySync } from '../utils/query';
+import { hasActiveTextSelection } from '../utils/selection';
 
 const route = useRoute();
 const { sync } = useQuerySync();
@@ -266,6 +267,13 @@ async function loadDetail(id: number): Promise<void> {
   } finally {
     detailLoading.value = false;
   }
+}
+
+// Row activation stands down after a drag selection: the mouseup ending a
+// copy is also a row click, and opening the row would destroy the selection.
+function onRowClick(row: JobSummary): void {
+  if (hasActiveTextSelection()) return;
+  openDetail(row);
 }
 
 function openDetail(row: JobSummary): void {

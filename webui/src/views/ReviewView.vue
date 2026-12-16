@@ -32,7 +32,7 @@
       <template v-else>
         <EmptyState v-if="filtered.length === 0" :description="messages.review.emptyFiltered" />
         <template v-else>
-          <el-table :data="paged" stripe class="libref-w-full" @row-click="openDetail">
+          <el-table :data="paged" stripe class="libref-w-full" @row-click="onRowClick">
             <el-table-column :label="messages.review.colEntity" width="90">
               <template #default="scope">
                 <span class="libref-mono">#{{ (scope.row as ReviewItem).entity_id }}</span>
@@ -132,6 +132,7 @@ import { hasScope } from '../stores/auth';
 import { notifyError, notifySuccess } from '../stores/notify';
 import { formatCell } from '../utils/format';
 import { readNumber, readString, useQuerySync } from '../utils/query';
+import { hasActiveTextSelection } from '../utils/selection';
 
 // The review endpoint only takes a limit, so confidence/keyword filtering and
 // paging happen client-side over one bounded fetch of the pending queue.
@@ -233,6 +234,13 @@ function syncPage(): void {
     page: page.value === 1 ? undefined : page.value,
     size: size.value === 20 ? undefined : size.value,
   });
+}
+
+// Row activation stands down after a drag selection: the mouseup ending a
+// copy is also a row click, and opening the row would destroy the selection.
+function onRowClick(row: ReviewItem): void {
+  if (hasActiveTextSelection()) return;
+  openDetail(row);
 }
 
 function openDetail(row: ReviewItem): void {
