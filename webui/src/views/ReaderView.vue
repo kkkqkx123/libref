@@ -160,7 +160,8 @@ const docInsightEntries = computed<KeyValueEntry[]>(() => {
 
 function stringsOf(row: DocInsightRow, key: string): string[] {
   const value = field(row, key);
-  return Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : [];
+  if (Array.isArray(value)) return value.map((item) => String(item)).filter(Boolean);
+  return typeof value === 'string' && value ? [value] : [];
 }
 
 async function loadDocInsight(data: ReadResponse): Promise<void> {

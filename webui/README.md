@@ -35,7 +35,7 @@ Preview mode swaps `src/api/client` for `src/api/client.preview` at build time
 (Vite `--mode preview`, with `--mode mock` kept as a legacy alias), so pages run
 unchanged against seed data that resets on reload.
 Scenario switches live in the URL or localStorage: `?scenario=slow|error|empty`,
-`?fail=<domain>` (catalog, insight, discovery, jobs, review, admin, auth),
+`?fail=<domain>` (catalog, insight, discovery, jobs, review, admin, auth, health; health degrades readiness instead of failing requests),
 `?latency=<ms>` and `?auth=enforced`. Design: `docs/plan/frontend/mock-api.md`.
 npm run gen:api    # export the OpenAPI snapshot and regenerate src/api/schema.d.ts
 npm run check:api  # regenerate into a temp dir and verify both files are current

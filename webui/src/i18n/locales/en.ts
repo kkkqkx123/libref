@@ -181,7 +181,7 @@ export const en = {
     devEnter: 'Enter in dev mode',
     keyPlaceholder: 'Enter API Key',
     loginFailed: 'Login failed',
-    demoHint: 'Demo accounts (paste as the key): demo-external for read-only browsing, demo-developer for requests and feedback, demo-kb-admin for review and approvals, demo-sys-admin for ingest and admin. Log out and log back in to switch roles; see docs/dev/preview/roles.md',
+    demoHint: 'Demo accounts (paste as the key): demo-external for read-only browsing, demo-developer for requests and feedback, demo-kb-admin for review and approvals, demo-sys-admin for ingest and admin, demo-platform-admin for full platform access. Log out and log back in to switch roles; see docs/dev/preview/roles.md',
   },
   errors: {
     loadCatalogFailed: 'Failed to load catalog',

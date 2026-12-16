@@ -19,6 +19,9 @@ scope 集合与前端 `webui/src/utils/roles.ts` 的角色定义一一对应，�
 | `demo-developer` | developer | 外部权限 + `feedback:write`、`feedback:read:own` | 在外部权限基础上多出反馈（提交自己可见的反馈）；仍无审核、无审批 |
 | `demo-kb-admin` | kb_admin | `read`、`review:read`、`review:write`、`feedback:read`、`feedback:resolve`、`index:request`、`index:approve` | 治理全开：审核（通过/冲突/重开）与申请审批（通过/驳回）；能提交申请；看不到入库向导与管理页 |
 | `demo-sys-admin` | sys_admin | `read`、`ingest:write`、`jobs:write`、`admin:keys`、`admin:config`、`index:request`、`index:approve` | 入库向导、任务创建/重提、密钥与配额管理、申请审批；看不到审核页（质检归 kb_admin） |
+| `demo-platform-admin` | platform_admin | 平台全权（含 `platform:admin`） | 所有页面与操作；发钥时可授予包括平台角色在内的全部角色，职责冲突对该角色豁免 |
+
+管理页的主体列表包含以上演示身份行（编号与登录身份一致），另有职责冲突行 `conflict-operator`（同时持有 developer 与 kb_admin）与停用行 `dormant-bot`，分别用于走查冲突告警与非活跃状态；以演示身份登录后，写接口按真实权限域校验（缺域返回权限不足），审批自己提交的申请会被拒绝。
 
 ## 典型走查
 

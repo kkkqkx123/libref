@@ -165,12 +165,16 @@ function forwardSymbol(row: Row): void {
 }
 
 function forwardFeedback(row: Row): void {
-  const entityId = Number(field(row, 'entity_id'));
+  // Call rows identify the callee symbol, not the call instance; the feedback
+  // form targets that symbol entity and carries the callee name as context.
+  const entityId = Number(field(row, 'callee_entity_id') ?? field(row, 'entity_id'));
+  const callee = field(row, 'callee');
   void router.push({
     path: '/feedback',
     query: {
-      entity_type: 'call_instance',
+      entity_type: 'api_entity',
       entity_id: Number.isFinite(entityId) && entityId > 0 ? String(entityId) : undefined,
+      body: typeof callee === 'string' ? callee : undefined,
     },
   });
 }

@@ -406,12 +406,14 @@ function forwardCalls(row: Row): void {
 }
 
 function forwardFeedback(row: Row): void {
+  // Evidence rows carry no entity id; target the pattern context instead of
+  // inventing a call-instance identifier the contract does not provide.
   const entityId = Number(field(row, 'entity_id'));
   const pattern = String(field(row, 'pattern') || '');
   void router.push({
     path: '/feedback',
     query: {
-      entity_type: 'call_instance',
+      entity_type: Number.isFinite(entityId) && entityId > 0 ? 'call_instance' : 'api_entity',
       entity_id: Number.isFinite(entityId) && entityId > 0 ? String(entityId) : undefined,
       body: pattern,
     },

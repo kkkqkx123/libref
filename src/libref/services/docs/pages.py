@@ -25,8 +25,15 @@ def _chunk_unit(
     return unit_tag(attrs, body)
 
 
-def _chunk_locator(content: str | None, meta: dict[str, Any]) -> dict[str, Any]:
-    return {
+def _chunk_locator(
+    content: str | None,
+    meta: dict[str, Any],
+    *,
+    doc_id: int | None = None,
+    url: str | None = None,
+    sort_order: int | None = None,
+) -> dict[str, Any]:
+    locator = {
         "source_group_id": str(meta.get("source_group_id", "") or ""),
         "chunk_id": str(meta.get("chunk_id", "") or ""),
         "span_kind": str(meta.get("span_kind", "document_range") or "document_range"),
@@ -37,6 +44,15 @@ def _chunk_locator(content: str | None, meta: dict[str, Any]) -> dict[str, Any]:
         "total_chunks": max(1, int(meta.get("total_chunks", 1) or 1)),
         "length": len(content or ""),
     }
+    if doc_id is not None:
+        locator.update(
+            {
+                "id": int(doc_id),
+                "url": str(url or ""),
+                "sort_order": int(sort_order or 0),
+            }
+        )
+    return locator
 
 
 def _doc_envelope(
@@ -208,7 +224,7 @@ class PageService:
         if limit is not None:
             params.append(max(1, int(limit)))
         rows = self._conn.execute(
-            "SELECT p.id, d.content, d.metadata, d.sort_order, l.name, v.version "
+            "SELECT p.id, d.content, d.metadata, d.sort_order, d.id, l.name, v.version "
             "FROM pages p "
             "JOIN versions v ON v.id = p.version_id "
             "JOIN libraries l ON l.id = v.library_id "
@@ -227,17 +243,19 @@ class PageService:
                 break
         units: list[str] = []
         details: list[dict[str, Any]] = []
-        for content, raw, order in ((r[1], r[2], r[3]) for r in rows):
+        for doc_id, content, raw, order in ((r[4], r[1], r[2], r[3]) for r in rows):
             if content is None:
                 continue
             parsed = _parse_meta(raw)
             units.append(_chunk_unit(content, parsed, int(order or 0)))
-            details.append(_chunk_locator(content, parsed))
+            details.append(
+                _chunk_locator(content, parsed, doc_id=doc_id, url=url, sort_order=order)
+            )
         content = _doc_envelope(url, meta.get("title"), meta.get("path"), units)
         return {
             "url": url,
-            "library": rows[0][4],
-            "version": rows[0][5],
+            "library": rows[0][5],
+            "version": rows[0][6],
             "title": meta.get("title"),
             "path": meta.get("path"),
             "content": content,
@@ -303,13 +321,12 @@ class PageService:
                     entry.get("content"), raw_meta, int(entry.get("sort_order") or 0)
                 )
             )
-            locator = _chunk_locator(entry.get("content"), raw_meta)
-            locator.update(
-                {
-                    "id": int(entry.get("id") or 0),
-                    "url": str(entry.get("url") or ""),
-                    "sort_order": int(entry.get("sort_order") or 0),
-                }
+            locator = _chunk_locator(
+                entry.get("content"),
+                raw_meta,
+                doc_id=int(entry.get("id") or 0),
+                url=str(entry.get("url") or ""),
+                sort_order=int(entry.get("sort_order") or 0),
             )
             docs.append(locator)
         content = _doc_envelope(
@@ -362,7 +379,7 @@ class PageService:
         if limit is not None:
             params.append(max(1, int(limit)))
         rows = self._conn.execute(
-            "SELECT d.content, d.metadata, d.sort_order FROM documents d "
+            "SELECT d.id, d.content, d.metadata, d.sort_order FROM documents d "
             "JOIN versions v ON v.id = d.version_id "
             "JOIN libraries l ON l.id = d.library_id "
             f"WHERE {' AND '.join(filters)}{extra} ORDER BY d.sort_order{tail}",
@@ -372,10 +389,12 @@ class PageService:
             return None
         units: list[str] = []
         details: list[dict[str, Any]] = []
-        for content, raw, order in rows:
+        for doc_id, content, raw, order in rows:
             parsed = _parse_meta(raw)
             units.append(_chunk_unit(content, parsed, int(order or 0)))
-            details.append(_chunk_locator(content, parsed))
+            details.append(
+                _chunk_locator(content, parsed, doc_id=doc_id, url=url, sort_order=order)
+            )
         content = _doc_envelope(
             url,
             None,

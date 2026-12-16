@@ -185,7 +185,7 @@ export const zhCN = {
     devEnter: '以开发模式进入',
     keyPlaceholder: '输入 API Key',
     loginFailed: '登录失败',
-    demoHint: '演示账号（粘贴为密钥登录）：demo-external 只读浏览、demo-developer 提交申请与反馈、demo-kb-admin 审核与审批、demo-sys-admin 入库与运维，退出后换账号可切换角色，详见 docs/dev/preview/roles.md',
+    demoHint: '演示账号（粘贴为密钥登录）：demo-external 只读浏览、demo-developer 提交申请与反馈、demo-kb-admin 审核与审批、demo-sys-admin 入库与运维、demo-platform-admin 平台全权，退出后换账号可切换角色，详见 docs/dev/preview/roles.md',
   },
   errors: {
     loadCatalogFailed: '加载文库目录失败',

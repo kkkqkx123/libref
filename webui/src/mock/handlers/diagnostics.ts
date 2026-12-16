@@ -1,6 +1,6 @@
 // Mock handlers for health, identity and metrics.
 import { faultFor, mockAuthMode } from '../scenario';
-import { getStore } from '../store';
+import { getStore, requireScope, resolveIdentity } from '../store';
 import { fail } from '../paging';
 import { MockFailure, type MockRegistry } from '../index';
 
@@ -16,6 +16,14 @@ export const diagnosticsHandlers: MockRegistry = {
 
   'GET /readyz': () => {
     const store = getStore();
+    if (faultFor('health')) {
+      return {
+        ok: false,
+        checks: { sqlite: 'ok', vector: 'degraded', embed: 'ok', chat: 'disabled' },
+        fingerprint: store.fingerprint,
+        generation: store.generation,
+      };
+    }
     return {
       ok: true,
       checks: { sqlite: 'ok', vector: 'ok', embed: 'ok', chat: 'ok' },
@@ -30,26 +38,23 @@ export const diagnosticsHandlers: MockRegistry = {
     // A pasted demo name selects a single-role preview identity before the
     // auth-mode default is consulted: the login page advertises these names
     // unconditionally, and dev mode is only the anonymous/no-key default.
-    // Checking the demo name first keeps a demo login (and its replay after
-    // a reload) stable even when the URL no longer carries ?auth=enforced.
-    const demo = ctx.key
-      ? store.previewIdentities.find((entry) => entry.name === ctx.key)
-      : undefined;
-    if (demo) return demo;
-    if (mockAuthMode() === 'dev') return store.devPrincipal;
-    if (!ctx.auth || !ctx.key) {
+    const identity = resolveIdentity(ctx.key);
+    if (!identity) {
       fail(401, 'unauthorized', 'Authentication is required in enforced mode');
     }
-    // Any other key keeps the historical all-powerful enforced principal.
-    // The fallback is loud on purpose: a typoed demo name must never look
-    // like a passing role test. This file only ships in preview/mock builds.
-    console.warn(
-      '[preview-auth] unknown demo name, falling back to the all-powerful enforced principal; see docs/dev/preview/roles.md',
-    );
-    return store.enforcedPrincipal;
+    const isDemo = store.previewIdentities.some((entry) => entry.name === ctx.key);
+    if (identity === store.enforcedPrincipal && ctx.key && !isDemo && mockAuthMode() === 'enforced') {
+      // The fallback is loud on purpose: a typoed demo name must never look
+      // like a passing role test. This file only ships in preview/mock builds.
+      console.warn(
+        '[preview-auth] unknown demo name, falling back to the all-powerful enforced principal; see docs/dev/preview/roles.md',
+      );
+    }
+    return identity;
   },
 
-  'GET /metrics': () => {
+  'GET /metrics': (ctx) => {
+    requireScope(ctx, 'read');
     const store = getStore();
     return {
       uptime_seconds: Math.max(1, Math.floor((Date.now() - store.bootTime) / 1000)),

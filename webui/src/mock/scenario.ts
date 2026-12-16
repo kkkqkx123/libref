@@ -11,7 +11,8 @@ export type FaultDomain =
   | 'jobs'
   | 'review'
   | 'admin'
-  | 'auth';
+  | 'auth'
+  | 'health';
 
 export interface DomainFault {
   status: number;

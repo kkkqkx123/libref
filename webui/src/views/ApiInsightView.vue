@@ -165,12 +165,14 @@ async function load(): Promise<void> {
 if (route.query.view || route.query.api || route.query.apis) void load();
 
 function forwardFeedback(row: Row): void {
-  const entityId = Number(field(row, 'entity_id'));
+  // Rank and argument rows carry no entity id; open the form against the API
+  // name as context so the caller can file feedback on that symbol.
+  const api = field(row, 'api');
   void router.push({
     path: '/feedback',
     query: {
-      entity_type: 'call_instance',
-      entity_id: Number.isFinite(entityId) && entityId > 0 ? String(entityId) : undefined,
+      entity_type: 'api_entity',
+      body: typeof api === 'string' ? api : undefined,
     },
   });
 }
