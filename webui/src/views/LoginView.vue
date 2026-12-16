@@ -69,6 +69,7 @@ function enterDev(): void {
 <style scoped>
 .libref-login {
   display: flex;
+  flex-direction: row;
   justify-content: center;
   padding-top: var(--sp-10);
 }

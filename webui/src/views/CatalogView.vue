@@ -4,7 +4,7 @@
     <div class="libref-card">
       <el-form :inline="true" @submit.prevent>
         <el-form-item :label="messages.common.ecosystem">
-          <el-input v-model="ecosystem" clearable  :placeholder="messages.catalog.ecosystemPlaceholder" @change="reload" class="libref-w-160"/>
+          <EcosystemSelect v-model="ecosystem" :options="catalogEcosystems" :placeholder="messages.common.allEcosystems" @change="onEcosystemChange" class="libref-w-160"/>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="reload">{{ messages.common.refresh }}</el-button>
@@ -44,12 +44,13 @@
         </el-table-column>
       </el-table>
       <template v-if="expanded && currentVersions.length > 0">
-        <div class="libref-version-bar libref-card-head">
+        <div class="libref-stack-sm">
+        <div class="libref-card-head">
           <span class="libref-muted">{{ messages.catalog.versionsOf(expanded, currentVersions.length) }}</span>
           <el-checkbox v-model="stableOnly">{{ messages.catalog.stableOnly }}</el-checkbox>
         </div>
         <EmptyState v-if="visibleVersions.length === 0" :description="messages.catalog.onlyPrerelease" />
-        <el-table v-else :data="visibleVersions" stripe class="libref-w-full libref-mt-2">
+        <el-table v-else :data="visibleVersions" stripe class="libref-w-full">
           <el-table-column prop="version" :label="messages.common.version">
             <template #default="scope">
               <span class="libref-mono">{{ scope.row.version }}</span>
@@ -95,6 +96,7 @@
             </template>
           </el-table-column>
         </el-table>
+        </div>
       </template>
     </template>
 
@@ -129,9 +131,10 @@
     </el-dialog>
 
     <el-dialog v-model="depsOpen" :title="depsTitle" width="var(--dialog-lg)" @closed="resetDeps">
+      <div class="libref-stack">
       <el-form :inline="true" @submit.prevent="loadDeps">
         <el-form-item :label="messages.catalog.depEcosystem">
-          <el-input v-model="depEcosystem" clearable @change="loadDeps" class="libref-w-160" />
+          <EcosystemSelect v-model="depEcosystem" :options="depEcosystems" :placeholder="messages.common.allEcosystems" @change="loadDeps" class="libref-w-160" />
         </el-form-item>
       </el-form>
       <LoadingPanel v-if="depsLoading" />
@@ -145,6 +148,7 @@
           <el-table-column prop="source_file" :label="messages.catalog.depSourceFile" show-overflow-tooltip />
         </el-table>
       </template>
+      </div>
     </el-dialog>
 
     <el-dialog v-model="linkStatsOpen" :title="linkStatsTitle" width="var(--dialog-lg)" @closed="resetLinkStats">
@@ -160,11 +164,12 @@
 </template>
 
 <script setup lang="ts">
-import { ElButton, ElCheckbox, ElDialog, ElDropdown, ElDropdownItem, ElDropdownMenu, ElForm, ElFormItem, ElInput, ElTable, ElTableColumn, ElTag } from 'element-plus';
+import { ElButton, ElCheckbox, ElDialog, ElDropdown, ElDropdownItem, ElDropdownMenu, ElForm, ElFormItem, ElTable, ElTableColumn, ElTag } from 'element-plus';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';
 import type { DependencyRow, LibraryRow, PageRow, TopLink, VersionRow } from '../api/types';
+import EcosystemSelect from '../components/common/EcosystemSelect.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import ErrorState from '../components/common/ErrorState.vue';
 import LoadingPanel from '../components/common/LoadingPanel.vue';
@@ -173,6 +178,7 @@ import PageHeader from '../components/common/PageHeader.vue';
 import RowTable from '../components/common/RowTable.vue';
 import { messages } from '../i18n';
 import { notifyError } from '../stores/notify';
+import { ecosystemOptions } from '../stores/catalog';
 import { scopeStore, setLibrary } from '../stores/scope';
 import { readString, useQuerySync } from '../utils/query';
 
@@ -180,7 +186,14 @@ const route = useRoute();
 const router = useRouter();
 const { sync } = useQuerySync();
 const ecosystem = ref(readString(route.query.ecosystem));
-const libraries = ref<LibraryRow[]>([]);
+// The backend library list ignores the ecosystem parameter, so the filter
+// runs over the full list client-side: options stay stable while filtering,
+// and changing the selection needs no refetch.
+const allLibraries = ref<LibraryRow[]>([]);
+const libraries = computed(() =>
+  ecosystem.value ? allLibraries.value.filter((row) => row.ecosystem === ecosystem.value) : allLibraries.value,
+);
+const catalogEcosystems = computed(() => ecosystemOptions(allLibraries.value));
 const currentVersions = ref<VersionRow[]>([]);
 const expanded = ref('');
 const expandedLibrary = ref<LibraryRow | null>(null);
@@ -246,15 +259,22 @@ const pagesTitle = computed(() => {
   return messages.value.catalog.pagesOf(lib, ver);
 });
 
+function onEcosystemChange(): void {
+  sync({ ecosystem: ecosystem.value });
+  expanded.value = '';
+  expandedLibrary.value = null;
+  currentVersions.value = [];
+}
+
+const depEcosystems = computed(() => ecosystemOptions(depsRows.value));
+
 async function reload(): Promise<void> {
   sync({ ecosystem: ecosystem.value });
   loading.value = true;
   error.value = '';
   try {
-    const { data } = await api('/catalog', {
-      params: { ecosystem: ecosystem.value || undefined },
-    });
-    if (data.kind === 'libraries') libraries.value = data.items;
+    const { data } = await api('/catalog', {});
+    if (data.kind === 'libraries') allLibraries.value = data.items;
     expanded.value = '';
     expandedLibrary.value = null;
     currentVersions.value = [];
@@ -476,9 +496,6 @@ void reload();
 </script>
 
 <style scoped>
-.libref-version-bar {
-  margin-top: var(--sp-4);
-}
 .libref-prerelease-tag {
   margin-left: var(--sp-1-5);
 }

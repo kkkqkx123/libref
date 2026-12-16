@@ -4,7 +4,6 @@
     type="warning"
     show-icon
     :closable="false"
-    class="libref-degraded"
   >
     <template #title>{{ messages.common.degradedTitle(answerabilityText) }}</template>
     <ul class="libref-note-list">
@@ -36,8 +35,3 @@ const answerabilityText = computed(() => {
 });
 </script>
 
-<style scoped>
-.libref-degraded {
-  margin-bottom: var(--sp-4);
-}
-</style>

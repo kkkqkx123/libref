@@ -3,6 +3,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { defineComponent, h, inject, provide, type InjectionKey } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CatalogView from './CatalogView.vue';
+import EcosystemSelect from '../components/common/EcosystemSelect.vue';
+import { ElSelect } from 'element-plus';
 import { ApiError } from '../api/client';
 import { messages } from '../i18n';
 import { authStore } from '../stores/auth';
@@ -34,10 +36,10 @@ const ElTableStub = defineComponent({
       h(
         'div',
         { class: 'table-stub' },
-        props.data.map((row) =>
+        props.data.map((row, index) =>
           h(
             RowStub,
-            { row, onClick: () => emit('row-click', row) },
+            { row, key: String(row.id ?? index), onClick: () => emit('row-click', row) },
             () => slots.default?.({ row }) ?? [],
           ),
         ),
@@ -150,6 +152,21 @@ beforeEach(() => {
       return Promise.resolve({ data: {}, requestId: 'r1' });
     },
   );
+});
+
+describe('CatalogView ecosystem filter', () => {
+  it('filters libraries by the selected ecosystem without refetching', async () => {
+    const wrapper = await mountView();
+    const callsBefore = apiMock.mock.calls.filter((call) => call[0] === '/catalog').length;
+
+    await wrapper.findComponent(EcosystemSelect).findComponent(ElSelect).setValue('pypi');
+    await flushPromises();
+
+    const rows = wrapper.findAll('.row-stub');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].text()).toContain('pypi');
+    expect(apiMock.mock.calls.filter((call) => call[0] === '/catalog')).toHaveLength(callsBefore);
+  });
 });
 
 describe('CatalogView dependency dialog', () => {

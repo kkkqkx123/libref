@@ -31,6 +31,7 @@ const REQUIRED = [
   '--text-primary',
   '--text-secondary',
   '--text-placeholder',
+  '--text-disabled',
   '--border-default',
   '--border-light',
   '--shadow-card',
@@ -40,7 +41,7 @@ const REQUIRED = [
 // themes, but must be declared once in :root.
 const REQUIRED_LIGHT_ONLY = [
   '--fs-xs', '--fs-sm', '--fs-base', '--fs-lg', '--fs-xl',
-  '--sp-1', '--sp-1-5', '--sp-2', '--sp-3', '--sp-4', '--sp-4-5', '--sp-5', '--sp-10',
+  '--sp-1', '--sp-1-5', '--sp-2', '--sp-3', '--sp-4', '--sp-4-5', '--sp-5', '--sp-6', '--sp-8', '--sp-10',
   '--radius-small', '--radius-base', '--radius-circle', '--radius-none',
   '--lh-tight', '--lh-body', '--lh-relaxed',
   '--fw-regular', '--fw-medium', '--fw-semibold', '--fw-bold',
@@ -56,8 +57,7 @@ const REQUIRED_LIGHT_ONLY = [
   '--opacity-disabled',
   '--size-dot',
   '--z-header', '--z-sidebar', '--z-dialog', '--z-toast',
-  '--breakpoint-sm', '--breakpoint-md', '--breakpoint-lg',
-  '--duration-fast', '--duration-base', '--ease-base', '--transition-base',
+  '--duration-fast', '--ease-base',
   '--focus-ring',
 ];
 
@@ -100,6 +100,21 @@ if (!css.includes('--el-dialog-content-font-size: var(--fs-base)')) {
 }
 if (!css.includes('.el-drawer__title')) {
   throw new Error('Drawer title scale missing in tokens.css');
+}
+if (!css.includes('--el-dialog-padding-primary: var(--sp-4)')) {
+  throw new Error('Element Plus dialog padding mapping missing in tokens.css');
+}
+// Form vertical rhythm is container-owned: the stacked-form gap rule and
+// the inline item spacing must stay in the token file instead of drifting
+// back to framework item margins.
+if (!css.includes('.el-form:not(.el-form--inline)')) {
+  throw new Error('stacked form rhythm missing in tokens.css');
+}
+if (!css.includes('.el-form--inline > .el-form-item')) {
+  throw new Error('inline form item spacing missing in tokens.css');
+}
+if (!css.includes('.libref-stack-lg')) {
+  throw new Error('section stack missing in tokens.css');
 }
 
 const RAW_COLOR = /(#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\([^)]*\))/g;

@@ -40,8 +40,8 @@
       <div class="libref-card">
         <h4>{{ messages.graph.summary }}</h4>
         <KeyValue :entries="summaryEntries" />
-        <p v-if="graph.truncated" class="libref-muted">{{ messages.graph.truncated }}</p>
-        <p v-if="!graph.found" class="libref-muted">{{ messages.graph.notFound }}</p>
+        <p v-if="graph.truncated" class="libref-muted libref-mt-2">{{ messages.graph.truncated }}</p>
+        <p v-if="!graph.found" class="libref-muted libref-mt-2">{{ messages.graph.notFound }}</p>
       </div>
       <div v-if="usageEntries.length > 0" class="libref-card">
         <h4>{{ messages.graph.usage }}</h4>

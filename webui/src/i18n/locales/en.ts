@@ -65,6 +65,7 @@ export const en = {
     all: 'All',
     allLibraries: 'All libraries',
     allVersions: 'All versions',
+    allEcosystems: 'All ecosystems',
     feedback: 'Feedback',
     includePrerelease: 'Include pre-release versions',
     viewSymbol: 'View symbol',
@@ -280,7 +281,6 @@ export const en = {
   },
   catalog: {
     description: 'Indexed libraries and versions, drill down to search and insights',
-    ecosystemPlaceholder: 'e.g. npm',
     empty: 'No libraries indexed yet; start with the ingest wizard',
     library: 'Library',
     versions: 'Versions',

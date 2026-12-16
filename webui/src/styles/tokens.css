@@ -1,7 +1,13 @@
 /* Design tokens: the single source of truth for web styling.
    Element Plus theme variables are mapped from these tokens below; pages and
    components must reference tokens or Element Plus variables, never raw values.
-   scripts/check-design-tokens.mjs locks this file against drift. */
+   scripts/check-design-tokens.mjs locks this file against drift.
+
+   Element Plus overrides: global theme overrides (.el-* selectors restyling
+   Element Plus chrome such as dialog titles or headings) live only in this
+   file. Scoped styles may target Element Plus internals only for view-local
+   deep customization (e.g. sidebar menu items), never to restyle shared
+   chrome. */
 
 :root {
   /* Brand */
@@ -33,6 +39,7 @@
   --text-primary: rgba(0, 0, 0, 0.9);
   --text-secondary: rgba(0, 0, 0, 0.6);
   --text-placeholder: rgba(0, 0, 0, 0.4);
+  --text-disabled: rgba(0, 0, 0, 0.3);
   --border-default: #dcdfe6;
   --border-light: #ebeef5;
 
@@ -58,6 +65,8 @@
   --sp-4: 16px;
   --sp-4-5: 18px;
   --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
   --sp-10: 80px;
 
   /* Line height scale. Body copy references these instead of raw numbers. */
@@ -116,19 +125,14 @@
   --max-h-lg: 20rem;
   --opacity-disabled: 0.6;
 
-  /* Size, stacking, breakpoints, motion and focus. */
+  /* Size, stacking, motion and focus. */
   --size-dot: 8px;
   --z-header: 100;
   --z-sidebar: 90;
   --z-dialog: 200;
   --z-toast: 300;
-  --breakpoint-sm: 640px;
-  --breakpoint-md: 1024px;
-  --breakpoint-lg: 1200px;
   --duration-fast: 0.15s;
-  --duration-base: 0.3s;
   --ease-base: ease;
-  --transition-base: all var(--duration-base) var(--ease-base);
   --focus-ring: 0 0 0 2px var(--brand-light);
 
   /* Element Plus theme mapping */
@@ -144,8 +148,10 @@
   --el-text-color-primary: var(--text-primary);
   --el-text-color-regular: var(--text-secondary);
   --el-text-color-placeholder: var(--text-placeholder);
+  --el-text-color-disabled: var(--text-disabled);
   --el-dialog-title-font-size: var(--fs-lg);
   --el-dialog-content-font-size: var(--fs-base);
+  --el-dialog-padding-primary: var(--sp-4);
 }
 
 .dark {
@@ -171,6 +177,7 @@
   --text-primary: rgba(255, 255, 255, 0.9);
   --text-secondary: rgba(255, 255, 255, 0.6);
   --text-placeholder: rgba(255, 255, 255, 0.4);
+  --text-disabled: rgba(255, 255, 255, 0.3);
   --border-default: #434343;
   --border-light: #303030;
   --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.4);
@@ -178,6 +185,9 @@
 
 /* Shared utilities */
 .libref-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
   padding: var(--sp-5);
   max-width: var(--layout-max);
   margin: 0 auto;
@@ -189,13 +199,20 @@
   border-radius: var(--radius-base);
   box-shadow: var(--shadow-card);
   padding: var(--sp-4);
-  margin-bottom: var(--sp-4);
+}
+
+/* Paragraphs carry no browser-default margin; containers and spacing
+   utilities own every vertical gap around them. */
+p {
+  margin: 0;
 }
 
 .libref-muted {
+  margin: 0;
   color: var(--text-secondary);
   font-size: var(--fs-sm);
   font-weight: var(--fw-regular);
+  line-height: var(--lh-body);
 }
 
 .libref-mono {
@@ -244,6 +261,13 @@
   flex-direction: column;
   gap: var(--sp-2);
 }
+/* Section stack at page rhythm, for groups living inside a block
+   container (tab panes) where no page gap reaches. */
+.libref-stack-lg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
 .libref-stack > h2,
 .libref-stack > h3,
 .libref-stack > h4,
@@ -269,6 +293,48 @@
   font-weight: var(--fw-semibold);
   line-height: var(--lh-tight);
   font-size: var(--fs-base);
+}
+
+/* Form rows take their vertical rhythm from the form container's gap,
+   never from item margins, so a form at a container's edge ends flush
+   with the container padding instead of trailing an extra item margin.
+   Inline forms are a single row; their container owns the gaps around
+   them, and the row only carries the horizontal item spacing. */
+.el-form:not(.el-form--inline) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4-5);
+}
+.el-form .el-form-item {
+  margin-bottom: 0;
+}
+.el-form--inline > .el-form-item {
+  margin-right: var(--sp-8);
+}
+
+/* Suffix icons (select caret/clear, input clear/password) sit on the
+   control's center line everywhere: block-level svg drops the inline
+   baseline gap, and the tight line height keeps the icon box from
+   inheriting body leading. Element Plus chrome overrides live only here. */
+.el-select__suffix,
+.el-input__suffix-inner {
+  align-items: center;
+  justify-content: center;
+}
+.el-select__caret,
+.el-select__clear,
+.el-input__clear,
+.el-input__password {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: var(--lh-tight);
+}
+.el-select__caret svg,
+.el-select__clear svg,
+.el-input__clear svg,
+.el-input__password svg {
+  display: block;
 }
 
 /* Dialog and drawer titles follow the L2 card title scale. */
@@ -334,9 +400,6 @@
   flex-wrap: wrap;
 }
 
-/* Request parameter rows shared by request views. */
-.libref-request-row { margin-bottom: var(--sp-2); }
-
 /* Review and request rows share title, spacing and error type. */
 .libref-review-main { margin-bottom: var(--sp-1); }
 .libref-review-actions { margin-top: var(--sp-2); }
@@ -359,6 +422,7 @@
 
 /* Code and preformatted blocks share surface, border and mono type. */
 .libref-pre {
+  margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
   background: var(--surface-code);
@@ -398,10 +462,18 @@
 .libref-w-320 { width: var(--w-320); }
 .libref-w-420 { width: var(--w-420); }
 
-/* Interactive affordances share brand and surface hover tokens. */
+/* Interactive affordances share brand and surface hover tokens; transitions
+   ride the shared fast duration so hover feedback stays uniform. */
 .libref-header-brand:hover { color: var(--brand-hover); }
 .libref-header-user:hover { color: var(--brand-hover); }
 .libref-evidence-row:hover { background: var(--surface-hover); }
+.libref-header-brand,
+.libref-header-user {
+  transition: color var(--duration-fast) var(--ease-base);
+}
+.libref-evidence-row {
+  transition: background-color var(--duration-fast) var(--ease-base);
+}
 
 /* Keyboard focus stays visible in both themes. */
 :focus-visible {

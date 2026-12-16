@@ -40,7 +40,7 @@
       <div v-if="(result?.suggestions?.length || 0) > 0" class="libref-card">
         <h4>{{ messages.search.suggestions }}</h4>
         <RowTable :rows="result?.suggestions || []" :columns="SUGGESTION_COLUMNS" />
-        <p v-if="result?.suggest_error" class="libref-muted">{{ result.suggest_error }}</p>
+        <p v-if="result?.suggest_error" class="libref-muted libref-mt-2">{{ result.suggest_error }}</p>
       </div>
     </template>
   </div>

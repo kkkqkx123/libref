@@ -6,7 +6,7 @@
         {{ messages.common.retry }}
       </el-button>
     </QuotaNotice>
-    <el-steps :active="step" finish-status="success" class="libref-steps">
+    <el-steps :active="step" finish-status="success">
       <el-step :title="messages.ingest.stepResolve" />
       <el-step :title="messages.ingest.stepProbe" />
       <el-step :title="messages.ingest.stepSubmit" />
@@ -64,7 +64,7 @@
       </div>
       <p v-if="discoverySource" class="libref-muted">{{ discoverySource }}</p>
       <EmptyState v-if="discovered && discovery.length === 0" :description="messages.ingest.discoveryEmpty" />
-      <el-table v-else-if="discovery.length > 0" :data="discovery" size="small" stripe class="libref-w-full">
+      <el-table v-else-if="discovery.length > 0" :data="discovery" size="small" stripe class="libref-w-full libref-mt-2">
         <el-table-column prop="name" :label="messages.common.name" />
         <el-table-column prop="title" :label="messages.catalog.descriptionCol" show-overflow-tooltip />
         <el-table-column prop="url" label="URL" show-overflow-tooltip />
@@ -82,7 +82,7 @@
     <div v-if="step === 1" class="libref-card">
       <h4>{{ messages.ingest.step2 }}</h4>
       <p class="libref-muted">{{ messages.ingest.probeAddress(probeAddress) }}</p>
-      <el-form @submit.prevent="probe">
+      <el-form class="libref-mt-2" @submit.prevent="probe">
         <el-form-item :label="messages.ingest.probeDocSamples">
           <el-input-number v-model="docSampleLimit" :min="1" :max="100" />
         </el-form-item>
@@ -382,9 +382,6 @@ async function submit(): Promise<void> {
 </script>
 
 <style scoped>
-.libref-steps {
-  margin-bottom: var(--sp-4);
-}
 .libref-resolution {
   margin-top: var(--sp-4);
   align-items: flex-start;

@@ -103,7 +103,7 @@
           <KeyValue :entries="metaEntries" />
           <details>
             <summary>{{ messages.requests.rawParams }}</summary>
-            <pre class="libref-pre libref-scroll-lg">{{ detailText }}</pre>
+            <pre class="libref-pre libref-scroll-lg libref-mt-2">{{ detailText }}</pre>
           </details>
         </div>
         <div class="libref-review-actions libref-inline-actions">

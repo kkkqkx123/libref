@@ -54,7 +54,9 @@ body {
   background: var(--surface-bg);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  font-size: var(--fs-base);
   font-weight: var(--fw-regular);
+  line-height: var(--lh-body);
 }
 </style>
 

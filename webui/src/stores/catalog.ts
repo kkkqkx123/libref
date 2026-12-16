@@ -32,6 +32,18 @@ export async function loadVersions(library: string, ecosystem?: string): Promise
   return items;
 }
 
+// Distinct ecosystems present in a library list, sorted for stable option
+// order. Filter dropdowns derive from the data itself so a newly indexed
+// ecosystem (including non-registry scopes) appears without a code change.
+export function ecosystemOptions(rows: ReadonlyArray<{ ecosystem?: string | null }>): string[] {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const eco = row.ecosystem?.trim();
+    if (eco) seen.add(eco);
+  }
+  return [...seen].sort();
+}
+
 export function invalidateCatalog(): void {
   catalogStore.libraries = [];
   catalogStore.versionsByLibrary = {};

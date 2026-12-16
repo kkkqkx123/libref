@@ -65,6 +65,7 @@ export const zhCN = {
     all: '全部',
     allLibraries: '全部文库',
     allVersions: '全部版本',
+    allEcosystems: '全部生态',
     feedback: '反馈',
     includePrerelease: '包含预发布版本',
     viewSymbol: '看符号',
@@ -282,7 +283,6 @@ export const zhCN = {
   },
   catalog: {
     description: '已入库的文库与版本，入口可下钻到搜索与洞察',
-    ecosystemPlaceholder: '如 npm',
     empty: '尚未入库任何文库，先走入库向导',
     library: '文库',
     versions: '版本数',

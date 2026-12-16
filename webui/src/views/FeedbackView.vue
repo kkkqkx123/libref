@@ -68,7 +68,7 @@
             {{ messages.feedback.resolve }}
           </el-button>
         </div>
-        <p>{{ item.body }}</p>
+        <p class="libref-mt-2">{{ item.body }}</p>
       </div>
     </template>
   </div>

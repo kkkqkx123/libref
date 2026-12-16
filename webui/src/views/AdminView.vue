@@ -9,6 +9,7 @@
 
     <el-tabs v-model="tab">
       <el-tab-pane v-if="canKeys"  :label="messages.admin.keysTab" name="keys">
+        <div class="libref-stack-lg">
         <el-form :inline="true" @submit.prevent="reloadTenantScoped">
           <el-form-item :label="messages.admin.tenant">
             <el-input v-model="tenantFilter" clearable @change="reloadTenantScoped" class="libref-w-200" />
@@ -46,15 +47,16 @@
           v-if="newKey"
           type="success"
           :closable="false"
-          class="libref-new-key"
         >
           <template #title>{{ messages.admin.newKeyTitle }}</template>
           <span class="libref-mono">{{ newKey }}</span>
           <el-button link type="primary" size="small" @click="copyKey">{{ messages.common.copy }}</el-button>
         </el-alert>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane v-if="canKeys" :label="messages.admin.principalsTab" name="principals">
+        <div class="libref-stack-lg">
         <el-form :inline="true" @submit.prevent="reloadTenantScoped">
           <el-form-item :label="messages.admin.tenant">
             <el-input v-model="tenantFilter" clearable @change="reloadTenantScoped" class="libref-w-200" />
@@ -64,7 +66,6 @@
           v-if="conflictCount > 0"
           type="warning"
           :closable="false"
-          class="libref-separation-note"
         >
           <template #title>{{ messages.admin.separationHint(conflictCount) }}</template>
         </el-alert>
@@ -111,6 +112,7 @@
             </template>
           </el-table-column>
         </el-table>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane v-if="canConfig" :label="messages.admin.quotaTab" name="quota">
@@ -146,6 +148,7 @@
       </el-tab-pane>
 
       <el-tab-pane v-if="canConfig"  :label="messages.common.status" name="status">
+        <div class="libref-stack-lg">
         <div class="libref-card">
           <h4>{{ messages.admin.readiness }}</h4>
           <LoadingPanel v-if="readyLoading" :rows="2" />
@@ -155,6 +158,7 @@
           <h4>{{ messages.admin.metrics }}</h4>
           <LoadingPanel v-if="metricsLoading" :rows="2" />
           <KeyValue v-else :entries="metricEntries" />
+        </div>
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -511,14 +515,8 @@ void loadKeys();
 </script>
 
 <style scoped>
-.libref-new-key {
-  margin-top: var(--sp-3);
-}
 .libref-role-tag {
   margin-right: var(--sp-1);
-}
-.libref-separation-note {
-  margin-bottom: var(--sp-3);
 }
 .libref-separation-ok {
   color: var(--text-secondary);

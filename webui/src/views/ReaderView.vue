@@ -2,6 +2,7 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.reader" :description="messages.reader.description" />
     <div class="libref-card">
+      <div class="libref-stack">
       <el-form :inline="true" @submit.prevent="load">
         <el-form-item :label="messages.reader.address">
           <el-input v-model="url" placeholder="https://…" class="libref-w-320"/>
@@ -27,6 +28,7 @@
         </el-form-item>
       </el-form>
       <ScopeFilter />
+      </div>
     </div>
     <LoadingPanel v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="load" />
@@ -47,7 +49,7 @@
       </div>
     </EmptyState>
     <template v-else-if="page">
-      <div v-if="mode === 'window'" class="libref-reader-nav libref-filter-bar">
+      <div v-if="mode === 'window'" class="libref-filter-bar">
         <el-button size="small" :disabled="previousOrder === null" @click="jump(previousOrder)">
           {{ messages.reader.previousWindow }}
         </el-button>
@@ -58,7 +60,7 @@
       <div class="libref-card">
         <h3>{{ page.title || page.url }}</h3>
         <p class="libref-muted">{{ page.library }} {{ page.version }} {{ page.path }}</p>
-        <pre class="libref-pre">{{ page.content }}</pre>
+        <pre class="libref-pre libref-mt-2">{{ page.content }}</pre>
       </div>
       <div v-if="docInsightEntries.length > 0" class="libref-card">
         <h4>{{ messages.reader.docFeatures }}</h4>
@@ -337,9 +339,6 @@ if (url.value) void load();
 </script>
 
 <style scoped>
-.libref-reader-nav {
-  margin-bottom: var(--sp-3);
-}
 .libref-reader-missing {
   align-items: center;
 }

@@ -20,7 +20,6 @@ defineProps<{ title: string; description?: string }>();
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--sp-4);
-  margin-bottom: var(--sp-4);
 }
 .libref-page-actions {
   flex-shrink: 0;

@@ -132,7 +132,8 @@
         </el-form>
       </div>
       <EmptyState v-if="items.length === 0" :description="messages.requests.empty" />
-      <div v-for="item in items" :key="item.id" class="libref-card libref-request-row">
+      <div v-if="items.length > 0" class="libref-stack-sm">
+      <div v-for="item in items" :key="item.id" class="libref-card">
         <div class="libref-review-main libref-meta-row">
           <StatusBadge :status="item.status" />
           <span class="libref-mono">#{{ item.id }}</span>
@@ -153,6 +154,7 @@
           <el-button size="small" @click="openDetail(item)">{{ messages.requests.detail }}</el-button>
           <el-button size="small" @click="reapply(item)">{{ messages.requests.reapply }}</el-button>
         </div>
+      </div>
       </div>
     </template>
     <el-dialog v-model="detailOpen" :title="messages.requests.detailTitle" width="var(--dialog-xl)">

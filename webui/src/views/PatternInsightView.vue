@@ -8,7 +8,7 @@
         <KeyValue :entries="healthEntries" />
       </div>
       <p v-else class="libref-muted">{{ messages.patternInsight.healthUnavailable }}</p>
-      <el-button size="small" @click="toggleDiagnostics">
+      <el-button size="small" class="libref-mt-2" @click="toggleDiagnostics">
         {{ diagnosticsOpen ? messages.patternInsight.hideDiagnostics : messages.patternInsight.showDiagnostics }}
       </el-button>
       <LoadingPanel v-if="diagnosticsLoading" :rows="2" />

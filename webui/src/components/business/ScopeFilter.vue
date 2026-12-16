@@ -18,6 +18,7 @@
     <el-form-item :label="messages.common.version">
       <el-select
         v-model="scopeStore.version"
+        filterable
         clearable
         :placeholder="messages.common.allVersions" class="libref-w-160">
         <el-option
@@ -29,7 +30,7 @@
       </el-select>
     </el-form-item>
     <el-form-item :label="messages.common.ecosystem">
-      <el-input v-model="scopeStore.ecosystem" clearable placeholder="npm" class="libref-w-140"/>
+      <EcosystemSelect v-model="scopeStore.ecosystem" :options="ecosystems" :placeholder="messages.common.allEcosystems" class="libref-w-140"/>
     </el-form-item>
     <el-form-item v-if="showProfile" :label="messages.common.profile">
       <el-input v-model="scopeStore.profile" clearable placeholder="usage" class="libref-w-140" />
@@ -53,9 +54,10 @@
 <script setup lang="ts">
 import { ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElRadioButton, ElRadioGroup, ElSelect } from 'element-plus';
 import { computed, onMounted, watch } from 'vue';
+import EcosystemSelect from '../common/EcosystemSelect.vue';
 import { api } from '../../api/client';
 import type { VersionRow } from '../../api/types';
-import { catalogStore } from '../../stores/catalog';
+import { catalogStore, ecosystemOptions } from '../../stores/catalog';
 import { notifyError } from '../../stores/notify';
 import { RESULT_LIMIT_MAX, RESULT_LIMIT_MIN, scopeStore, setLibrary } from '../../stores/scope';
 import { messages } from '../../i18n';
@@ -66,6 +68,7 @@ withDefaults(
 );
 
 const libraries = computed(() => catalogStore.libraries);
+const ecosystems = computed(() => ecosystemOptions(catalogStore.libraries));
 const versions = computed<VersionRow[]>(() => catalogStore.versionsByLibrary[scopeStore.library] || []);
 
 async function ensureLibraries(): Promise<void> {
@@ -96,6 +99,11 @@ async function ensureVersions(): Promise<void> {
 
 function onLibraryChange(): void {
   setLibrary(scopeStore.library);
+  // The library option already carries its ecosystem; selecting a library
+  // pins the ecosystem filter to it so the two controls cannot contradict
+  // each other. Clearing the library leaves the ecosystem filter untouched.
+  const match = catalogStore.libraries.find((row) => row.name === scopeStore.library);
+  if (match?.ecosystem) scopeStore.ecosystem = match.ecosystem;
   void ensureVersions();
 }
 

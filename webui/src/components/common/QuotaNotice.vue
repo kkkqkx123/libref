@@ -1,5 +1,5 @@
 <template>
-  <el-alert type="warning" show-icon :closable="false" class="libref-quota">
+  <el-alert type="warning" show-icon :closable="false">
     <template #title>{{ messages.common.quotaTitle }}</template>
     <p class="libref-quota-hint">{{ hint }}</p>
     <slot />
@@ -27,9 +27,6 @@ const hint = computed(() =>
 </script>
 
 <style scoped>
-.libref-quota {
-  margin-bottom: var(--sp-4);
-}
 .libref-quota-hint {
   margin: var(--sp-1) 0 var(--sp-2);
 }
