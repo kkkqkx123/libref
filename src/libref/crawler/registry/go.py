@@ -123,10 +123,19 @@ _NON_MODULE_PATHS = frozenset(
 )
 
 
-def go_search_url(query: str) -> str:
+def go_search_url(query: str, base: str = PKG_GO_DEV_SEARCH_URL) -> str:
     from urllib.parse import urlencode
 
-    return f"{PKG_GO_DEV_SEARCH_URL}?{urlencode({'q': query.strip()})}"
+    return f"{base.rstrip('/')}?{urlencode({'q': query.strip()})}"
+
+
+def go_search_url_for(settings, query: str) -> str:
+    """Search address from settings so an explicit search base applies; falls back to the built-in search page."""
+    from libref.crawler.registry import registry_search_base_for
+
+    return go_search_url(
+        query, base=registry_search_base_for("go", settings, PKG_GO_DEV_SEARCH_URL)
+    )
 
 
 def parse_go_search_html(html: str, *, limit: int = 20) -> list[dict[str, Any]]:

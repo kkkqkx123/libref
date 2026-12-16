@@ -11,11 +11,19 @@ from urllib.parse import urlencode
 
 from libref.crawler.registry import is_repo_host_url, sanitize_http_url
 
-GITHUB_SEARCH_URL = "https://api.github.com/search/repositories"
+
+def github_search_url(
+    query: str, per_page: int, base: str = "https://api.github.com"
+) -> str:
+    return f"{base.rstrip('/')}/search/repositories?{urlencode({'q': query.strip(), 'per_page': max(1, min(per_page, 100))})}"
 
 
-def github_search_url(query: str, per_page: int) -> str:
-    return f"{GITHUB_SEARCH_URL}?{urlencode({'q': query.strip(), 'per_page': max(1, min(per_page, 100))})}"
+def github_search_url_for(settings, query: str, per_page: int) -> str:
+    """Search address from settings so a self-hosted hosting API base applies."""
+    from libref.config import setting_or_default
+
+    base = str(setting_or_default(settings, "github_api_base") or "").strip()
+    return github_search_url(query, per_page, base=base or "https://api.github.com")
 
 
 def github_search_headers(token: str | None) -> dict[str, str]:

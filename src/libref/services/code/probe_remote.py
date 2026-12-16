@@ -242,8 +242,13 @@ async def _hosting_census(
             token = setting_or_default(settings, "discovery_github_token")
             if token:
                 headers["Authorization"] = f"Bearer {token}"
+            github_base = str(
+                setting_or_default(settings, "github_api_base") or ""
+            ).strip()
             async with httpx.AsyncClient(
-                base_url="https://api.github.com", timeout=timeout, headers=headers
+                base_url=github_base or "https://api.github.com",
+                timeout=timeout,
+                headers=headers,
             ) as client:
                 return await _github_census(
                     client,

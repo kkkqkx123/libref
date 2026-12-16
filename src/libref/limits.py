@@ -24,6 +24,21 @@ INSIGHT_ROWS = 500
 PER_FILE_ROWS = 20
 """Occurrences an insight view may read from one file."""
 
+SEARCH_DEFAULT = 8
+"""Rows a retrieval call returns unless the caller asks otherwise."""
+
+DISCOVERY_DEFAULT = 10
+"""Candidates a discovery call returns unless the caller asks otherwise."""
+
+ANSWER_DEFAULT = 5
+"""Passages an answer call assembles unless the caller asks otherwise."""
+
+LISTING_DEFAULT = 50
+"""Records a listing call returns unless the caller asks otherwise."""
+
+JOB_LIST_DEFAULT = 20
+"""Jobs a job listing returns unless the caller asks otherwise."""
+
 
 def require_limit(
     value: int | None, *, high: int, low: int = 1, name: str = "limit"

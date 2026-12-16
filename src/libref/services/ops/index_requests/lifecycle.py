@@ -296,10 +296,18 @@ class Lifecycle:
         principal: Principal | None,
         *,
         tenant_id: str | None = None,
-        timeout: float = 300.0,
-        poll: float = 0.1,
+        timeout: float | None = None,
+        poll: float | None = None,
     ) -> dict[str, Any]:
         """Bounded wait: return the current request on timeout, never block forever."""
+        from libref.config import setting_or_default
+
+        if timeout is None:
+            timeout = float(
+                setting_or_default(self._settings, "job_wait_timeout_seconds")
+            )
+        if poll is None:
+            poll = float(setting_or_default(self._settings, "job_wait_poll_seconds"))
         item = self.get(request_id, principal, tenant_id=tenant_id)
         deadline = time.monotonic() + max(0.0, float(timeout))
         if item["job_id"] is None:

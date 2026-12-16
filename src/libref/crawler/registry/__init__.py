@@ -19,6 +19,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from libref.config_defaults import DEFAULT_REGISTRY_BASES
+from libref.crawler.http import RETRY_BASE_SECONDS, RETRY_CAP_SECONDS
 
 SUPPORTED_ECOSYSTEMS = ("pypi", "npm", "maven", "go", "crates", "nuget")
 
@@ -188,6 +189,16 @@ def registry_base_for(ecosystem: str, settings) -> str:
     if eco in preset:
         return str(preset[eco]).rstrip("/")
     return str(DEFAULT_REGISTRY_BASES[eco]).rstrip("/")
+
+
+def registry_search_base_for(ecosystem: str, settings, builtin: str) -> str:
+    """Resolve a search endpoint: an explicit registry_search_bases entry wins, else the provider's built-in address."""
+    from libref.config import setting_or_default
+
+    eco = canonical_ecosystem(ecosystem) or ecosystem.strip().lower()
+    bases = dict(setting_or_default(settings, "registry_search_bases") or {})
+    hit = str(bases.get(eco, "") or "").strip()
+    return hit.rstrip("/") if hit else builtin.rstrip("/")
 
 
 def _is_private_host(host: str) -> bool:
@@ -360,20 +371,35 @@ def best_effort_stable(
 
 
 async def _get_json(
-    client: httpx.AsyncClient, url: str, *, retries: int = 3
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    retries: int = 3,
+    base: float = RETRY_BASE_SECONDS,
+    cap: float = RETRY_CAP_SECONDS,
 ) -> httpx.Response:
     from libref.crawler.http import resilient_get
 
     try:
         return await resilient_get(
-            client, url, headers={"Accept": "application/json"}, retries=retries
+            client,
+            url,
+            headers={"Accept": "application/json"},
+            retries=retries,
+            base=base,
+            cap=cap,
         )
     except httpx.HTTPError as exc:
         raise RegistryError("retryable", f"registry unreachable: {exc}") from None
 
 
 async def _get_text(
-    client: httpx.AsyncClient, url: str, *, retries: int = 3
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    retries: int = 3,
+    base: float = RETRY_BASE_SECONDS,
+    cap: float = RETRY_CAP_SECONDS,
 ) -> httpx.Response:
     from libref.crawler.http import resilient_get
 
@@ -383,6 +409,8 @@ async def _get_text(
             url,
             headers={"Accept": "text/xml, application/xml, */*"},
             retries=retries,
+            base=base,
+            cap=cap,
         )
     except httpx.HTTPError as exc:
         raise RegistryError("retryable", f"registry unreachable: {exc}") from None
@@ -403,11 +431,18 @@ async def fetch_snapshot(
     if not name:
         raise ValueError("empty package name")
     allow_private = bool(settings.registry_allow_private)
+    from libref.config import setting_or_default
+
+    retry_kwargs = {
+        "retries": int(setting_or_default(settings, "fetch_max_retries")),
+        "base": float(setting_or_default(settings, "http_retry_base_seconds")),
+        "cap": float(setting_or_default(settings, "http_retry_cap_seconds")),
+    }
     if eco == "pypi":
         from libref.crawler.registry.pypi import parse_pypi_payload, pypi_snapshot_url
 
         base = registry_base_for(eco, settings)
-        resp = await _get_json(client, pypi_snapshot_url(base, name))
+        resp = await _get_json(client, pypi_snapshot_url(base, name), **retry_kwargs)
         if resp.status_code == 404:
             raise RegistryError("not_found", f"package not found: pypi:{name}")
         if resp.status_code >= 400:
@@ -424,7 +459,7 @@ async def fetch_snapshot(
         from libref.crawler.registry.npm import npm_snapshot_url, parse_npm_payload
 
         base = registry_base_for(eco, settings)
-        resp = await _get_json(client, npm_snapshot_url(base, name))
+        resp = await _get_json(client, npm_snapshot_url(base, name), **retry_kwargs)
         if resp.status_code == 404:
             raise RegistryError("not_found", f"package not found: npm:{name}")
         if resp.status_code >= 400:
@@ -448,14 +483,14 @@ async def fetch_snapshot(
         )
 
         base = registry_base_for(eco, settings)
-        latest_resp = await _get_json(client, go_latest_url(base, name))
+        latest_resp = await _get_json(client, go_latest_url(base, name), **retry_kwargs)
         if latest_resp.status_code in (404, 410):
             raise RegistryError("not_found", f"package not found: go:{name}")
         if latest_resp.status_code >= 400:
             raise RegistryError("retryable", f"registry HTTP {latest_resp.status_code}")
         latest_payload = latest_resp.json()
         stable = parse_go_latest(latest_payload)
-        list_resp = await _get_text(client, go_list_url(base, name))
+        list_resp = await _get_text(client, go_list_url(base, name), **retry_kwargs)
         versions = parse_go_list(list_resp.text) if list_resp.status_code < 400 else []
         if stable is not None and stable not in versions:
             versions.append(stable)
@@ -478,7 +513,7 @@ async def fetch_snapshot(
         )
 
         base = registry_base_for(eco, settings)
-        resp = await _get_json(client, crates_snapshot_url(base, name))
+        resp = await _get_json(client, crates_snapshot_url(base, name), **retry_kwargs)
         if resp.status_code == 404:
             raise RegistryError("not_found", f"package not found: crates:{name}")
         if resp.status_code >= 400:
@@ -503,7 +538,7 @@ async def fetch_snapshot(
         )
 
         base = registry_base_for(eco, settings)
-        resp = await _get_json(client, nuget_snapshot_url(base, name))
+        resp = await _get_json(client, nuget_snapshot_url(base, name), **retry_kwargs)
         if resp.status_code == 404:
             raise RegistryError("not_found", f"package not found: nuget:{name}")
         if resp.status_code >= 400:
@@ -513,7 +548,7 @@ async def fetch_snapshot(
             payload, allow_private=allow_private
         )
         for page_url in nuget_page_urls(payload):
-            page_resp = await _get_json(client, page_url)
+            page_resp = await _get_json(client, page_url, **retry_kwargs)
             if page_resp.status_code >= 400:
                 continue
             page_versions, page_home = parse_nuget_registration(
@@ -533,7 +568,9 @@ async def fetch_snapshot(
         repo_url = nuget_repo_from_project_url(homepage, allow_private=allow_private)
         if stable is not None and base.rstrip("/") == DEFAULT_REGISTRY_BASES["nuget"]:
             try:
-                nuspec_resp = await _get_text(client, nuget_nuspec_url(name, stable))
+                nuspec_resp = await _get_text(
+                    client, nuget_nuspec_url(name, stable), **retry_kwargs
+                )
             except Exception:  # noqa: BLE001 — auxiliary repository lookup never blocks resolution
                 nuspec_resp = None
             if nuspec_resp is not None and nuspec_resp.status_code < 400:
@@ -553,7 +590,9 @@ async def fetch_snapshot(
 
         base = registry_base_for(eco, settings)
         group, artifact = split_maven_name(name)
-        meta_resp = await _get_text(client, maven_metadata_url(base, group, artifact))
+        meta_resp = await _get_text(
+            client, maven_metadata_url(base, group, artifact), **retry_kwargs
+        )
         if meta_resp.status_code == 404:
             raise RegistryError("not_found", f"package not found: maven:{name}")
         if meta_resp.status_code >= 400:
@@ -570,7 +609,7 @@ async def fetch_snapshot(
             stable or best_effort_stable(versions, ecosystem=eco) or versions[0]
         )
         pom_resp = await _get_text(
-            client, maven_pom_url(base, group, artifact, pom_version)
+            client, maven_pom_url(base, group, artifact, pom_version), **retry_kwargs
         )
         if pom_resp.status_code >= 400:
             homepage, candidates, repo_url = None, [], None

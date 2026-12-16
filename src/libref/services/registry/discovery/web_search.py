@@ -60,7 +60,7 @@ class WebSearch:
             candidate_name,
             classify_target,
             parse_ddg_html,
-            web_search_url,
+            web_search_url_for,
         )
 
         cached = self._read_cache("web", query)
@@ -85,11 +85,12 @@ class WebSearch:
         try:
             resp = await resilient_get(
                 client,
-                web_search_url(query, topn),
+                web_search_url_for(self._settings, query, topn),
                 headers={
                     "Accept": "text/html, */*",
                     "User-Agent": WEB_SEARCH_USER_AGENT,
                 },
+                **self._retry_kwargs(),
             )
         except httpx.HTTPError as exc:
             raise RegistryError("retryable", f"web search unreachable: {exc}") from None

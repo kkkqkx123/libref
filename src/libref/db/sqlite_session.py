@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from libref.db.conn import DEFAULT_BUSY_TIMEOUT_MS, DEFAULT_CACHE_KIB
 from libref.db.contract import (
     TENANT_EXEMPT_TABLES,
     Cursor,
@@ -50,8 +51,8 @@ class SqliteSession:
         path: str | Path,
         *,
         check_same_thread: bool = True,
-        busy_timeout_ms: int = 5000,
-        cache_kib: int = 64000,
+        busy_timeout_ms: int = DEFAULT_BUSY_TIMEOUT_MS,
+        cache_kib: int = DEFAULT_CACHE_KIB,
     ) -> SqliteSession:
         """Open a database file and apply the PRAGMA set used everywhere."""
         from libref.db.conn import open_db

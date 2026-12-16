@@ -51,6 +51,10 @@ class LibrefSettings(BaseSettings):
     heartbeat_timeout: float = Field(default=600.0, gt=0)
     # Graceful shutdown drain: seconds a serving process waits for running jobs.
     drain_timeout: float = Field(default=30.0, ge=0)
+    # Job worker rhythm: idle poll interval and the bounded settle wait.
+    job_poll_interval_seconds: float = Field(default=0.5, gt=0)
+    job_wait_timeout_seconds: float = Field(default=300.0, ge=0)
+    job_wait_poll_seconds: float = Field(default=0.1, gt=0)
     # SQLite connection tuning, injected into the connection factory by the
     # assembly layer; the db layer itself never reads settings.
     sqlite_busy_timeout_ms: int = Field(default=5000, ge=0)
@@ -72,6 +76,9 @@ class LibrefSettings(BaseSettings):
     fetch_backoff_base_seconds: float = Field(default=0.5, ge=0)
     fetch_backoff_cap_seconds: float = Field(default=8.0, gt=0)
     fetch_delay_cap_seconds: float = Field(default=30.0, ge=0)
+    # Shared short-retry spacing for registry, discovery, seeding and robots fetches.
+    http_retry_base_seconds: float = Field(default=0.05, ge=0)
+    http_retry_cap_seconds: float = Field(default=0.4, gt=0)
     sitemap_max_depth: int = Field(default=3, ge=0)
     seed_cache_cap: int = Field(default=256, ge=1)
     source_max_file_bytes: int = Field(default=1000000, ge=1)
@@ -315,6 +322,8 @@ class LibrefSettings(BaseSettings):
     # Explicit per-ecosystem bases only; empty means no explicit override, so
     # resolution falls through the mirror preset to DEFAULT_REGISTRY_BASES.
     registry_bases: dict[str, str] = Field(default_factory=dict)
+    # Explicit per-ecosystem search endpoints; empty keeps each provider's built-in search address.
+    registry_search_bases: dict[str, str] = Field(default_factory=dict)
     registry_overrides_file: Path | None = None
     registry_override_ttl_days: float = Field(default=180.0, ge=0)
     # Library discovery config: fuzzy name search across registries; ranking is deterministic, no model involved.
@@ -324,6 +333,8 @@ class LibrefSettings(BaseSettings):
     discovery_cache_ttl_days: float = Field(default=1.0, ge=0)
     discovery_offline: bool = False
     discovery_github_token: str | None = None
+    github_api_base: str = "https://api.github.com"
+    web_search_url: str = "https://html.duckduckgo.com/html/"
     chat_model: str = "Qwen/Qwen3.5-4B"
     chat_enabled: bool = False
     chat_api_base: str = "https://api.siliconflow.cn/v1"
@@ -361,6 +372,9 @@ class LibrefSettings(BaseSettings):
     # Web exit: loopback-only by default; external exposure requires fronting auth.
     web_host: str = "127.0.0.1"
     web_port: int = Field(default=8001, ge=1, le=65535)
+    web_workers: int = Field(default=1, ge=1)
+    web_access_log: bool = True
+    web_timeout_keepalive_seconds: int = Field(default=5, ge=0)
     # Self-hosted SPA: empty directory keeps pure-API mode; missing index warns only.
     web_spa_enabled: bool = True
     web_spa_dir: str = ""
@@ -368,6 +382,7 @@ class LibrefSettings(BaseSettings):
     render_js_default: bool = False
     render_wait_for: str | None = None
     render_timeout_ms: int = Field(default=15000, gt=0)
+    render_recycle_pages: int = Field(default=50, ge=1)
     seeder_cache_ttl_hours: float = Field(default=0.0, ge=0)
     follow_links_default: bool = False
     retriever_window_radius: int = Field(default=1, ge=0)

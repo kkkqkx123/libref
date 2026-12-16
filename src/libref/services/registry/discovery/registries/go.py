@@ -21,13 +21,14 @@ class GoSearch:
     ) -> list[DiscoveryCandidate]:
         from libref.crawler.http import resilient_get
         from libref.crawler.registry import fetch_snapshot, sanitize_http_url
-        from libref.crawler.registry.go import go_search_url, parse_go_search_html
+        from libref.crawler.registry.go import go_search_url_for, parse_go_search_html
 
         try:
             resp = await resilient_get(
                 client,
-                go_search_url(query),
+                go_search_url_for(self._settings, query),
                 headers={"Accept": "text/html, */*"},
+                **self._retry_kwargs(),
             )
         except httpx.HTTPError as exc:
             fallback = await self._snapshot_candidate(

@@ -43,6 +43,7 @@ from libref.cli.ops_commands import (
     cmd_vectors_optimize,
     cmd_vectors_status,
 )
+from libref.limits import JOB_LIST_DEFAULT, LISTING_DEFAULT
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -157,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     review_sub = p_review.add_subparsers(dest="review_action", required=True)
     review_sub.add_parser("list", help="List pending items").add_argument(
-        "--limit", type=int, default=50
+        "--limit", type=int, default=LISTING_DEFAULT
     )
     for name in ("approve", "conflict", "reopen"):
         review_sub.add_parser(name).add_argument("entity_id", type=int)
@@ -168,7 +169,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_job.add_argument("job_id", type=int, nargs="?", default=None)
     p_job.add_argument("--list", action="store_true", help="List recent jobs")
-    p_job.add_argument("--limit", type=int, default=20)
+    p_job.add_argument("--limit", type=int, default=JOB_LIST_DEFAULT)
     p_job.add_argument("--full", action="store_true", help="Print the full outcome")
     p_job.set_defaults(func=cmd_job_show)
 
@@ -198,7 +199,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="View deletion logs / prune expired records",
         parents=[_config_parent],
     )
-    p_del.add_argument("--limit", type=int, default=50)
+    p_del.add_argument("--limit", type=int, default=LISTING_DEFAULT)
     p_del.add_argument("--full", action="store_true")
     p_del.add_argument("--prune", action="store_true")
     p_del.add_argument("--ttl-days", type=float, default=None)

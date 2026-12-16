@@ -36,10 +36,23 @@ class RateLimiter:
             await asyncio.sleep((1.0 - self._tokens) / self._rate)
 
 
+def _declared_default(name: str):
+    """Resolve a settings-declared default so this leaf keeps no second copy of it."""
+    from libref.config import setting_or_default
+
+    return setting_or_default(None, name)
+
+
 class CircuitBreaker:
     """Break on consecutive failures; success resets the count; after cooldown allow a single probe."""
 
-    def __init__(self, failure_threshold: int = 5, cooldown: float = 30.0) -> None:
+    def __init__(
+        self, failure_threshold: int | None = None, cooldown: float | None = None
+    ) -> None:
+        if failure_threshold is None:
+            failure_threshold = int(_declared_default("llm_circuit_failure_threshold"))
+        if cooldown is None:
+            cooldown = float(_declared_default("llm_circuit_cooldown_seconds"))
         if failure_threshold < 1:
             raise LlmConfigError("breaker threshold must be at least one")
         if cooldown < 0:

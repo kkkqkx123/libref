@@ -59,7 +59,11 @@ def _override_repo_for(eco: str, library: str, settings) -> str | None:
     if overrides_file is None:
         return None
     from libref.crawler.registry import normalize_name, sanitize_http_url
-    from libref.crawler.registry.overrides import ensure_overrides_file, get_override
+    from libref.crawler.registry.overrides import (
+        ensure_overrides_file,
+        get_override,
+        warn_if_override_stale,
+    )
 
     ensure_overrides_file(overrides_file)
     try:
@@ -67,6 +71,9 @@ def _override_repo_for(eco: str, library: str, settings) -> str | None:
     except ValueError:
         return None
     hit = get_override(eco, norm)
+    warn_if_override_stale(
+        hit, float(settings.registry_override_ttl_days), ecosystem=eco, name=norm
+    )
     if hit is None or not hit.get("repo_url"):
         return None
     allow_private = bool(settings.registry_allow_private)

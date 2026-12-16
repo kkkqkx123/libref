@@ -74,9 +74,13 @@ def run_doc_feature_job_sync(
     conn,
     job_id: int,
     *,
-    timeout: float = 300.0,
+    timeout: float | None = None,
 ) -> Job:
     """Drive one derivation job synchronously for the command-line async toggle."""
+    if timeout is None:
+        from libref.config import setting_or_default
+
+        timeout = float(setting_or_default(settings, "job_wait_timeout_seconds"))
 
     async def _drive() -> Job:
         mgr.start_worker(build_doc_feature_runner(settings, conn))

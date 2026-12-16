@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import httpx
@@ -31,7 +31,15 @@ from libref.llm.retry import (
 RerankFn = Callable[[str, list[str], int | None], Awaitable[list[tuple[int, float]]]]
 """Rerank function: query plus document list plus truncate count in, list of (index, score) out, scores descending."""
 
-RERANK_TRUNCATE = 500
+
+def _declared_default(name: str):
+    """Resolve a settings-declared default so this leaf keeps no second copy of it."""
+    from libref.config import setting_or_default
+
+    return setting_or_default(None, name)
+
+
+RERANK_TRUNCATE = int(_declared_default("rerank_truncate"))
 
 
 def truncate_content(text: str, limit: int = RERANK_TRUNCATE) -> str:
@@ -48,9 +56,15 @@ class RerankConfig:
     base: str
     api_key: str
     model: str
-    timeout: float = 30.0
-    retries: int = 3
-    truncate: int = RERANK_TRUNCATE
+    timeout: float = field(
+        default_factory=lambda: float(_declared_default("rerank_timeout"))
+    )
+    retries: int = field(
+        default_factory=lambda: int(_declared_default("llm_max_retries"))
+    )
+    truncate: int = field(
+        default_factory=lambda: int(_declared_default("rerank_truncate"))
+    )
 
     def validate(self) -> None:
         if not self.api_key:
@@ -90,9 +104,9 @@ class RerankClient:
         base: str,
         api_key: str,
         model: str,
-        timeout: float = 30.0,
-        retries: int = 3,
-        truncate: int = RERANK_TRUNCATE,
+        timeout: float | None = None,
+        retries: int | None = None,
+        truncate: int | None = None,
         retry_policy: RetryPolicy | None = None,
         on_retry: Callable[[RetryAttempt], None] | None = None,
         resilience: Resilience | None = None,
@@ -105,6 +119,12 @@ class RerankClient:
             raise LlmConfigError("rerank base is empty")
         if not model:
             raise LlmConfigError("rerank model is empty")
+        if timeout is None:
+            timeout = float(_declared_default("rerank_timeout"))
+        if retries is None:
+            retries = int(_declared_default("llm_max_retries"))
+        if truncate is None:
+            truncate = int(_declared_default("rerank_truncate"))
         self._base = base.rstrip("/")
         self._key = api_key
         self._model = model

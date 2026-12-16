@@ -29,7 +29,15 @@ from libref.llm.retry import (
     parse_retry_after_ms,
 )
 
-EMBED_BATCH = 64
+
+def _declared_default(name: str):
+    """Resolve a settings-declared default so this leaf keeps no second copy of it."""
+    from libref.config import setting_or_default
+
+    return setting_or_default(None, name)
+
+
+EMBED_BATCH = int(_declared_default("embed_batch"))
 
 EmbedFn = Callable[[list[str]], Awaitable[list[list[float]]]]
 """Batch embedding function: list of texts in, list of vectors out, order preserved."""
@@ -94,9 +102,15 @@ class EmbeddingConfig:
     api_key: str
     model: str
     dim: int
-    timeout: float = 30.0
-    batch_size: int = EMBED_BATCH
-    retries: int = 3
+    timeout: float = field(
+        default_factory=lambda: float(_declared_default("embedding_timeout"))
+    )
+    batch_size: int = field(
+        default_factory=lambda: int(_declared_default("embed_batch"))
+    )
+    retries: int = field(
+        default_factory=lambda: int(_declared_default("llm_max_retries"))
+    )
     preprocessor: Preprocessor = field(default_factory=Preprocessor)
 
     def validate(self) -> None:
@@ -143,9 +157,9 @@ class EmbeddingClient:
         api_key: str,
         model: str,
         dim: int,
-        timeout: float = 30.0,
-        batch_size: int = EMBED_BATCH,
-        retries: int = 3,
+        timeout: float | None = None,
+        batch_size: int | None = None,
+        retries: int | None = None,
         retry_policy: RetryPolicy | None = None,
         on_retry: Callable[[RetryAttempt], None] | None = None,
         preprocessor: Preprocessor | None = None,
@@ -161,6 +175,12 @@ class EmbeddingClient:
             raise LlmConfigError("embedding model is empty")
         if dim <= 0:
             raise LlmConfigError("embedding dim must be positive")
+        if timeout is None:
+            timeout = float(_declared_default("embedding_timeout"))
+        if batch_size is None:
+            batch_size = int(_declared_default("embed_batch"))
+        if retries is None:
+            retries = int(_declared_default("llm_max_retries"))
         self._base = base.rstrip("/")
         self._key = api_key
         self._model = model

@@ -6,13 +6,16 @@ import sqlite3
 import threading
 from pathlib import Path
 
+DEFAULT_BUSY_TIMEOUT_MS = 5000
+DEFAULT_CACHE_KIB = 64000
+
 
 def open_db(
     path: str | Path,
     *,
     check_same_thread: bool = True,
-    busy_timeout_ms: int = 5000,
-    cache_kib: int = 64000,
+    busy_timeout_ms: int = DEFAULT_BUSY_TIMEOUT_MS,
+    cache_kib: int = DEFAULT_CACHE_KIB,
 ) -> sqlite3.Connection:
     """Open a connection and set PRAGMAs; the caller is responsible for running migrations afterwards.
 

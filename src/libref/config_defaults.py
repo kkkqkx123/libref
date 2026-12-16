@@ -36,6 +36,9 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "sqlite_cache_kib",
             "instance_id",
             "deployment_id",
+            "job_poll_interval_seconds",
+            "job_wait_timeout_seconds",
+            "job_wait_poll_seconds",
         }
     ),
     "crawler": frozenset(
@@ -45,6 +48,8 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "fetch_backoff_base_seconds",
             "fetch_backoff_cap_seconds",
             "fetch_delay_cap_seconds",
+            "http_retry_base_seconds",
+            "http_retry_cap_seconds",
             "sitemap_max_depth",
             "seed_cache_cap",
             "source_max_file_bytes",
@@ -58,6 +63,7 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "render_js_default",
             "render_wait_for",
             "render_timeout_ms",
+            "render_recycle_pages",
             "seeder_cache_ttl_hours",
             "follow_links_default",
             "ingest_clean_cache_cap",
@@ -240,6 +246,7 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "registry_allow_private",
             "registry_mirror",
             "registry_bases",
+            "registry_search_bases",
             "registry_overrides_file",
             "registry_override_ttl_days",
         }
@@ -251,6 +258,8 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "discovery_cache_ttl_days",
             "discovery_offline",
             "discovery_github_token",
+            "github_api_base",
+            "web_search_url",
         }
     ),
     "chat": frozenset(
@@ -293,7 +302,17 @@ SECTION_FIELDS: dict[str, frozenset[str]] = {
             "quota_external_calls_per_hour",
         }
     ),
-    "web": frozenset({"web_host", "web_port", "web_spa_enabled", "web_spa_dir"}),
+    "web": frozenset(
+        {
+            "web_host",
+            "web_port",
+            "web_spa_enabled",
+            "web_spa_dir",
+            "web_workers",
+            "web_access_log",
+            "web_timeout_keepalive_seconds",
+        }
+    ),
     "retention": frozenset(
         {
             "snapshot_enabled",

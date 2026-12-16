@@ -14,6 +14,9 @@
 # instance_id = "libref-1"
 # deployment_id 是共享向量服务下的部署身份：声明后集合名按它派生，未声明则回落到 instance_id
 # deployment_id = "libref-prod"
+# job_poll_interval_seconds = 0.5
+# job_wait_timeout_seconds = 300.0
+# job_wait_poll_seconds = 0.1
 # SQLite 真源库路径（示例为文件相对路径，实际按本文件所在目录解析）
 db_path = "data/libref.db"
 
@@ -33,6 +36,9 @@ ingest_clean_cache_cap = 512
 render_js_default = false
 # render_wait_for = ".main-content"
 render_timeout_ms = 15000
+# render_recycle_pages = 50
+# http_retry_base_seconds = 0.05
+# http_retry_cap_seconds = 0.4
 seeder_cache_ttl_hours = 0.0
 follow_links_default = false
 # 只读可观测阈值：低于阈值只打限制标记，不丢弃数据
@@ -193,6 +199,8 @@ registry_allow_private = false
 registry_mirror = "default"
 # 显式基址逐键优先于镜像预设；cn 预设见 .env.example 注释
 registry_bases = { pypi = "https://pypi.org/pypi", npm = "https://registry.npmjs.org", maven = "https://repo1.maven.org/maven2", go = "https://proxy.golang.org", crates = "https://crates.io", nuget = "https://api.nuget.org/v3/registration5-gz-semver2" }
+# 独立搜索页地址（maven/nuget/pypi/go）；空则用内置地址，npm 与 crates 由 registry_bases 派生
+# registry_search_bases = {}
 # registry_overrides_file = "overrides.json"
 registry_override_ttl_days = 180.0
 
@@ -203,6 +211,8 @@ discovery_enabled = true
 discovery_topn = 10
 discovery_cache_ttl_days = 1.0
 discovery_offline = false
+# github_api_base = "https://api.github.com"
+# web_search_url = "https://html.duckduckgo.com/html/"
 
 [chat]
 # 问答默认禁用；密钥缺省时回落到嵌入密钥。密钥见 .env，不写此处。
@@ -245,6 +255,9 @@ web_port = 8001
 # The container image sets LIBREF_WEB_SPA_DIR to the bundled frontend dist.
 # web_spa_enabled = true
 # web_spa_dir = "/app/webui/dist"
+# web_workers = 1
+# web_access_log = true
+# web_timeout_keepalive_seconds = 5
 
 [retention]
 # 抓取审计与本地治理：原始快照开关目录配额、仓库目录配额、删除日志保留期

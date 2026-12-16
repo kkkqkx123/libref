@@ -22,6 +22,9 @@
 | sqlite_busy_timeout_ms | 整数（≥0） | 5000 | LIBREF_SQLITE_BUSY_TIMEOUT_MS | SQLite 忙等超时，毫秒 |
 | sqlite_cache_kib | 整数（≥0） | 64000 | LIBREF_SQLITE_CACHE_KIB | SQLite 页缓存，KiB |
 | deployment_id | 字符串 | 空 | LIBREF_DEPLOYMENT_ID | 共享向量服务的部署标识；空时回退到 `instance_id` |
+| job_poll_interval_seconds | 浮点（>0） | 0.5 | LIBREF_JOB_POLL_INTERVAL_SECONDS | 任务工作器空闲轮询间隔，秒，指数退避封顶 2 秒 |
+| job_wait_timeout_seconds | 浮点（≥0） | 300.0 | LIBREF_JOB_WAIT_TIMEOUT_SECONDS | 同步驱动与有界等待的默认超时，秒 |
+| job_wait_poll_seconds | 浮点（>0） | 0.1 | LIBREF_JOB_WAIT_POLL_SECONDS | 等待任务落定的轮询间隔，秒 |
 
 ## 抓取（[crawler]）
 
@@ -33,6 +36,8 @@
 | fetch_backoff_base_seconds | 浮点（≥0） | 0.5 | LIBREF_FETCH_BACKOFF_BASE_SECONDS | 抓取重试退避基线，秒 |
 | fetch_backoff_cap_seconds | 浮点（>0） | 8.0 | LIBREF_FETCH_BACKOFF_CAP_SECONDS | 抓取退避与站点惩罚上限，秒 |
 | fetch_delay_cap_seconds | 浮点（≥0） | 30.0 | LIBREF_FETCH_DELAY_CAP_SECONDS | 单站抓取间隔上限，秒 |
+| http_retry_base_seconds | 浮点（≥0） | 0.05 | LIBREF_HTTP_RETRY_BASE_SECONDS | 注册表、发现、种子与 robots 共享短重试的退避基线，秒 |
+| http_retry_cap_seconds | 浮点（>0） | 0.4 | LIBREF_HTTP_RETRY_CAP_SECONDS | 共享短重试的退避上限，秒 |
 | sitemap_max_depth | 整数（≥0） | 3 | LIBREF_SITEMAP_MAX_DEPTH | 站点地图索引嵌套深度上限 |
 | seed_cache_cap | 整数（≥1） | 256 | LIBREF_SEED_CACHE_CAP | 进程内种子发现缓存条数上限 |
 | source_max_file_bytes | 整数（≥1） | 1000000 | LIBREF_SOURCE_MAX_FILE_BYTES | 源文件体积上限，字节，超限跳过 |
@@ -45,6 +50,7 @@
 | render_js_default | 布尔 | 关 | LIBREF_RENDER_JS_DEFAULT | 疑似渲染页默认回退浏览器 |
 | render_wait_for | 字符串/空 | 空 | LIBREF_RENDER_WAIT_FOR | 浏览器等待的选择器 |
 | render_timeout_ms | 整数（>0） | 15000 | LIBREF_RENDER_TIMEOUT_MS | 浏览器超时，毫秒 |
+| render_recycle_pages | 整数（≥1） | 50 | LIBREF_RENDER_RECYCLE_PAGES | 浏览器渲染页数回收阈值，页 |
 | seeder_cache_ttl_hours | 浮点（≥0） | 0.0 | LIBREF_SEEDER_CACHE_TTL_HOURS | 种子缓存，0 表示禁用 |
 | follow_links_default | 布尔 | 关 | LIBREF_FOLLOW_LINKS_DEFAULT | 默认跟随页内链接 |
 | ingest_clean_cache_cap | 整数（≥1） | 512 | LIBREF_INGEST_CLEAN_CACHE_CAP | 入库清洗缓存上限 |
@@ -235,6 +241,7 @@
 | registry_allow_private | 布尔 | 关 | LIBREF_REGISTRY_ALLOW_PRIVATE | 允许私有包解析 |
 | registry_mirror | 字符串 | default | LIBREF_REGISTRY_MIRROR | 镜像预设 |
 | registry_bases | 字典 | 空（仅显式覆盖） | LIBREF_REGISTRY_BASES | 各生态显式基地址，优先于镜像；内置六生态默认地址为最后回退 |
+| registry_search_bases | 字典 | 空（仅显式覆盖） | LIBREF_REGISTRY_SEARCH_BASES | 各生态独立搜索页地址（maven/nuget/pypi/go），优先于内置搜索地址；npm 与 crates 由解析基址派生 |
 | registry_overrides_file | 路径/空 | 空 | LIBREF_REGISTRY_OVERRIDES_FILE | 外部地址覆盖文件 |
 | registry_override_ttl_days | 浮点（≥0） | 180.0 | LIBREF_REGISTRY_OVERRIDE_TTL_DAYS | 覆盖有效期，天 |
 
@@ -249,6 +256,8 @@
 | discovery_cache_ttl_days | 浮点（≥0） | 1.0 | LIBREF_DISCOVERY_CACHE_TTL_DAYS | 发现缓存有效期，天 |
 | discovery_offline | 布尔 | 关 | LIBREF_DISCOVERY_OFFLINE | 离线模式直接拒绝 |
 | discovery_github_token | 密钥/空 | 空 | LIBREF_DISCOVERY_GITHUB_TOKEN | 代码托管搜索令牌 |
+| github_api_base | 字符串 | https://api.github.com | LIBREF_GITHUB_API_BASE | 托管搜索与探查的接口基址，自托管实例可改 |
+| web_search_url | 字符串 | https://html.duckduckgo.com/html/ | LIBREF_WEB_SEARCH_URL | 网页搜索页面地址，镜像或自托管搜索页可改 |
 
 ## 问答（[chat]）
 
@@ -293,6 +302,9 @@
 | web_port | 整数（1–65535） | 8001 | LIBREF_WEB_PORT | Web 监听端口 |
 | web_spa_enabled | 布尔 | true | LIBREF_WEB_SPA_ENABLED | 是否启用前端外壳与静态资产托管 |
 | web_spa_dir | 路径/空 | 空 | LIBREF_WEB_SPA_DIR | 前端产物目录；镜像默认指向内置 `dist`，缺 `index.html` 时退回纯 API |
+| web_workers | 整数（≥1） | 1 | LIBREF_WEB_WORKERS | 服务进程数；大于 1 当前不支持组合应用对象，会启动即报错，多进程请由反向代理前置多个实例 |
+| web_access_log | 布尔 | 开 | LIBREF_WEB_ACCESS_LOG | 服务框架访问日志开关 |
+| web_timeout_keepalive_seconds | 整数（≥0） | 5 | LIBREF_WEB_TIMEOUT_KEEPALIVE_SECONDS | 连接保活超时，秒 |
 
 未知工具名启动即报错。所有 HTTP 出口共用一套鉴权：enforced 下每请求需 Bearer Key，带 Origin 的浏览器请求还必须命中 `allowed_origins`；健康检查与静态资源除外。开发模式只供本机显式使用，反向代理到回环地址不改变模式。
 

@@ -25,13 +25,17 @@ class NugetSearch:
             is_repo_host_url,
             sanitize_http_url,
         )
-        from libref.crawler.registry.nuget import nuget_search_url, parse_nuget_search
+        from libref.crawler.registry.nuget import (
+            nuget_search_url_for,
+            parse_nuget_search,
+        )
 
         try:
             resp = await resilient_get(
                 client,
-                nuget_search_url(query, 20),
+                nuget_search_url_for(self._settings, query, 20),
                 headers={"Accept": "application/json"},
+                **self._retry_kwargs(),
             )
         except httpx.HTTPError as exc:
             fallback = await self._snapshot_candidate(

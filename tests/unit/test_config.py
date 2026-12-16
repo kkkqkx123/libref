@@ -445,3 +445,197 @@ def test_settings_sources_labels(monkeypatch, tmp_path) -> None:
     assert sources["fetch_concurrency"] == "environment"
     assert sources["request_timeout"] == "config file"
     assert sources["web_port"] == "default"
+
+
+def test_new_operational_knob_defaults(monkeypatch, tmp_path) -> None:
+    _isolated_env(monkeypatch, tmp_path)
+    s = LibrefSettings()
+    assert s.job_poll_interval_seconds == 0.5
+    assert s.job_wait_timeout_seconds == 300.0
+    assert s.job_wait_poll_seconds == 0.1
+    assert s.http_retry_base_seconds == 0.05
+    assert s.http_retry_cap_seconds == 0.4
+    assert s.render_recycle_pages == 50
+    assert s.web_workers == 1
+    assert s.web_access_log is True
+    assert s.web_timeout_keepalive_seconds == 5
+    assert s.registry_search_bases == {}
+    assert s.github_api_base == "https://api.github.com"
+    assert s.web_search_url == "https://html.duckduckgo.com/html/"
+
+
+def test_every_field_is_consumed_outside_config_definitions() -> None:
+    import re
+
+    root = Path(__file__).resolve().parents[2] / "src" / "libref"
+    excluded = {"config.py", "config_defaults.py", "config_loader.py"}
+    corpus = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in root.rglob("*.py")
+        if path.name not in excluded
+    )
+    missing = [
+        name
+        for name in LibrefSettings.model_fields
+        if not re.search(rf"\b{re.escape(name)}\b", corpus)
+    ]
+    assert missing == []
+
+
+def test_example_templates_only_name_declared_fields() -> None:
+    import re
+    import tomllib
+
+    from libref.config_defaults import SECRET_FIELDS
+
+    fields = set(LibrefSettings.model_fields)
+    root = Path(__file__).resolve().parents[2]
+    document = tomllib.loads((root / "libref.example.toml").read_text(encoding="utf-8"))
+    named: set[str] = set()
+    for key, value in document.items():
+        if isinstance(value, dict):
+            named.update(value)
+        else:
+            named.add(key)
+    assert named <= fields
+    assert not (named & SECRET_FIELDS)
+    env_text = (root / ".env.example").read_text(encoding="utf-8")
+    env_names = {name.lower() for name in re.findall(r"LIBREF_([A-Z0-9_]+)", env_text)}
+    client_and_test_channels = {
+        "base_url",
+        "client_api_key",
+        "client_timeout",
+        "run_e2e",
+    }
+    assert env_names - client_and_test_channels <= fields
+
+
+def test_llm_leaf_defaults_follow_declared_settings() -> None:
+    from libref.llm.chat import ChatClient
+    from libref.llm.embeddings import EMBED_BATCH, EmbeddingClient
+    from libref.llm.rerank import RERANK_TRUNCATE, RerankClient
+    from libref.llm.resilience import CircuitBreaker
+    from libref.llm.retry import RetryPolicy
+
+    declared = LibrefSettings.model_fields
+    assert EMBED_BATCH == declared["embed_batch"].default
+    assert RERANK_TRUNCATE == declared["rerank_truncate"].default
+    embed = EmbeddingClient(base="https://b", api_key="k", model="m", dim=2)
+    assert embed._timeout == declared["embedding_timeout"].default
+    assert embed._batch == declared["embed_batch"].default
+    rerank = RerankClient(base="https://b", api_key="k", model="r")
+    assert rerank._timeout == declared["rerank_timeout"].default
+    assert rerank._truncate == declared["rerank_truncate"].default
+    chat = ChatClient(base="https://b", api_key="k", model="m")
+    assert chat._timeout == declared["chat_timeout"].default
+    policy = RetryPolicy()
+    assert policy.max_retries == declared["llm_max_retries"].default
+    assert policy.base_delay == declared["llm_retry_base_delay_seconds"].default
+    breaker = CircuitBreaker()
+    assert breaker._threshold == declared["llm_circuit_failure_threshold"].default
+    assert breaker._cooldown == declared["llm_circuit_cooldown_seconds"].default
+
+
+def test_pure_leaf_structural_defaults_match_settings() -> None:
+    import inspect
+
+    import httpx
+
+    from libref.astminer.repos import iter_source_files
+    from libref.chunking.budget import ChunkBudget
+    from libref.crawler.fetcher import HttpFetcher
+    from libref.crawler.http import RETRY_BASE_SECONDS, RETRY_CAP_SECONDS
+    from libref.crawler.url_seeder import UrlSeeder
+    from libref.mining.cluster import cluster_apis
+    from libref.mining.doc_alignment import DEFAULT_THRESHOLDS
+    from libref.services.infra import jobs as jobs_module
+    from libref.store.snapshots import SnapshotStore
+    from libref.store.vec_store.profile import VectorProfile
+
+    declared = LibrefSettings.model_fields
+
+    def default_of(field: str):
+        info = declared[field]
+        return info.default_factory() if info.default_factory else info.default
+
+    assert RETRY_BASE_SECONDS == default_of("http_retry_base_seconds")
+    assert RETRY_CAP_SECONDS == default_of("http_retry_cap_seconds")
+    fetcher = HttpFetcher(httpx.AsyncClient())
+    assert fetcher._max_retries == default_of("fetch_max_retries")
+    assert fetcher._default_delay == default_of("crawl_delay_default")
+    assert fetcher._backoff_base == default_of("fetch_backoff_base_seconds")
+    assert fetcher._backoff_cap == default_of("fetch_backoff_cap_seconds")
+    assert fetcher._delay_cap == default_of("fetch_delay_cap_seconds")
+    seeder = UrlSeeder(httpx.AsyncClient(), None)
+    assert seeder._max_sitemap_depth == default_of("sitemap_max_depth")
+    assert seeder._seed_cache_cap == default_of("seed_cache_cap")
+    assert inspect.signature(iter_source_files).parameters[
+        "max_file_bytes"
+    ].default == default_of("source_max_file_bytes")
+    assert ChunkBudget(1, 1, 0).reserve_ratio == default_of("chunk_reserve_ratio")
+    profile = VectorProfile()
+    assert profile.hnsw_m == default_of("simvec_hnsw_m")
+    assert profile.hnsw_ef_construct == default_of("simvec_hnsw_ef_construct")
+    assert profile.full_scan_threshold == default_of("simvec_full_scan_threshold")
+    assert profile.ef_search == default_of("simvec_hnsw_ef_search")
+    cluster_defaults = inspect.signature(cluster_apis).parameters
+    assert cluster_defaults["threshold"].default == default_of("cluster_threshold")
+    assert cluster_defaults["min_size"].default == default_of("cluster_min_size")
+    assert cluster_defaults["rescue_min_strength"].default == default_of(
+        "cluster_rescue_min_strength"
+    )
+    assert DEFAULT_THRESHOLDS == {
+        "call": default_of("doc_align_call_min_confidence"),
+        "signature": default_of("doc_align_signature_min_confidence"),
+        "context": default_of("doc_align_context_min_confidence"),
+        "fuzzy": default_of("doc_align_fuzzy_min_confidence"),
+    }
+    assert jobs_module._POLL_INTERVAL == default_of("job_poll_interval_seconds")
+    assert jobs_module._WAIT_TIMEOUT == default_of("job_wait_timeout_seconds")
+    assert jobs_module._WAIT_POLL == default_of("job_wait_poll_seconds")
+    assert jobs_module._STALE_AFTER == default_of("heartbeat_timeout")
+    assert inspect.signature(SnapshotStore.__init__).parameters[
+        "quota_mb"
+    ].default == default_of("snapshot_quota_mb")
+
+
+def test_override_stale_warning_uses_configured_ttl(caplog) -> None:
+    import logging
+
+    from libref.crawler.registry.overrides import warn_if_override_stale
+
+    stale = {"verified_at": "2020-01-01", "repo_url": "https://example.test/r"}
+    with caplog.at_level(logging.WARNING):
+        assert warn_if_override_stale(stale, 180.0, ecosystem="pypi", name="demo")
+    assert "registry override stale" in caplog.text
+    caplog.clear()
+    fresh = {"verified_at": "2999-01-01", "repo_url": "https://example.test/r"}
+    with caplog.at_level(logging.WARNING):
+        assert not warn_if_override_stale(fresh, 180.0, ecosystem="pypi", name="demo")
+    assert "registry override stale" not in caplog.text
+
+
+def test_search_endpoints_follow_explicit_bases(monkeypatch, tmp_path) -> None:
+    _isolated_env(monkeypatch, tmp_path)
+    settings = LibrefSettings(
+        registry_search_bases={"maven": "https://search.example.test/select"},
+        github_api_base="https://ghe.example.test/api/v3",
+        web_search_url="https://search.example.test/html/",
+    )
+    from libref.crawler.github import github_search_url_for
+    from libref.crawler.registry.maven import maven_search_url_for
+    from libref.crawler.registry.nuget import nuget_search_url_for
+    from libref.crawler.websearch import web_search_url_for
+
+    assert maven_search_url_for(settings, "demo", 5).startswith(
+        "https://search.example.test/select?"
+    )
+    assert nuget_search_url_for(settings, "Demo").startswith(
+        "https://azuresearch-usnc.nuget.org/query?"
+    )
+    assert github_search_url_for(settings, "demo", 5).startswith(
+        "https://ghe.example.test/api/v3/search/repositories?"
+    )
+    assert web_search_url_for(settings, "demo").startswith(
+        "https://search.example.test/html?"
+    )

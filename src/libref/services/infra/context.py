@@ -54,8 +54,8 @@ class AppContext:
         session = SqliteSession.open(
             path,
             check_same_thread=check_same_thread,
-            busy_timeout_ms=getattr(self.settings, "sqlite_busy_timeout_ms", 5000),
-            cache_kib=getattr(self.settings, "sqlite_cache_kib", 64000),
+            busy_timeout_ms=self.settings.sqlite_busy_timeout_ms,
+            cache_kib=self.settings.sqlite_cache_kib,
         )
         session.apply_migrations()
         return session
@@ -89,11 +89,9 @@ class AppContext:
             rerank=rerank,
         )
         mining = MiningReadService(conn, self.settings)
-        jobs = JobManager(
-            conn,
-            stale_after=float(self.settings.heartbeat_timeout),
-            instance_id=str(self.settings.instance_id or "libref-1"),
-        )
+        from libref.services.infra.jobs import job_manager_kwargs
+
+        jobs = JobManager(conn, **job_manager_kwargs(self.settings))
         return {
             "search": search,
             "pages": PageService(conn),

@@ -42,10 +42,21 @@ def nuget_package_url(name: str, version: str | None = None) -> str:
     return base
 
 
-def nuget_search_url(query: str, take: int = 20) -> str:
+def nuget_search_url(query: str, take: int = 20, base: str = NUGET_SEARCH_URL) -> str:
     from urllib.parse import urlencode
 
-    return f"{NUGET_SEARCH_URL}?{urlencode({'q': query.strip(), 'take': max(1, min(take, 100))})}"
+    return f"{base.rstrip('/')}?{urlencode({'q': query.strip(), 'take': max(1, min(take, 100))})}"
+
+
+def nuget_search_url_for(settings, query: str, take: int = 20) -> str:
+    """Search address from settings so an explicit search base applies; falls back to the built-in query endpoint."""
+    from libref.crawler.registry import registry_search_base_for
+
+    return nuget_search_url(
+        query,
+        take,
+        base=registry_search_base_for("nuget", settings, NUGET_SEARCH_URL),
+    )
 
 
 def _timeline_entries(payload: dict[str, Any]) -> list[dict[str, Any]]:

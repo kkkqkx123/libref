@@ -22,9 +22,17 @@ WEB_SEARCH_USER_AGENT = (
 )
 
 
-def web_search_url(query: str, per_page: int = 20) -> str:
+def web_search_url(query: str, per_page: int = 20, base: str = WEB_SEARCH_URL) -> str:
     _ = max(1, min(int(per_page), 100))
-    return f"{WEB_SEARCH_URL}?{urlencode({'q': query.strip()})}"
+    return f"{base.rstrip('/')}?{urlencode({'q': query.strip()})}"
+
+
+def web_search_url_for(settings, query: str, per_page: int = 20) -> str:
+    """Search address from settings so a mirror or self-hosted search page applies."""
+    from libref.config import setting_or_default
+
+    base = str(setting_or_default(settings, "web_search_url") or "").strip()
+    return web_search_url(query, per_page, base=base or WEB_SEARCH_URL)
 
 
 def extract_target(href: str | None) -> str | None:

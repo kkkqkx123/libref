@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from libref.limits import (
+    LISTING_DEFAULT,
     LISTING_ROWS,
     require_limit,
 )
@@ -156,7 +157,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
             _close(rc, should_close)
 
     def list_index_requests(
-        status: str | None = None, pending: bool = False, limit: int = 50
+        status: str | None = None, pending: bool = False, limit: int = LISTING_DEFAULT
     ) -> dict[str, Any]:
         """List your own index requests, or the pending queue when allowed."""
         principal = _principal()
@@ -182,7 +183,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         action: Literal["list", "approve", "reject"],
         request_id: int | None = None,
         reason: str | None = None,
-        limit: int = 50,
+        limit: int = LISTING_DEFAULT,
     ) -> dict[str, Any]:
         """List pending index requests, approve one, or reject one with a reason."""
         principal = _principal()

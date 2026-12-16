@@ -8,6 +8,7 @@ from fastapi import Depends, Request
 
 from libref.crawler.registry import RegistryError
 from libref.errors import LibrefError
+from libref.limits import DISCOVERY_DEFAULT, JOB_LIST_DEFAULT
 from libref.web.api import (
     DependencyResponse,
     DiscoveryResponse,
@@ -270,7 +271,7 @@ def register(app, ctx) -> None:
     def jobs(
         request: Request,
         job_id: int | None = None,
-        limit: int = 20,
+        limit: int = JOB_LIST_DEFAULT,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         _need(principal, "read")
@@ -344,7 +345,7 @@ def register(app, ctx) -> None:
     @app.get("/web-search", response_model=DiscoveryResponse)
     async def web_search(
         query: str,
-        limit: int = 10,
+        limit: int = DISCOVERY_DEFAULT,
         _: None = Depends(_read_guard),
     ) -> dict[str, Any]:
         if not query.strip():
@@ -364,7 +365,7 @@ def register(app, ctx) -> None:
     @app.get("/github-search", response_model=DiscoveryResponse)
     async def github_search(
         query: str,
-        limit: int = 10,
+        limit: int = DISCOVERY_DEFAULT,
         _: None = Depends(_read_guard),
     ) -> dict[str, Any]:
         if not query.strip():

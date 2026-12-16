@@ -38,10 +38,19 @@ def split_maven_name(name: str) -> tuple[str, str]:
 MAVEN_SEARCH_URL = "https://search.maven.org/solrsearch/select"
 
 
-def maven_search_url(query: str, rows: int) -> str:
+def maven_search_url(query: str, rows: int, base: str = MAVEN_SEARCH_URL) -> str:
     from urllib.parse import urlencode
 
-    return f"{MAVEN_SEARCH_URL}?{urlencode({'q': query.strip(), 'rows': max(1, rows), 'wt': 'json'})}"
+    return f"{base.rstrip('/')}?{urlencode({'q': query.strip(), 'rows': max(1, rows), 'wt': 'json'})}"
+
+
+def maven_search_url_for(settings, query: str, rows: int) -> str:
+    """Search address from settings so an explicit search base applies; falls back to the built-in Solr endpoint."""
+    from libref.crawler.registry import registry_search_base_for
+
+    return maven_search_url(
+        query, rows, base=registry_search_base_for("maven", settings, MAVEN_SEARCH_URL)
+    )
 
 
 def parse_maven_search(payload: dict[str, Any]) -> list[dict[str, Any]]:

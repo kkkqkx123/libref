@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import Depends, Request
 
+from libref.limits import LISTING_DEFAULT
 from libref.web.api import (
     IndexRequestCreate,
     IndexRequestItem,
@@ -55,7 +56,7 @@ def register(app, ctx) -> None:
     def index_request_list(
         request: Request,
         status: IndexRequestStatus | None = None,
-        limit: int = 50,
+        limit: int = LISTING_DEFAULT,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         _need(principal, "index:request")
@@ -81,7 +82,7 @@ def register(app, ctx) -> None:
     @app.get("/index-requests/pending", response_model=IndexRequestResponse)
     def index_request_pending(
         request: Request,
-        limit: int = 50,
+        limit: int = LISTING_DEFAULT,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         _need(principal, "index:approve")

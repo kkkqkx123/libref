@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import Depends, Query, Request
 
+from libref.limits import LISTING_DEFAULT
 from libref.services.code.mining_read.views import (
     require_api,
     validate_api_insight,
@@ -243,7 +244,7 @@ def register(app, ctx) -> None:
         verdict: str | None = None,
         block_type: str | None = None,
         document_id: int | None = None,
-        limit: int = 50,
+        limit: int = LISTING_DEFAULT,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         params = DocInsightQuery(

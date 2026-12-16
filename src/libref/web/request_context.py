@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from fastapi import Depends, HTTPException, Request
 
-from libref.config import setting_or_default
 from libref.services.infra.auth import (
     PLATFORM_SCOPE,
     require_scopes,
@@ -165,11 +164,10 @@ class WebRequestContext:
         # Fallback single-connection path for tests without context
         from libref.services.docs.doc_insight import DocInsightService
         from libref.services.graph_query import GraphQueryService
+        from libref.services.infra.jobs import job_manager_kwargs
         from libref.services.ops.index_requests import IndexRequestService
 
-        jobs = JobManager(
-            conn, stale_after=float(setting_or_default(est, "heartbeat_timeout"))
-        )
+        jobs = JobManager(conn, **job_manager_kwargs(est))
         fb = {
             "search": svc,
             "pages": pages,

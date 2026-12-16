@@ -7,7 +7,10 @@ from typing import Any, Literal
 from libref.crawler.registry import RegistryError
 from libref.debug import DebugCollector
 from libref.limits import (
+    ANSWER_DEFAULT,
     ANSWER_MATERIALS,
+    DISCOVERY_DEFAULT,
+    SEARCH_DEFAULT,
     SEARCH_RESULTS,
     require_limit,
 )
@@ -39,7 +42,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
-        limit: int = 8,
+        limit: int = SEARCH_DEFAULT,
         preset: Literal["precise", "balanced", "thorough"] = "balanced",
         suggest: bool = False,
         include_prerelease: bool = False,
@@ -101,7 +104,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
     async def library_search(
         query: str,
         ecosystem: str | None = None,
-        limit: int = 10,
+        limit: int = DISCOVERY_DEFAULT,
         include_prerelease: bool = False,
     ) -> dict[str, Any]:
         """Fuzzy discovery across registries (pypi/npm/maven/go/crates/nuget; language aliases accepted)."""
@@ -119,7 +122,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
 
     async def web_search(
         query: str,
-        limit: int = 10,
+        limit: int = DISCOVERY_DEFAULT,
     ) -> dict[str, Any]:
         """Explicit web search for library docs or repos; results are unverified, confirm before use."""
         if not query.strip():
@@ -132,7 +135,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
 
     async def github_search(
         query: str,
-        limit: int = 10,
+        limit: int = DISCOVERY_DEFAULT,
     ) -> dict[str, Any]:
         """Explicit hosted search for repos; results are unverified, confirm before use."""
         if not query.strip():
@@ -148,7 +151,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
-        limit: int = 5,
+        limit: int = ANSWER_DEFAULT,
         preset: Literal["precise", "balanced", "thorough"] = "balanced",
     ) -> dict[str, Any]:
         """Preset retrieval plus grounded generation, with clear failure reasons."""

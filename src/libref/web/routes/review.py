@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from fastapi import Depends, Request
 
+from libref.limits import LISTING_DEFAULT
 from libref.web.api import (
     OkResponse,
     ReviewAction,
@@ -30,7 +31,7 @@ def register(app, ctx) -> None:
     def review_list(
         request: Request,
         action: Literal["list"] = "list",
-        limit: int = 50,
+        limit: int = LISTING_DEFAULT,
         principal=Depends(_guard),
     ) -> dict[str, Any]:
         _need(principal, "review:read")

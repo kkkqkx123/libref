@@ -98,10 +98,19 @@ def pypi_snapshot_url(base: str, name: str) -> str:
 PYPI_SEARCH_URL = "https://pypi.org/search"
 
 
-def pypi_search_url(query: str) -> str:
+def pypi_search_url(query: str, base: str = PYPI_SEARCH_URL) -> str:
     from urllib.parse import urlencode
 
-    return f"{PYPI_SEARCH_URL}?{urlencode({'q': query.strip()})}"
+    return f"{base.rstrip('/')}?{urlencode({'q': query.strip()})}"
+
+
+def pypi_search_url_for(settings, query: str) -> str:
+    """Search address from settings so an explicit search base applies; falls back to the built-in search page."""
+    from libref.crawler.registry import registry_search_base_for
+
+    return pypi_search_url(
+        query, base=registry_search_base_for("pypi", settings, PYPI_SEARCH_URL)
+    )
 
 
 def parse_pypi_search_html(html: str, *, limit: int = 20) -> list[dict[str, str]]:

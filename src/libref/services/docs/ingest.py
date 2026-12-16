@@ -417,6 +417,8 @@ class IngestService:
                     ttl_days=self._settings.robots_cache_ttl_days,
                     user_agent=self._settings.user_agent,
                     max_retries=self._settings.fetch_max_retries,
+                    retry_base_seconds=self._settings.http_retry_base_seconds,
+                    retry_cap_seconds=self._settings.http_retry_cap_seconds,
                 )
                 seeder = UrlSeeder(
                     client,
@@ -424,6 +426,8 @@ class IngestService:
                     cache_ttl_hours=self._settings.seeder_cache_ttl_hours,
                     max_sitemap_depth=self._settings.sitemap_max_depth,
                     seed_cache_cap=self._settings.seed_cache_cap,
+                    retry_base_seconds=self._settings.http_retry_base_seconds,
+                    retry_cap_seconds=self._settings.http_retry_cap_seconds,
                 )
                 fetcher = HttpFetcher(
                     client,

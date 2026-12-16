@@ -131,6 +131,24 @@ def is_override_stale(
     return (today - verified).days > ttl_days
 
 
+def warn_if_override_stale(
+    override: dict[str, str] | None, ttl_days: float, *, ecosystem: str, name: str
+) -> bool:
+    """Warn when a hit entry is past its verification horizon; resolution still uses it."""
+    if override is None:
+        return False
+    if not is_override_stale(override.get("verified_at", ""), ttl_days):
+        return False
+    logger.warning(
+        "registry override stale ecosystem=%s name=%s verified_at=%s ttl_days=%s; re-verify the entry",
+        ecosystem,
+        name,
+        override.get("verified_at", ""),
+        ttl_days,
+    )
+    return True
+
+
 def find_stale_overrides(
     ttl_days: float, now: date | None = None
 ) -> list[tuple[tuple[str, str], dict[str, str]]]:

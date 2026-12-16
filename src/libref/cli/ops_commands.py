@@ -22,7 +22,7 @@ from libref.config import (
 )
 from libref.errors import LibrefError, invalid_argument, unavailable
 from libref.services.factory import build_maintenance_service
-from libref.services.infra.jobs import JobManager
+from libref.services.infra.jobs import JobManager, job_manager_kwargs
 from libref.services.ops.review import ReviewService
 
 
@@ -259,7 +259,7 @@ def cmd_job_show(args: argparse.Namespace) -> int:
     settings = _load_settings(args)
     conn = _connect(settings)
     try:
-        mgr = JobManager(conn, stale_after=settings.heartbeat_timeout)
+        mgr = JobManager(conn, **job_manager_kwargs(settings))
         if getattr(args, "list", False) or getattr(args, "job_id", None) is None:
             out = mgr.show(None, limit=args.limit)
             for job in out["jobs"]:
@@ -555,12 +555,12 @@ def _verify_fingerprint(settings, conn) -> None:
 
 def _drain_and_close(settings, conn) -> None:
     """Graceful exit for serving commands: drain in-flight jobs, release storage."""
-    from libref.services.infra.jobs import JobManager
+    from libref.services.infra.jobs import JobManager, job_manager_kwargs
     from libref.services.infra.runtime import drain
 
     try:
         drain(
-            JobManager(conn, stale_after=settings.heartbeat_timeout),
+            JobManager(conn, **job_manager_kwargs(settings)),
             timeout=float(settings.drain_timeout),
         )
     except Exception:
@@ -664,16 +664,15 @@ def cmd_serve(args: argparse.Namespace) -> int:
                         SCRAPE_JOB_KIND,
                         build_scrape_runner,
                     )
-                    from libref.services.infra.jobs import JobManager
+                    from libref.services.infra.jobs import (
+                        JobManager,
+                        job_manager_kwargs,
+                    )
                     from libref.services.ops.index_requests import (
                         build_index_request_runner,
                     )
 
-                    mgr = JobManager(
-                        worker_conn,
-                        stale_after=settings.heartbeat_timeout,
-                        instance_id=str(settings.instance_id),
-                    )
+                    mgr = JobManager(worker_conn, **job_manager_kwargs(settings))
                     mgr.recover(requeue=True)
                     scrape_runner = build_scrape_runner(
                         settings,
@@ -757,8 +756,20 @@ def cmd_serve(args: argparse.Namespace) -> int:
                     if getattr(route, "path", "")
                 },
             )
+        if int(settings.web_workers) != 1:
+            raise LibrefError(
+                "unavailable",
+                "web_workers above 1 needs an import-string app; run multiple "
+                "processes behind the reverse proxy instead",
+            )
         uvicorn.run(
-            combined, host=host, port=port, log_level=str(settings.log_level).lower()
+            combined,
+            host=host,
+            port=port,
+            log_level=str(settings.log_level).lower(),
+            workers=int(settings.web_workers),
+            access_log=bool(settings.web_access_log),
+            timeout_keep_alive=int(settings.web_timeout_keepalive_seconds),
         )
         return 0
     finally:

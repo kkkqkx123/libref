@@ -307,7 +307,12 @@ class PagePipeline:
                         )
                         rendered = (
                             await render_html(
-                                url, timeout_ms=int(timeout_ms), wait_for=wait_for
+                                url,
+                                timeout_ms=int(timeout_ms),
+                                wait_for=wait_for,
+                                pages_before_recycle=int(
+                                    self._settings.render_recycle_pages
+                                ),
                             )
                             if is_playwright_available()
                             else None

@@ -55,6 +55,24 @@ def ensure_jobs_table(conn: MetadataSession) -> None:
 
 
 _STALE_AFTER = 600.0
+_POLL_INTERVAL = 0.5
+_WAIT_TIMEOUT = 300.0
+_WAIT_POLL = 0.1
+
+
+def job_manager_kwargs(settings) -> dict[str, Any]:
+    """Constructor arguments resolved from settings so every exit wires the same rhythm."""
+    from libref.config import setting_or_default
+
+    return {
+        "stale_after": float(setting_or_default(settings, "heartbeat_timeout")),
+        "instance_id": str(setting_or_default(settings, "instance_id")),
+        "poll_interval": float(
+            setting_or_default(settings, "job_poll_interval_seconds")
+        ),
+        "wait_timeout": float(setting_or_default(settings, "job_wait_timeout_seconds")),
+        "wait_poll": float(setting_or_default(settings, "job_wait_poll_seconds")),
+    }
 
 
 def _json_value(raw: Any, default: Any) -> Any:
@@ -106,10 +124,18 @@ class JobManager:
         *,
         stale_after: float = _STALE_AFTER,
         instance_id: str = "libref-1",
+        poll_interval: float = _POLL_INTERVAL,
+        wait_timeout: float = _WAIT_TIMEOUT,
+        wait_poll: float = _WAIT_POLL,
     ) -> None:
+        if poll_interval <= 0 or wait_poll <= 0 or wait_timeout < 0:
+            raise ValueError("job poll intervals must be positive")
         self._conn = conn
         self._stale_after = stale_after
         self._instance_id = instance_id
+        self._poll_interval = float(poll_interval)
+        self._wait_timeout = float(wait_timeout)
+        self._wait_poll = float(wait_poll)
         self._worker: asyncio.Task[None] | None = None
         self._stop = False
         ensure_jobs_table(conn)
@@ -329,8 +355,10 @@ class JobManager:
         """Renew a running job heartbeat so recovery skips it."""
         self._update(job_id, status="running", heartbeat_at=time.time())
 
-    def start_worker(self, runner, *, poll_interval: float = 0.5) -> None:
+    def start_worker(self, runner, *, poll_interval: float | None = None) -> None:
         """Poll pending rows with idle backoff; sync or async runners both work."""
+        if poll_interval is None:
+            poll_interval = self._poll_interval
         self._stop = False
 
         async def _loop() -> None:
@@ -416,9 +444,13 @@ class JobManager:
             self._worker = None
 
     async def wait_for(
-        self, job_id: int, *, timeout: float = 300.0, poll: float = 0.1
+        self, job_id: int, *, timeout: float | None = None, poll: float | None = None
     ) -> Job:
         """Wait until one job settles; raises TimeoutError or KeyError."""
+        if timeout is None:
+            timeout = self._wait_timeout
+        if poll is None:
+            poll = self._wait_poll
         deadline = time.monotonic() + timeout
         while True:
             job = self.get(job_id)

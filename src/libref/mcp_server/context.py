@@ -243,12 +243,10 @@ class McpContext:
             return rc, bundle, True
         from libref.services.docs.doc_insight import DocInsightService
         from libref.services.graph_query import GraphQueryService
-        from libref.services.infra.jobs import JobManager
+        from libref.services.infra.jobs import JobManager, job_manager_kwargs
         from libref.services.ops.index_requests import IndexRequestService
 
-        local_jobs = JobManager(
-            conn, stale_after=float(resolve_settings.heartbeat_timeout)
-        )
+        local_jobs = JobManager(conn, **job_manager_kwargs(resolve_settings))
         return (
             conn,
             {

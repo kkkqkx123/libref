@@ -155,10 +155,14 @@ def compute_retry_delay(
     return min(max(seen, base * (2**attempt)), cap) + random.uniform(0.0, 0.02)
 
 
-def _retry_after_delay(resp: httpx.Response, attempt: int) -> float:
-    return compute_retry_delay(
-        resp, attempt, base=RETRY_BASE_SECONDS, cap=RETRY_CAP_SECONDS
-    )
+def _retry_after_delay(
+    resp: httpx.Response,
+    attempt: int,
+    *,
+    base: float = RETRY_BASE_SECONDS,
+    cap: float = RETRY_CAP_SECONDS,
+) -> float:
+    return compute_retry_delay(resp, attempt, base=base, cap=cap)
 
 
 async def resilient_get(
@@ -167,6 +171,8 @@ async def resilient_get(
     *,
     headers: dict[str, str] | None = None,
     retries: int = 3,
+    base: float = RETRY_BASE_SECONDS,
+    cap: float = RETRY_CAP_SECONDS,
 ) -> httpx.Response:
     """Shared retry for registry, discovery, and seeding: retry transport errors and 429/5xx, return the final response otherwise."""
     last_error: str | None = None
@@ -176,14 +182,12 @@ async def resilient_get(
             resp = await client.get(url, headers=headers)
         except _RETRYABLE_TRANSPORT as exc:
             last_error = f"{type(exc).__name__}: {exc}"
-            await asyncio.sleep(
-                backoff_delay(attempt, base=RETRY_BASE_SECONDS, cap=RETRY_CAP_SECONDS)
-            )
+            await asyncio.sleep(backoff_delay(attempt, base=base, cap=cap))
             continue
         if resp.status_code == 429 or resp.status_code >= 500:
             last_resp = resp
             last_error = f"HTTP {resp.status_code}"
-            await asyncio.sleep(_retry_after_delay(resp, attempt))
+            await asyncio.sleep(_retry_after_delay(resp, attempt, base=base, cap=cap))
             continue
         return resp
     if last_resp is not None:

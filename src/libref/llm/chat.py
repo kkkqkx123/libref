@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -28,6 +28,14 @@ from libref.llm.retry import (
     execute_with_retry,
     parse_retry_after_ms,
 )
+
+
+def _declared_default(name: str):
+    """Resolve a settings-declared default so this leaf keeps no second copy of it."""
+    from libref.config import setting_or_default
+
+    return setting_or_default(None, name)
+
 
 ChatFn = Callable[[list[dict[str, str]]], Awaitable[str]]
 """Chat function: message list in, text out."""
@@ -94,8 +102,12 @@ class ChatConfig:
     base: str
     api_key: str
     model: str
-    timeout: float = 60.0
-    retries: int = 3
+    timeout: float = field(
+        default_factory=lambda: float(_declared_default("chat_timeout"))
+    )
+    retries: int = field(
+        default_factory=lambda: int(_declared_default("llm_max_retries"))
+    )
     enable_thinking: bool = False
 
     def validate(self) -> None:
@@ -145,8 +157,8 @@ class ChatClient:
         base: str,
         api_key: str,
         model: str,
-        timeout: float = 30.0,
-        retries: int = 3,
+        timeout: float | None = None,
+        retries: int | None = None,
         enable_thinking: bool = False,
         retry_policy: RetryPolicy | None = None,
         on_retry: Callable[[RetryAttempt], None] | None = None,
@@ -160,6 +172,10 @@ class ChatClient:
             raise LlmConfigError("chat base is empty")
         if not model:
             raise LlmConfigError("chat model is empty")
+        if timeout is None:
+            timeout = float(_declared_default("chat_timeout"))
+        if retries is None:
+            retries = int(_declared_default("llm_max_retries"))
         self._base = base.rstrip("/")
         self._key = api_key
         self._model = model

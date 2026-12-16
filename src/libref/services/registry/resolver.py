@@ -17,7 +17,11 @@ from libref.crawler.registry import (
     normalize_name,
     sanitize_http_url,
 )
-from libref.crawler.registry.overrides import ensure_overrides_file, get_override
+from libref.crawler.registry.overrides import (
+    ensure_overrides_file,
+    get_override,
+    warn_if_override_stale,
+)
 
 
 def infer_ecosystem(explicit: str | None, name: str) -> str:
@@ -316,8 +320,15 @@ def _registry_context(conn, settings, ecosystem: str | None, name: str):
     overrides_file = settings.registry_overrides_file
     if overrides_file is not None:
         ensure_overrides_file(overrides_file)
+    override = get_override(eco, norm)
+    warn_if_override_stale(
+        override,
+        float(settings.registry_override_ttl_days),
+        ecosystem=eco,
+        name=norm,
+    )
     override_docs, override_repo = _override_addrs(
-        get_override(eco, norm), allow_private=allow_private
+        override, allow_private=allow_private
     )
     ttl = float(settings.registry_cache_ttl_days)
     offline = bool(settings.registry_offline)

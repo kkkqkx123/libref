@@ -40,6 +40,18 @@ class DiscoveryService(
         self._conn = conn
         self._settings = settings
 
+    def _retry_kwargs(self) -> dict[str, float | int]:
+        """Shared short-retry spacing resolved from settings for every fan-out edge."""
+        from libref.config import setting_or_default
+
+        return {
+            "retries": int(setting_or_default(self._settings, "fetch_max_retries")),
+            "base": float(
+                setting_or_default(self._settings, "http_retry_base_seconds")
+            ),
+            "cap": float(setting_or_default(self._settings, "http_retry_cap_seconds")),
+        }
+
     def search(
         self,
         query: str,

@@ -152,11 +152,15 @@ def run_scrape_job_sync(
     conn,
     job_id: int,
     *,
-    timeout: float = 300.0,
+    timeout: float | None = None,
     vec_store=None,
     embed: EmbedFn | None = None,
 ) -> Job:
     """Drive a single job synchronously: start worker, wait for settle, stop worker; for the CLI's async toggle."""
+    if timeout is None:
+        from libref.config import setting_or_default
+
+        timeout = float(setting_or_default(settings, "job_wait_timeout_seconds"))
 
     async def _drive() -> Job:
         mgr.start_worker(

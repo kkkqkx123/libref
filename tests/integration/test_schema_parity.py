@@ -17,6 +17,7 @@ import sqlite3
 import pytest
 
 from libref.db import apply_migrations
+from libref.db.conn import DEFAULT_BUSY_TIMEOUT_MS, DEFAULT_CACHE_KIB
 from libref.db.contract import DbIntegrityError
 from libref.db.postgres_schema import POSTGRES_SCHEMA_SQL
 
@@ -117,6 +118,8 @@ class _SqliteSettings:
     metadata_backend = "sqlite"
     fulltext_backend = "fts5"
     db_path = ""
+    sqlite_busy_timeout_ms = DEFAULT_BUSY_TIMEOUT_MS
+    sqlite_cache_kib = DEFAULT_CACHE_KIB
 
 
 class _PostgresSettings:

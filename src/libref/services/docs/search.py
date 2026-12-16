@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from libref.limits import SEARCH_DEFAULT
 from libref.text.embedding import strip_markdown_for_embedding
 from libref.text.snippet import make_snippet
 
@@ -42,7 +43,7 @@ class SearchService:
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
-        limit: int = 8,
+        limit: int = SEARCH_DEFAULT,
         tenant_id: str | None = None,
         block_type: str | None = None,
         exclude_deprecated: bool = False,
@@ -181,7 +182,7 @@ class SearchService:
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
-        limit: int = 8,
+        limit: int = SEARCH_DEFAULT,
         expand_window: bool | None = None,
         tenant_id: str | None = None,
         block_type: str | None = None,

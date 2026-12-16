@@ -36,6 +36,8 @@ class RobotsChecker:
         ttl_days: float | None = None,
         user_agent: str | None = None,
         max_retries: int | None = None,
+        retry_base_seconds: float | None = None,
+        retry_cap_seconds: float | None = None,
     ) -> None:
         from libref.config import LibrefSettings
 
@@ -50,6 +52,16 @@ class RobotsChecker:
             fields["fetch_max_retries"].default if max_retries is None else max_retries
         )
         self._max_retries = max(0, int(resolved_retries))
+        self._retry_base = (
+            float(fields["http_retry_base_seconds"].default)
+            if retry_base_seconds is None
+            else float(retry_base_seconds)
+        )
+        self._retry_cap = (
+            float(fields["http_retry_cap_seconds"].default)
+            if retry_cap_seconds is None
+            else float(retry_cap_seconds)
+        )
         self._ttl = resolved_ttl * 86400
         self._ua = resolved_ua
         ensure_robots_cache(conn)
@@ -148,11 +160,7 @@ class RobotsChecker:
     async def _fetch_body(self, url: str) -> str | None:
         import httpx
 
-        from libref.crawler.http import (
-            RETRY_BASE_SECONDS,
-            RETRY_CAP_SECONDS,
-            backoff_delay,
-        )
+        from libref.crawler.http import backoff_delay
 
         parts = urlsplit(url)
         scheme = (parts.scheme or "https").lower()
@@ -166,9 +174,7 @@ class RobotsChecker:
                 import asyncio as _asyncio
 
                 await _asyncio.sleep(
-                    backoff_delay(
-                        attempt, base=RETRY_BASE_SECONDS, cap=RETRY_CAP_SECONDS
-                    )
+                    backoff_delay(attempt, base=self._retry_base, cap=self._retry_cap)
                 )
                 continue
             if resp.status_code == 429 or resp.status_code >= 500:
@@ -180,7 +186,7 @@ class RobotsChecker:
 
                 await _asyncio.sleep(
                     compute_retry_delay(
-                        resp, attempt, base=RETRY_BASE_SECONDS, cap=RETRY_CAP_SECONDS
+                        resp, attempt, base=self._retry_base, cap=self._retry_cap
                     )
                 )
                 continue

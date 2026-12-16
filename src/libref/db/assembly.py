@@ -15,22 +15,22 @@ from libref.db.storage_bundle import Bundle
 
 def build_metadata_session(settings) -> MetadataSession:
     """Open the metadata backend selected by settings."""
-    backend = getattr(settings, "metadata_backend", "sqlite")
+    backend = settings.metadata_backend
     if backend == "sqlite":
         return SqliteSession.open(
             settings.db_path,
-            busy_timeout_ms=getattr(settings, "sqlite_busy_timeout_ms", 5000),
-            cache_kib=getattr(settings, "sqlite_cache_kib", 64000),
+            busy_timeout_ms=settings.sqlite_busy_timeout_ms,
+            cache_kib=settings.sqlite_cache_kib,
         )
     if backend == "postgres":
         from libref.db.postgres_session import PostgresSession
 
-        if not getattr(settings, "postgres_url", None):
+        if not settings.postgres_url:
             raise ValueError("postgres_url is required for metadata_backend='postgres'")
         return PostgresSession(
             settings.postgres_url,
-            pool_size=getattr(settings, "postgres_pool_size", 8),
-            timeout=getattr(settings, "postgres_timeout", 10.0),
+            pool_size=settings.postgres_pool_size,
+            timeout=settings.postgres_timeout,
         )
     raise ValueError(
         f"metadata backend {backend!r} is not wired yet; "
@@ -40,7 +40,7 @@ def build_metadata_session(settings) -> MetadataSession:
 
 def build_fulltext_store(settings, metadata: MetadataSession) -> FulltextStore:
     """Build the full-text backend selected by settings."""
-    backend = getattr(settings, "fulltext_backend", "fts5")
+    backend = settings.fulltext_backend
     if backend == "fts5":
         from libref.store.fts5_store import Fts5FulltextStore
 

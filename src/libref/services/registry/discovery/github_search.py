@@ -55,7 +55,7 @@ class GithubSearch:
         from libref.config import setting_or_default
         from libref.crawler.github import (
             github_search_headers,
-            github_search_url,
+            github_search_url_for,
             parse_github_search,
         )
         from libref.crawler.http import resilient_get
@@ -83,8 +83,9 @@ class GithubSearch:
         try:
             resp = await resilient_get(
                 client,
-                github_search_url(f"{query.strip()} in:name", topn),
+                github_search_url_for(self._settings, f"{query.strip()} in:name", topn),
                 headers=github_search_headers(token),
+                **self._retry_kwargs(),
             )
         except httpx.HTTPError as exc:
             raise RegistryError(
@@ -108,7 +109,7 @@ class GithubSearch:
         from libref.config import setting_or_default
         from libref.crawler.github import (
             github_search_headers,
-            github_search_url,
+            github_search_url_for,
             parse_github_search,
         )
 
@@ -118,8 +119,9 @@ class GithubSearch:
         try:
             resp = await resilient_get(
                 client,
-                github_search_url(f"{query.strip()} in:name", 10),
+                github_search_url_for(self._settings, f"{query.strip()} in:name", 10),
                 headers=github_search_headers(token),
+                **self._retry_kwargs(),
             )
         except httpx.HTTPError as exc:
             raise RegistryError(

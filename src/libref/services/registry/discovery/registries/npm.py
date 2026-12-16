@@ -32,6 +32,7 @@ class NpmSearch:
                 client,
                 npm_search_url_for(self._settings, query, 20),
                 headers={"Accept": "application/json"},
+                **self._retry_kwargs(),
             )
         except httpx.HTTPError as exc:
             fallback = await self._snapshot_candidate(

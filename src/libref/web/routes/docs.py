@@ -8,6 +8,12 @@ from fastapi import Depends, Query, Request
 
 from libref.crawler.registry import RegistryError
 from libref.debug import DebugCollector
+from libref.limits import (
+    ANSWER_DEFAULT,
+    DISCOVERY_DEFAULT,
+    LISTING_DEFAULT,
+    SEARCH_DEFAULT,
+)
 from libref.services.graph_query import GraphDirection, GraphMode
 from libref.web.api import (
     AnswerQuery,
@@ -77,7 +83,7 @@ def register(app, ctx) -> None:
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
-        limit: int = 8,
+        limit: int = SEARCH_DEFAULT,
         preset: Literal["precise", "balanced", "thorough"] = "balanced",
         suggest: bool = False,
         include_prerelease: bool = False,
@@ -214,7 +220,7 @@ def register(app, ctx) -> None:
     async def library_search(
         query: str,
         ecosystem: str | None = None,
-        limit: int = 10,
+        limit: int = DISCOVERY_DEFAULT,
         include_prerelease: bool = False,
         _: None = Depends(_read_guard),
     ) -> dict[str, Any]:
@@ -248,7 +254,7 @@ def register(app, ctx) -> None:
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
-        limit: int = 5,
+        limit: int = ANSWER_DEFAULT,
         preset: Literal["precise", "balanced", "thorough"] = "balanced",
         debug: bool = False,
         principal=Depends(_guard),
@@ -346,7 +352,7 @@ def register(app, ctx) -> None:
         library: str,
         version: str,
         ecosystem: str | None = None,
-        limit: int = 50,
+        limit: int = LISTING_DEFAULT,
         offset: int = 0,
         principal=Depends(_guard),
     ) -> dict[str, Any]:

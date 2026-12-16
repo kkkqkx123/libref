@@ -19,12 +19,19 @@ class RetryAttempt:
     reason: str
 
 
+def _declared_default(name: str):
+    """Resolve a settings-declared default so this leaf keeps no second copy of it."""
+    from libref.config import setting_or_default
+
+    return setting_or_default(None, name)
+
+
 @dataclass(frozen=True)
 class RetryPolicy:
     """Max attempts plus base delay plus exponential backoff; Retry-After hints act as a delay floor."""
 
-    max_retries: int = 3
-    base_delay: float = 0.5
+    max_retries: int = _declared_default("llm_max_retries")  # type: ignore[assignment]
+    base_delay: float = _declared_default("llm_retry_base_delay_seconds")  # type: ignore[assignment]
     exponential: bool = True
 
     def delay_for_attempt(self, attempt: int, floor_ms: int = 0) -> float:

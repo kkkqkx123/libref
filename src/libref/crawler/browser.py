@@ -53,7 +53,11 @@ def is_playwright_available() -> bool:
 
 
 async def render_html(
-    url: str, *, timeout_ms: int = 15000, wait_for: str | None = None
+    url: str,
+    *,
+    timeout_ms: int = 15000,
+    wait_for: str | None = None,
+    pages_before_recycle: int = _PAGES_BEFORE_RECYCLE,
 ) -> str | None:
     """Render the page and return its HTML; return None when not installed or on failure, and the caller records a skip."""
     global _browser, _context, _lock, _pages_since_recycle
@@ -90,7 +94,7 @@ async def render_html(
                 except Exception:  # noqa: BLE001,S110 — page close failure is ignored
                     pass
             _pages_since_recycle += 1
-            if _pages_since_recycle >= _PAGES_BEFORE_RECYCLE:
+            if _pages_since_recycle >= pages_before_recycle:
                 await close_browser()
             return html
     except Exception:  # noqa: BLE001 — render failure only falls back, never aborts the whole site

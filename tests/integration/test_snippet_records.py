@@ -7,6 +7,7 @@ import os
 import pytest
 
 from libref.db.assembly import build_metadata_session
+from libref.db.conn import DEFAULT_BUSY_TIMEOUT_MS, DEFAULT_CACHE_KIB
 
 _PG_URL = os.environ.get("LIBREF_TEST_POSTGRES_URL", "")
 needs_pg = pytest.mark.skipif(not _PG_URL, reason="LIBREF_TEST_POSTGRES_URL not set")
@@ -98,6 +99,8 @@ def test_snippet_records_sqlite(tmp_path) -> None:
         metadata_backend = "sqlite"
         fulltext_backend = "fts5"
         db_path = str(tmp_path / "snippets.db")
+        sqlite_busy_timeout_ms = DEFAULT_BUSY_TIMEOUT_MS
+        sqlite_cache_kib = DEFAULT_CACHE_KIB
 
     session = build_metadata_session(Settings())
     session.apply_migrations()
@@ -132,6 +135,8 @@ def test_snippet_records_tenant_isolation(tmp_path) -> None:
         metadata_backend = "sqlite"
         fulltext_backend = "fts5"
         db_path = str(tmp_path / "snippets.db")
+        sqlite_busy_timeout_ms = DEFAULT_BUSY_TIMEOUT_MS
+        sqlite_cache_kib = DEFAULT_CACHE_KIB
 
     session = build_metadata_session(Settings())
     session.apply_migrations()

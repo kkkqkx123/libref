@@ -34,12 +34,15 @@ class CratesSearch:
         try:
             base = registry_base_for("crates", self._settings)
         except ValueError:
-            base = "https://crates.io"
+            from libref.config_defaults import DEFAULT_REGISTRY_BASES
+
+            base = DEFAULT_REGISTRY_BASES["crates"]
         try:
             resp = await resilient_get(
                 client,
                 crates_search_url(base, query, 20),
                 headers={"Accept": "application/json"},
+                **self._retry_kwargs(),
             )
         except httpx.HTTPError as exc:
             fallback = await self._snapshot_candidate(

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from libref.limits import SEARCH_DEFAULT
 from libref.store.retriever.assembly import Assembly
 from libref.store.retriever.candidates import (
     _current_vids,
@@ -49,7 +50,7 @@ class HybridRetriever(Assembly, Fusion):
         library: str | None = None,
         version: str | None = None,
         ecosystem: str | None = None,
-        limit: int = 8,
+        limit: int = SEARCH_DEFAULT,
         expand_window: bool | None = None,
         tenant_id: str | None = None,
         block_type: str | None = None,

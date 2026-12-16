@@ -109,12 +109,22 @@ class UrlSeeder:
         cache_ttl_hours: float = 0.0,
         max_sitemap_depth: int = _MAX_SITEMAP_DEPTH,
         seed_cache_cap: int = _SEED_CACHE_CAP,
+        retry_base_seconds: float | None = None,
+        retry_cap_seconds: float | None = None,
     ) -> None:
+        from libref.crawler.http import RETRY_BASE_SECONDS, RETRY_CAP_SECONDS
+
         self._client = client
         self._robots = robots
         self._cache_ttl = max(0.0, cache_ttl_hours) * 3600
         self._max_sitemap_depth = max_sitemap_depth
         self._seed_cache_cap = max(1, seed_cache_cap)
+        self._retry_base = (
+            RETRY_BASE_SECONDS if retry_base_seconds is None else retry_base_seconds
+        )
+        self._retry_cap = (
+            RETRY_CAP_SECONDS if retry_cap_seconds is None else retry_cap_seconds
+        )
 
     async def discover(
         self,
@@ -489,7 +499,9 @@ class UrlSeeder:
         from libref.crawler.http import resilient_get
 
         try:
-            resp = await resilient_get(self._client, url)
+            resp = await resilient_get(
+                self._client, url, base=self._retry_base, cap=self._retry_cap
+            )
         except httpx.HTTPError as exc:
             return None, f"{type(exc).__name__}: {exc}", True
         if resp.status_code == 429 or resp.status_code >= 500:

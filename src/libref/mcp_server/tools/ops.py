@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from libref.config import setting_or_default
 from libref.errors import LibrefError
 from libref.limits import (
     INSIGHT_ROWS,
+    JOB_LIST_DEFAULT,
+    LISTING_DEFAULT,
     LISTING_ROWS,
     require_limit,
 )
@@ -31,7 +32,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
     def review(
         action: Literal["list", "approve", "conflict", "reopen"],
         entity_id: int | None = None,
-        limit: int = 50,
+        limit: int = LISTING_DEFAULT,
     ) -> dict[str, Any]:
         """Review workflow: list pending items or transition one item."""
         principal = _principal()
@@ -74,24 +75,24 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
             return _items(result)
         return result
 
-    def job_show(job_id: int | None = None, limit: int = 20) -> dict[str, Any]:
+    def job_show(
+        job_id: int | None = None, limit: int = JOB_LIST_DEFAULT
+    ) -> dict[str, Any]:
         """Show job results, listing recent jobs when no id is given."""
         principal = _principal()
         require_limit(limit, low=1, high=LISTING_ROWS)
         _rcj, _bundlej, _scj = _make_bundle()
         try:
             try:
+                _jobs_module = __import__(
+                    "libref.services.infra.jobs",
+                    fromlist=["JobManager", "job_manager_kwargs"],
+                )
                 return _bundlej.get(
                     "jobs",
-                    __import__(
-                        "libref.services.infra.jobs", fromlist=["JobManager"]
-                    ).JobManager(
+                    _jobs_module.JobManager(
                         _rcj,
-                        stale_after=float(
-                            setting_or_default(
-                                _bundlej.get("settings"), "heartbeat_timeout"
-                            )
-                        ),
+                        **_jobs_module.job_manager_kwargs(_bundlej.get("settings")),
                     ),
                 ).show(job_id, limit, tenant_id=_tenant(principal))
             finally:

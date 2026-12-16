@@ -34,20 +34,12 @@ def profile_from_settings(settings):
         qdrant_on_disk_payload=settings.qdrant_on_disk_payload,
         qdrant_shard_number=settings.qdrant_shard_number,
         qdrant_replication_factor=settings.qdrant_replication_factor,
-        qdrant_write_consistency_factor=getattr(
-            settings, "qdrant_write_consistency_factor", None
-        ),
+        qdrant_write_consistency_factor=settings.qdrant_write_consistency_factor,
         qdrant_hnsw_m=settings.qdrant_hnsw_m,
         qdrant_hnsw_ef_construct=settings.qdrant_hnsw_ef_construct,
-        qdrant_full_scan_threshold=getattr(
-            settings, "qdrant_full_scan_threshold", None
-        ),
-        qdrant_memmap_threshold_kb=getattr(
-            settings, "qdrant_memmap_threshold_kb", None
-        ),
-        qdrant_indexing_threshold_kb=getattr(
-            settings, "qdrant_indexing_threshold_kb", None
-        ),
+        qdrant_full_scan_threshold=settings.qdrant_full_scan_threshold,
+        qdrant_memmap_threshold_kb=settings.qdrant_memmap_threshold_kb,
+        qdrant_indexing_threshold_kb=settings.qdrant_indexing_threshold_kb,
     )
 
 

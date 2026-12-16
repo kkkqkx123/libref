@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from libref.limits import (
     INSIGHT_ROWS,
+    LISTING_DEFAULT,
     require_limit,
 )
 from libref.mcp_server.context import (
@@ -177,7 +178,7 @@ def register(mcp, ctx, wrap) -> dict[str, object]:
         verdict: str | None = None,
         block_type: str | None = None,
         document_id: int | None = None,
-        limit: int = 50,
+        limit: int = LISTING_DEFAULT,
     ) -> dict[str, Any]:
         """Document insight: block facets, API alignment, pattern coverage, and verdicts."""
         require_limit(limit, low=1, high=INSIGHT_ROWS)

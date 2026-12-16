@@ -361,6 +361,8 @@ async def probe_docs_async(
             ttl_days=settings.robots_cache_ttl_days,
             user_agent=settings.user_agent,
             max_retries=settings.fetch_max_retries,
+            retry_base_seconds=settings.http_retry_base_seconds,
+            retry_cap_seconds=settings.http_retry_cap_seconds,
         )
         seeder = UrlSeeder(
             client,
@@ -368,6 +370,8 @@ async def probe_docs_async(
             cache_ttl_hours=settings.probe_cache_ttl_hours,
             max_sitemap_depth=settings.sitemap_max_depth,
             seed_cache_cap=settings.seed_cache_cap,
+            retry_base_seconds=settings.http_retry_base_seconds,
+            retry_cap_seconds=settings.http_retry_cap_seconds,
         )
         prefixes = tuple(effective_scope.get("path_prefixes") or ())
         seed = await seeder.discover(

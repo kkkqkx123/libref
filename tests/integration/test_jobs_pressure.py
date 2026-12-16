@@ -15,6 +15,7 @@ import time
 import pytest
 
 from libref.db.assembly import build_metadata_session
+from libref.db.conn import DEFAULT_BUSY_TIMEOUT_MS, DEFAULT_CACHE_KIB
 from libref.services.infra.jobs import JobManager
 
 _PG_URL = os.environ.get("LIBREF_TEST_POSTGRES_URL", "")
@@ -26,6 +27,8 @@ class _SqliteSettings:
     metadata_backend = "sqlite"
     fulltext_backend = "fts5"
     db_path = ""
+    sqlite_busy_timeout_ms = DEFAULT_BUSY_TIMEOUT_MS
+    sqlite_cache_kib = DEFAULT_CACHE_KIB
 
 
 class _PostgresSettings:

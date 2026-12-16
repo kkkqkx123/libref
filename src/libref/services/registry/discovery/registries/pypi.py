@@ -23,7 +23,7 @@ class PypiSearch:
         from libref.crawler.registry import fetch_snapshot
         from libref.crawler.registry.pypi import (
             parse_pypi_search_html,
-            pypi_search_url,
+            pypi_search_url_for,
         )
 
         async def _exact_snapshot(name: str):
@@ -40,8 +40,9 @@ class PypiSearch:
         try:
             resp = await resilient_get(
                 client,
-                pypi_search_url(query),
+                pypi_search_url_for(self._settings, query),
                 headers={"Accept": "text/html, */*"},
+                **self._retry_kwargs(),
             )
         except httpx.HTTPError as exc:
             raise RegistryError(

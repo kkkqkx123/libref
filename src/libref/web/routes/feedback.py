@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import Depends, Request
 
+from libref.limits import LISTING_DEFAULT
 from libref.services.infra.auth import (
     require_any_scope,
 )
@@ -69,7 +70,7 @@ def register(app, ctx) -> None:
     @app.get("/feedback", response_model=FeedbackResponse)
     def feedback_list(
         request: Request,
-        limit: int = 50,
+        limit: int = LISTING_DEFAULT,
         status: FeedbackStatus | None = None,
         principal=Depends(_guard),
     ) -> dict[str, Any]:

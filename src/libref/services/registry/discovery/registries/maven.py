@@ -21,13 +21,17 @@ class MavenSearch:
     ) -> list[DiscoveryCandidate]:
         from libref.crawler.http import resilient_get
         from libref.crawler.registry import fetch_snapshot
-        from libref.crawler.registry.maven import maven_search_url, parse_maven_search
+        from libref.crawler.registry.maven import (
+            maven_search_url_for,
+            parse_maven_search,
+        )
 
         try:
             resp = await resilient_get(
                 client,
-                maven_search_url(query, 20),
+                maven_search_url_for(self._settings, query, 20),
                 headers={"Accept": "application/json"},
+                **self._retry_kwargs(),
             )
         except httpx.HTTPError as exc:
             fallback = await self._snapshot_candidate(
