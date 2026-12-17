@@ -23,6 +23,9 @@ export default mergeConfig(
       restoreMocks: true,
       clearMocks: true,
       unstubGlobals: true,
+      // Full element-plus mounts take seconds; wall-clock must gate nothing
+      // except as a runaway backstop — assertions stay state-based.
+      testTimeout: 30_000,
     },
   }),
 );

@@ -350,6 +350,11 @@ FRONTEND_WRITABLE_FIELDS = frozenset(
     {
         "chat_enabled",
         "rerank_enabled",
+        "rrf_w_fts",
+        "rrf_w_vec",
+        "rerank_candidate_limit",
+        "rerank_top_n",
+        "freq_alpha",
         "discovery_enabled",
         "discovery_offline",
         "registry_offline",

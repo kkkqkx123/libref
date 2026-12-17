@@ -682,3 +682,51 @@ def test_frontend_persist_rejects_unwritable_and_env_covered(
         persist_frontend_overrides({"chat_enabled": True})
     assert not (tmp_path / "libref.toml").exists()
     assert not (tmp_path / ".config" / "libref" / "libref.toml").exists()
+
+
+def test_frontend_update_rejects_out_of_range_retrieval_weights(
+    monkeypatch, tmp_path
+) -> None:
+    from libref.services.infra.config_admin import update_frontend_config
+
+    _isolated_env(monkeypatch, tmp_path)
+    settings = load_settings()
+    for key, value in [
+        ("rrf_w_fts", -0.1),
+        ("rrf_w_fts", 101.0),
+        ("rrf_w_vec", -1),
+        ("freq_alpha", 1.5),
+        ("freq_alpha", -0.01),
+        ("rerank_top_n", 0),
+        ("rerank_candidate_limit", -5),
+    ]:
+        with pytest.raises(ValueError, match=key):
+            update_frontend_config(settings, {key: value})
+    assert not (tmp_path / "libref.toml").exists()
+    assert not (tmp_path / ".config" / "libref" / "libref.toml").exists()
+
+
+def test_frontend_update_accepts_in_range_retrieval_weights(
+    monkeypatch, tmp_path
+) -> None:
+    from libref.services.infra.config_admin import update_frontend_config
+
+    _isolated_env(monkeypatch, tmp_path)
+    loaded = update_frontend_config(
+        load_settings(),
+        {
+            "rrf_w_fts": 2.0,
+            "rrf_w_vec": 0.0,
+            "freq_alpha": 1,
+            "rerank_top_n": 20,
+            "rerank_candidate_limit": 40,
+        },
+    )
+    assert loaded.rrf_w_fts == 2.0
+    assert loaded.rrf_w_vec == 0.0
+    assert loaded.freq_alpha == 1
+    assert loaded.rerank_top_n == 20
+    assert loaded.rerank_candidate_limit == 40
+    persisted = tmp_path / ".config" / "libref" / "libref.toml"
+    assert persisted.exists()
+    assert load_settings(persisted).rrf_w_fts == 2.0

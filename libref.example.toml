@@ -121,6 +121,9 @@ rerank_truncate = 500
 
 [retrieval]
 # 混合检索：排名融合常数、双路权重、频次加成、命中窗口扩展
+# preset 仅切换检索路由（precise=纯 FTS 单路；balanced/thorough=混合召回，
+# thorough 强制窗口扩展），不覆盖本节的 rrf/rerank/alpha 权重；权重对所有
+# preset 全局生效。
 rrf_k = 20
 rrf_w_fts = 1.0
 rrf_w_vec = 1.0

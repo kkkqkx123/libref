@@ -163,7 +163,12 @@ describe('AdminView', () => {
 
     const firstSwitch = wrapper.findAll('.el-switch')[0];
     await firstSwitch.trigger('click');
+    await flushPromises();
+    // State-based: the switch model must be applied before saving, so the
+    // assertion never rides on click-timing.
+    expect(firstSwitch.classes()).toContain('is-checked');
     const save = wrapper.findAll('button').find((b) => b.text() === messages.value.admin.configSave);
+    expect(save?.attributes('disabled')).toBeUndefined();
     await save!.trigger('click');
     await flushPromises();
 

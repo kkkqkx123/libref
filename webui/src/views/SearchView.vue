@@ -31,6 +31,9 @@
           <el-checkbox v-model="suggest">{{ messages.search.suggest }}</el-checkbox>
         </el-form-item>
         <el-form-item>
+          <el-checkbox v-model="debug">{{ messages.search.debug }}</el-checkbox>
+        </el-form-item>
+        <el-form-item>
           <el-checkbox v-model="scopeStore.includePrerelease">{{ messages.common.includePrerelease }}</el-checkbox>
         </el-form-item>
       </el-form>
@@ -45,6 +48,10 @@
         :answerability="result?.answerability"
       />
       <p v-if="result?.cross_lingual" class="libref-muted">{{ messages.search.crossLingual }}</p>
+      <div v-if="debugStages.length > 0" class="libref-card">
+        <h4>{{ messages.search.debugTitle }}</h4>
+        <RowTable :rows="debugStages" :columns="DEBUG_COLUMNS" />
+      </div>
       <EmptyState v-if="(result?.items.length || 0) === 0" :description="messages.search.empty" />
       <SearchResultList v-else :items="result?.items || []" @open-read="openRead" @open-answer="openAnswer" />
       <div v-if="(result?.suggestions?.length || 0) > 0" class="libref-card">
@@ -59,7 +66,7 @@
 <script setup lang="ts">
 import { ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElOption } from 'element-plus';
 import LibrefSelect from '../components/common/LibrefSelect.vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError } from '../api/client';
 import type { ColumnKey, DiscoveryCandidate, SearchItem, SearchResponse } from '../api/types';
@@ -105,11 +112,27 @@ const blockType = ref(readString(route.query.block_type));
 const excludeDeprecated = ref(readBool(route.query.exclude_deprecated, false));
 const alignedOnly = ref(readBool(route.query.aligned_only, false));
 const suggest = ref(readBool(route.query.suggest, false));
+const debug = ref(readBool(route.query.debug, false));
 const loading = ref(false);
 const searched = ref(false);
 const error = ref('');
 const requestId = ref('');
 const result = ref<SearchResponse | null>(null);
+
+interface DebugStageRow {
+  stage: string;
+  count: number;
+}
+const DEBUG_COLUMNS = ['stage', 'count'] as const;
+
+const debugStages = computed<DebugStageRow[]>(() => {
+  const stages = (result.value?.debug as { stages?: Record<string, unknown> } | null | undefined)
+    ?.stages;
+  if (!stages) return [];
+  return Object.entries(stages)
+    .filter(([, v]) => Array.isArray(v))
+    .map(([stage, v]) => ({ stage, count: (v as unknown[]).length }));
+});
 
 async function search(): Promise<void> {
   if (!query.value.trim()) return;
@@ -119,6 +142,7 @@ async function search(): Promise<void> {
     exclude_deprecated: excludeDeprecated.value,
     aligned_only: alignedOnly.value,
     suggest: suggest.value,
+    debug: debug.value || undefined,
     preset: scopeStore.preset,
     limit: scopeStore.limit,
     include_prerelease: scopeStore.includePrerelease,
@@ -137,6 +161,7 @@ async function search(): Promise<void> {
         exclude_deprecated: excludeDeprecated.value,
         aligned_only: alignedOnly.value,
         suggest: suggest.value,
+        debug: debug.value || undefined,
         include_prerelease: scopeStore.includePrerelease,
       },
     });

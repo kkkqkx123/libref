@@ -280,6 +280,8 @@ export const zhCN = {
     empty: '没有搜到结果，换个问法或放宽库版本限定',
     suggestions: '联想建议',
     crossLingual: '全文单路因书写系统不匹配未命中，可尝试目标语言关键词',
+    debug: '检索诊断',
+    debugTitle: '检索阶段条目数',
     failed: '搜索失败',
   },
   answer: {

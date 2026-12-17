@@ -62,6 +62,24 @@ def update_frontend_config(
         value = updates["mcp_disabled_tools"]
         if not isinstance(value, list):
             raise ValueError("mcp_disabled_tools must be a list")
+    for key in ("rrf_w_fts", "rrf_w_vec"):
+        if key in updates:
+            value = updates[key]
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                raise ValueError(f"{key} must be a number")
+            if value < 0 or value > 100:
+                raise ValueError(f"{key} must be within [0, 100]")
+    if "freq_alpha" in updates:
+        value = updates["freq_alpha"]
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            raise ValueError("freq_alpha must be a number")
+        if value < 0 or value > 1:
+            raise ValueError("freq_alpha must be within [0, 1]")
+    for key in ("rerank_candidate_limit", "rerank_top_n"):
+        if key in updates:
+            value = updates[key]
+            if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+                raise ValueError(f"{key} must be a positive integer")
     if "embedding_api_base" in updates or "chat_api_base" in updates:
         for key in ("embedding_api_base", "chat_api_base"):
             if key in updates:

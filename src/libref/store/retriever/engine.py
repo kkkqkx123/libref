@@ -215,11 +215,16 @@ class HybridRetriever(Assembly, Fusion):
                 self._debug.record("final", [])
                 self._debug.attach(status)
             return [], status
+        # Every result the caller receives must have passed the rerank head;
+        # when the requested limit exceeds the configured top_n, widen the head
+        # instead of silently returning an un-reranked tail.
+        rerank_top_n = int(setting_or_default(self._settings, "rerank_top_n"))
+        rerank_window = min(assemble_window, max(rerank_top_n, limit))
         fused, rerank_scores, rerank_failed = await self._apply_rerank(
             query,
             fused,
-            window=assemble_window,
-            top_n=int(setting_or_default(self._settings, "rerank_top_n")),
+            window=rerank_window,
+            top_n=None,
         )
         rerank_applied = bool(rerank_scores)
         if rerank_failed:

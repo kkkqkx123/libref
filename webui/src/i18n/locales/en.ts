@@ -278,6 +278,8 @@ export const en = {
     empty: 'No results; try rephrasing or relaxing library/version filters',
     suggestions: 'Suggestions',
     crossLingual: 'Full-text only missed because the writing system differs; try a keyword in the target language',
+    debug: 'Retrieval diagnostics',
+    debugTitle: 'Entries per retrieval stage',
     failed: 'Search failed',
   },
   answer: {

@@ -251,6 +251,7 @@ export const adminHandlers: MockRegistry = {
       'follow_links_default', 'embedding_api_base', 'chat_api_base', 'chat_model',
       'rerank_model', 'github_api_base', 'web_search_url', 'http_proxy', 'no_proxy',
       'registry_bases', 'registry_search_bases', 'mcp_enabled_tools', 'mcp_disabled_tools',
+      'rrf_w_fts', 'rrf_w_vec', 'freq_alpha', 'rerank_candidate_limit', 'rerank_top_n',
     ]);
     const updates = Object.entries(body).filter(([key]) => writable.has(key));
     if (updates.length === 0) fail(400, 'invalid_argument', 'no writable fields provided');
@@ -260,6 +261,15 @@ export const adminHandlers: MockRegistry = {
       }
       if (key === 'log_level' && !['DEBUG', 'INFO', 'WARNING', 'ERROR'].includes(String(value))) {
         fail(400, 'invalid_argument', `invalid log_level: ${String(value)}`);
+      }
+      if ((key === 'rrf_w_fts' || key === 'rrf_w_vec') && (typeof value !== 'number' || value < 0 || value > 100)) {
+        fail(400, 'invalid_argument', `${key} must be within [0, 100]`);
+      }
+      if (key === 'freq_alpha' && (typeof value !== 'number' || value < 0 || value > 1)) {
+        fail(400, 'invalid_argument', 'freq_alpha must be within [0, 1]');
+      }
+      if ((key === 'rerank_candidate_limit' || key === 'rerank_top_n') && (typeof value !== 'number' || !Number.isInteger(value) || value <= 0)) {
+        fail(400, 'invalid_argument', `${key} must be a positive integer`);
       }
       store.configValues[key] = value as never;
     }

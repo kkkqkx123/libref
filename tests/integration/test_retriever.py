@@ -567,6 +567,26 @@ def test_rerank_success_is_reported(conn, tmp_path, monkeypatch) -> None:
     assert results[0]["score"] > results[-1]["score"]
 
 
+def test_rerank_head_covers_requested_limit(conn, tmp_path, monkeypatch) -> None:
+    ids = _seed(conn)
+    monkeypatch.chdir(tmp_path)
+    # top_n below the requested limit: the rerank head must widen to the limit
+    # instead of returning an un-reranked tail.
+    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0, rerank_top_n=1)
+    seen_sizes: list[int] = []
+
+    async def rank(query: str, texts: list[str], top_n: int | None):
+        seen_sizes.append(len(texts))
+        return [(idx, 0.0) for idx in range(len(texts))]
+
+    results, status = asyncio.run(
+        HybridRetriever(conn, s, rerank=rank).search_async("quetzalhybrid", limit=2)
+    )
+    assert status["rerank_applied"] is True
+    assert len(results) == 2
+    assert seen_sizes == [len(ids)]
+
+
 def test_debug_off_keeps_status_unchanged(conn, tmp_path, monkeypatch) -> None:
     _seed(conn)
     monkeypatch.chdir(tmp_path)
