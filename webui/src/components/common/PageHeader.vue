@@ -24,4 +24,12 @@ defineProps<{ title: string; description?: string }>();
 .libref-page-actions {
   flex-shrink: 0;
 }
+
+/* Narrow screens mirror --breakpoint-narrow; media conditions cannot read
+   custom properties, so the literal stays in sync by convention. */
+@media (max-width: 768px) {
+  .libref-page-header {
+    flex-wrap: wrap;
+  }
+}
 </style>

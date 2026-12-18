@@ -2,9 +2,9 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.review" :description="messages.review.description" />
     <div class="libref-card">
-      <el-form :inline="true" @submit.prevent="applyFilters">
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="applyFilters">
         <el-form-item :label="messages.review.colConfidence">
-          <LibrefSelect v-model="confidence" clearable class="libref-w-160" @change="applyFilters">
+          <LibrefSelect v-model="confidence" clearable @change="applyFilters">
             <el-option value="AMBIGUOUS" label="AMBIGUOUS" />
             <el-option value="INFERRED" label="INFERRED" />
             <el-option value="EXTRACTED" label="EXTRACTED" />
@@ -15,7 +15,6 @@
             v-model="keyword"
             :placeholder="messages.review.keywordPlaceholder"
             clearable
-            class="libref-w-260"
             @keyup.enter="applyFilters"
             @clear="applyFilters"
           />

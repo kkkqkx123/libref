@@ -1,6 +1,6 @@
 <template>
   <div class="libref-page">
-    <EmptyState  :description="messages.common.forbiddenPage">
+    <EmptyState :description="messages.common.forbiddenPage">
       <el-button type="primary" @click="back">{{ messages.common.backToSearch }}</el-button>
     </EmptyState>
   </div>

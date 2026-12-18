@@ -96,6 +96,11 @@
   --login-width: 420px;
   --input-min: 180px;
 
+  /* Responsive breakpoints. Media queries cannot read custom properties, so
+     the @media literals in utilities and scoped styles must stay in sync with
+     these tokens by convention. */
+  --breakpoint-narrow: 768px;
+
   /* Dialog and form control sizes. Template props reference these values. */
   --dialog-sm: 480px;
   --dialog-md: 640px;
@@ -133,7 +138,6 @@
   --z-toast: 300;
   --duration-fast: 0.15s;
   --ease-base: ease;
-  --focus-ring: 0 0 0 2px var(--brand-light);
 
   /* Element Plus theme mapping */
   --el-color-primary: var(--brand);
@@ -558,4 +562,12 @@ p {
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+/* Narrow screens: tighten the page rhythm. Media-query literals mirror
+   --breakpoint-narrow; custom properties cannot feed @media conditions. */
+@media (max-width: 768px) {
+  .libref-page {
+    padding: var(--sp-3);
+  }
 }

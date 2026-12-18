@@ -2,9 +2,9 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.requestApprovals" :description="messages.requests.approvalDescription" />
     <div class="libref-card">
-      <el-form :inline="true" @submit.prevent="applyFilters">
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="applyFilters">
         <el-form-item :label="messages.common.kind">
-          <LibrefSelect v-model="kind" clearable class="libref-w-160" @change="applyFilters">
+          <LibrefSelect v-model="kind" clearable @change="applyFilters">
             <el-option value="repo" :label="messages.common.repo" />
             <el-option value="docs" :label="messages.common.docs" />
           </LibrefSelect>
@@ -14,7 +14,6 @@
             v-model="keyword"
             :placeholder="messages.requests.keywordPlaceholder"
             clearable
-            class="libref-w-260"
             @keyup.enter="applyFilters"
             @clear="applyFilters"
           />

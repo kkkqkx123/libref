@@ -49,6 +49,7 @@ const REQUIRED_LIGHT_ONLY = [
   '--layout-max', '--layout-shell-height', '--content-narrow', '--sidebar-width',
   '--sidebar-min-width', '--sidebar-max-width', '--sidebar-item-height', '--sidebar-resize-width',
   '--login-width', '--input-min',
+  '--breakpoint-narrow',
   '--dialog-sm', '--dialog-md', '--dialog-lg', '--dialog-xl',
   '--form-label-sm', '--form-label-md', '--form-label-lg', '--form-label-xl',
   '--w-100', '--w-110', '--w-120', '--w-140', '--w-160', '--w-180',
@@ -58,7 +59,6 @@ const REQUIRED_LIGHT_ONLY = [
   '--size-dot',
   '--z-header', '--z-sidebar', '--z-dialog', '--z-toast',
   '--duration-fast', '--ease-base',
-  '--focus-ring',
 ];
 
 function block(pattern) {
@@ -134,7 +134,11 @@ const VAR_FALLBACK = /var\(--[\w-]+\s*,/;
 function stripComments(text) {
   return text
     .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[\s(])\/\/[^\n]*/gm, '$1');
+    .replace(/(^|[\s(])\/\/[^\n]*/gm, '$1')
+    // @media preambles carry literal breakpoints by design (media conditions
+    // cannot read custom properties); drop them so the width literal inside
+    // a condition is not mistaken for a style declaration.
+    .replace(/@media[^{]*\{/g, '{');
 }
 
 function checkStyleText(text, where) {

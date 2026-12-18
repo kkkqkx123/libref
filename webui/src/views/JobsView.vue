@@ -6,7 +6,7 @@
       </template>
     </PageHeader>
     <div class="libref-card">
-      <el-form :inline="true" @submit.prevent="reload">
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent="reload">
         <el-form-item :label="messages.common.limit">
           <el-input-number v-model="limit" :min="1" :max="200" @change="reload" />
         </el-form-item>

@@ -2,16 +2,16 @@
   <div class="libref-page">
     <PageHeader :title="messages.routes.catalog" :description="messages.catalog.description" />
     <div class="libref-card">
-      <el-form :inline="true" @submit.prevent>
+      <el-form label-position="top" class="libref-filter-form" @submit.prevent>
         <el-form-item :label="messages.common.ecosystem">
-          <EcosystemSelect v-model="ecosystem" :options="catalogEcosystems" :placeholder="messages.common.allEcosystems" @change="onEcosystemChange" class="libref-w-160"/>
+          <EcosystemSelect v-model="ecosystem" :options="catalogEcosystems" :placeholder="messages.common.allEcosystems" @change="onEcosystemChange"/>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="reload">{{ messages.common.refresh }}</el-button>
         </el-form-item>
       </el-form>
     </div>
-    <LoadingPanel v-if="loading" />
+    <LoadingPanel v-if="loading && filteredLibraries.length === 0" />
     <ErrorState v-else-if="error" :message="error" :request-id="requestId" @retry="reload" />
     <template v-else>
       <EmptyState v-if="filteredLibraries.length === 0" :description="messages.catalog.empty" />

@@ -8,7 +8,7 @@
     </PageHeader>
 
     <el-tabs v-model="tab">
-      <el-tab-pane v-if="canKeys"  :label="messages.admin.keysTab" name="keys">
+      <el-tab-pane v-if="canKeys" :label="messages.admin.keysTab" name="keys">
         <div class="libref-stack-lg">
         <el-form :inline="true" @submit.prevent="reloadTenantScoped">
           <el-form-item :label="messages.admin.tenant">
