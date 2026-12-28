@@ -33,12 +33,13 @@ def _seed(conn) -> dict[str, int]:
     seed_library_version(conn)
     store = DocumentStore(conn)
     ids: dict[str, int] = {}
-    for key, url, body in (
-        ("plain", "https://d.example/plain.html", "quetzalhybrid plain body text"),
+    for key, url, body, entities in (
+        ("plain", "https://d.example/plain.html", "quetzalhybrid plain body text", []),
         (
             "pattern",
             "https://d.example/pattern.html",
             "quetzalhybrid numpy.array numpy.zeros workflow body",
+            ["numpy.array", "numpy.zeros"],
         ),
     ):
         r = store.store_page(
@@ -46,7 +47,16 @@ def _seed(conn) -> dict[str, int]:
             1,
             url,
             "stored",
-            chunks=[Chunk(url=url, path="G", title="G", content=body, sort_order=0)],
+            chunks=[
+                Chunk(
+                    url=url,
+                    path="G",
+                    title="G",
+                    content=body,
+                    sort_order=0,
+                    entities=entities,
+                )
+            ],
             raw_content=body,
         )
         ids[key] = r.inserted_ids[0]
@@ -114,7 +124,7 @@ def test_hybrid_marks_sources_and_fused_score_sorted(
 ) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    s = make_settings(monkeypatch, tmp_path)
     vec = _FakeVec([ids["pattern"], ids["plain"]])
     results, status = asyncio.run(
         HybridRetriever(conn, s, vec_store=vec, embed=_fake_embed).search_async(
@@ -137,12 +147,8 @@ def test_result_annotations_do_not_change_ranking(conn, tmp_path, monkeypatch) -
     )
     conn.commit()
     monkeypatch.chdir(tmp_path)
-    off = make_settings(
-        monkeypatch, tmp_path, doc_feature_annotation_top_n=0, freq_alpha=0.0
-    )
-    on = make_settings(
-        monkeypatch, tmp_path, doc_feature_annotation_top_n=5, freq_alpha=0.0
-    )
+    off = make_settings(monkeypatch, tmp_path, doc_feature_annotation_top_n=0)
+    on = make_settings(monkeypatch, tmp_path, doc_feature_annotation_top_n=5)
 
     def search(settings):
         vec = _FakeVec([ids["pattern"], ids["plain"]])
@@ -160,10 +166,10 @@ def test_result_annotations_do_not_change_ranking(conn, tmp_path, monkeypatch) -
     assert any(r.get("annotations") for r in after)
 
 
-def test_freq_alpha_zero_is_noop(conn, tmp_path, monkeypatch) -> None:
+def test_usage_coverage_zero_is_noop(conn, tmp_path, monkeypatch) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    s = make_settings(monkeypatch, tmp_path)
     vec = _FakeVec([ids["plain"], ids["pattern"]])
     rec = HybridRetriever(conn, s, vec_store=vec, embed=_fake_embed)
     rrf_order = rec._rrf([ids["plain"], ids["pattern"]], [ids["plain"], ids["pattern"]])
@@ -171,14 +177,25 @@ def test_freq_alpha_zero_is_noop(conn, tmp_path, monkeypatch) -> None:
     assert [r["id"] for r in results] == rrf_order
 
 
-def test_freq_bonus_promotes_pattern_doc(conn, tmp_path, monkeypatch) -> None:
+def test_semantic_query_gates_off_mining_bonus(conn, tmp_path, monkeypatch) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=5.0)
+    s = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=1.0)
+    vec = _FakeVec([ids["plain"], ids["pattern"]])
+    rec = HybridRetriever(conn, s, vec_store=vec, embed=_fake_embed)
+    rrf_order = rec._rrf([ids["plain"], ids["pattern"]], [ids["plain"], ids["pattern"]])
+    results, _status = asyncio.run(rec.search_async("quetzalhybrid", limit=8))
+    assert [r["id"] for r in results] == rrf_order
+
+
+def test_conditional_coverage_promotes_pattern_doc(conn, tmp_path, monkeypatch) -> None:
+    ids = _seed(conn)
+    monkeypatch.chdir(tmp_path)
+    s = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=1.0)
     vec = _FakeVec([ids["plain"], ids["pattern"]])
     results, _status = asyncio.run(
         HybridRetriever(conn, s, vec_store=vec, embed=_fake_embed).search_async(
-            "quetzalhybrid", limit=8
+            "quetzalhybrid numpy.array", limit=8
         )
     )
     assert next(r["id"] for r in results) == ids["pattern"]
@@ -228,6 +245,7 @@ def test_precise_attribution_ignores_substring(conn, tmp_path, monkeypatch) -> N
                 title="G",
                 content="quetzalgate numpy.array usage",
                 sort_order=0,
+                entities=["numpy.array"],
             )
         ],
         raw_content="quetzalgate numpy.array usage",
@@ -244,6 +262,7 @@ def test_precise_attribution_ignores_substring(conn, tmp_path, monkeypatch) -> N
                 title="G",
                 content="quetzalgate my_numpy.arrayish helper",
                 sort_order=0,
+                entities=["my_numpy.arrayish"],
             )
         ],
         raw_content="quetzalgate my_numpy.arrayish helper",
@@ -258,11 +277,11 @@ def test_precise_attribution_ignores_substring(conn, tmp_path, monkeypatch) -> N
     )
     conn.commit()
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=5.0)
+    s = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=1.0)
     vec = _FakeVec([miss.inserted_ids[0], hit.inserted_ids[0]])
     results, _status = asyncio.run(
         HybridRetriever(conn, s, vec_store=vec, embed=_fake_embed).search_async(
-            "quetzalgate", limit=8
+            "quetzalgate numpy.array", limit=8
         )
     )
     first = next(r["id"] for r in results)
@@ -272,14 +291,14 @@ def test_precise_attribution_ignores_substring(conn, tmp_path, monkeypatch) -> N
 def test_dual_track_gate_records_both_roads(conn, tmp_path, monkeypatch) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=5.0)
+    s = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=1.0)
     vec = _FakeVec([ids["pattern"], ids["plain"]])
     fts_only, _status = asyncio.run(
-        HybridRetriever(conn, s).search_async("quetzalhybrid", limit=8)
+        HybridRetriever(conn, s).search_async("quetzalhybrid numpy.array", limit=8)
     )
     hybrid, status = asyncio.run(
         HybridRetriever(conn, s, vec_store=vec, embed=_fake_embed).search_async(
-            "quetzalhybrid", limit=8
+            "quetzalhybrid numpy.array", limit=8
         )
     )
     assert status["degraded"] is False
@@ -326,7 +345,7 @@ def test_quality_gate_mrr_recall_no_regression(conn, tmp_path, monkeypatch) -> N
         ("quickstart meadow", {ids["quick"]}),
     ]
     monkeypatch.chdir(tmp_path)
-    settings = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    settings = make_settings(monkeypatch, tmp_path)
     fts_mrrs: list[float] = []
     fts_recalls: list[float] = []
     for query, relevant in cases:
@@ -422,11 +441,11 @@ def test_preset_rejects_unknown(conn, tmp_path, monkeypatch) -> None:
 def test_precise_preset_skips_vectors(conn, tmp_path, monkeypatch) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=5.05)
+    s = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=1.0)
     vec = _FakeVec([ids["pattern"], ids["plain"]])
     results, status = asyncio.run(
         SearchService(conn, s, vec_store=vec, embed=_fake_embed).search_with_mode(
-            "quetzalhybrid", "precise", limit=8
+            "quetzalhybrid numpy.array", "precise", limit=8
         )
     )
     assert results
@@ -438,7 +457,7 @@ def test_precise_preset_skips_vectors(conn, tmp_path, monkeypatch) -> None:
 def test_status_carries_road_counts(conn, tmp_path, monkeypatch) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    s = make_settings(monkeypatch, tmp_path)
     vec = _FakeVec([ids["pattern"], ids["plain"]])
     results, status = asyncio.run(
         HybridRetriever(conn, s, vec_store=vec, embed=_fake_embed).search_async(
@@ -478,7 +497,7 @@ def test_thorough_enables_window_by_default(conn, tmp_path, monkeypatch) -> None
         raw_content="quetzalwindow",
     )
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    s = make_settings(monkeypatch, tmp_path)
     results, status = asyncio.run(
         HybridRetriever(conn, s).search_async(
             "quetzalwindow", limit=1, expand_window=True
@@ -523,7 +542,7 @@ def test_auxiliary_lane_twin_is_dropped(conn, tmp_path, monkeypatch) -> None:
         raw_content=body,
     )
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    s = make_settings(monkeypatch, tmp_path)
     results, _status = asyncio.run(
         HybridRetriever(conn, s).search_async("quetzaltwin", limit=8)
     )
@@ -533,7 +552,7 @@ def test_auxiliary_lane_twin_is_dropped(conn, tmp_path, monkeypatch) -> None:
 def test_rerank_failure_is_reported_once(conn, tmp_path, monkeypatch) -> None:
     _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    s = make_settings(monkeypatch, tmp_path)
 
     async def boom(query: str, texts: list[str], top_n: int | None):
         raise RuntimeError("provider down")
@@ -550,7 +569,7 @@ def test_rerank_failure_is_reported_once(conn, tmp_path, monkeypatch) -> None:
 def test_rerank_success_is_reported(conn, tmp_path, monkeypatch) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    s = make_settings(monkeypatch, tmp_path)
 
     async def rank(query: str, texts: list[str], top_n: int | None):
         return [
@@ -572,7 +591,7 @@ def test_rerank_head_covers_requested_limit(conn, tmp_path, monkeypatch) -> None
     monkeypatch.chdir(tmp_path)
     # top_n below the requested limit: the rerank head must widen to the limit
     # instead of returning an un-reranked tail.
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0, rerank_top_n=1)
+    s = make_settings(monkeypatch, tmp_path, rerank_top_n=1)
     seen_sizes: list[int] = []
 
     async def rank(query: str, texts: list[str], top_n: int | None):
@@ -590,7 +609,7 @@ def test_rerank_head_covers_requested_limit(conn, tmp_path, monkeypatch) -> None
 def test_debug_off_keeps_status_unchanged(conn, tmp_path, monkeypatch) -> None:
     _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    s = make_settings(monkeypatch, tmp_path)
     results, status = asyncio.run(
         HybridRetriever(
             conn, s, vec_store=_FakeVec([1]), embed=_fake_embed
@@ -607,7 +626,7 @@ def test_debug_on_attaches_stages_matching_final_order(
 
     _seed(conn)
     monkeypatch.chdir(tmp_path)
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0)
+    s = make_settings(monkeypatch, tmp_path)
     debug = DebugCollector(True)
     results, status = asyncio.run(
         HybridRetriever(

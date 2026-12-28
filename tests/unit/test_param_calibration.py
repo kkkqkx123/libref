@@ -11,8 +11,8 @@ import pytest
 from libref.mining.cluster import cluster_apis, stability_report
 from libref.mining.scoring import (
     capped_alpha,
-    support_for_content,
-    support_for_entities,
+    conditional_coverage_for_entities,
+    query_api_anchors,
 )
 from libref.store.retriever.fusion import Fusion
 from tests.conftest import make_settings
@@ -59,14 +59,30 @@ def test_capped_alpha_gates_weak_reuse(monkeypatch, tmp_path) -> None:
     assert capped_alpha(0.15, 2.0) == pytest.approx(0.15)
 
 
-def test_support_normalization_is_monotone(monkeypatch, tmp_path) -> None:
-    plist = [(["a.x", "a.y"], 4), (["a.x"], 2)]
-    assert support_for_entities(["a.x"], plist) == pytest.approx(1.0)
-    assert support_for_entities(["a.y"], plist) == pytest.approx(1.0)
-    assert support_for_entities(["a.z"], plist) == 0.0
-    assert support_for_entities([], plist) == 0.0
-    assert support_for_content("call a.x then a.y", plist) == pytest.approx(1.0)
-    assert support_for_content("unrelated text", plist) == 0.0
+def test_query_api_anchors_require_mined_api_mentions(monkeypatch, tmp_path) -> None:
+    names = ["a.x", "a.y", "b.z"]
+    assert query_api_anchors("how to call a.x", names) == ["a.x"]
+    assert query_api_anchors("use x with y", names) == ["a.x", "a.y"]
+    assert query_api_anchors("conceptual overview", names) == []
+    assert query_api_anchors("axiom of design", names) == []
+
+
+def test_conditional_coverage_requires_query_anchor(monkeypatch, tmp_path) -> None:
+    plist = [(["a.x", "a.y"], 4), (["b.z"], 10)]
+    assert conditional_coverage_for_entities(["b.z"], ["a.x"], plist) == 0.0
+    assert conditional_coverage_for_entities(["a.x"], ["a.x"], plist) == pytest.approx(
+        0.5
+    )
+    assert conditional_coverage_for_entities(
+        ["a.x", "a.y"], ["a.x"], plist
+    ) == pytest.approx(1.0)
+    assert conditional_coverage_for_entities(["a.y"], ["a.y"], plist) == pytest.approx(
+        0.5
+    )
+    assert conditional_coverage_for_entities([], ["a.x"], plist) == 0.0
+    assert conditional_coverage_for_entities(
+        ["a.x", "a.y"], ["a.x"], plist, clusters=[{"a.x", "a.y", "b.z"}]
+    ) == pytest.approx(1.0)
 
 
 def test_cluster_threshold_is_monotone(monkeypatch, tmp_path) -> None:
@@ -210,8 +226,9 @@ def test_default_settings_hold_calibration_invariants(monkeypatch, tmp_path) -> 
     settings = make_settings(monkeypatch, tmp_path)
     assert settings.rrf_k >= 1
     assert settings.candidate_multiplier >= 1
-    assert settings.freq_alpha >= 0
-    assert settings.facet_alpha >= 0
+    assert settings.usage_coverage_alpha == 0
+    assert settings.usage_expansion_budget == 0
+    assert settings.usage_intent_filters is False
     assert settings.cluster_threshold >= 0
     assert settings.cluster_min_size >= 1
     assert settings.facet_topn >= 1

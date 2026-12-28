@@ -952,8 +952,6 @@ def render(out_dir: Path) -> dict[str, Any]:
             settings = bench_settings(
                 db_path,
                 doc_feature_annotation_top_n=0,
-                freq_alpha=0.0,
-                facet_alpha=0.0,
             )
             pipeline = PagePipeline(settings)
             _library_id, version_id, doc_ids = _seed_version(

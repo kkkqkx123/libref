@@ -1,9 +1,10 @@
-"""Mining-weight wiring checks on a hermetic synthetic corpus.
+"""Mining-signal wiring checks on a hermetic synthetic corpus.
 
-Scope: process correctness only (bonus plumbing, health gating, noop identity).
-This file is NOT a calibration basis: parameter values must come from the
-real-project benchmark (`tests/e2e/bench/sweep.py --group mining_weight` on a
-rebuilt bench.db with doc-snippet usage mining). See docs/bench/design.md.
+Scope: query intent gating, conditional coverage, recall expansion and intent
+filters on a synthetic corpus. This file is NOT a calibration basis: parameter
+values must come from the real-project benchmark
+(`tests/e2e/bench/sweep.py --group mining_weight` on a rebuilt bench.db with
+doc-snippet usage mining). See docs/bench/design.md.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import pytest
 
 from libref.chunking import Chunk
 from libref.mining import pattern_hash
+from libref.services.docs.search import SearchService
 from libref.store.document_store import DocumentStore
 from libref.store.retriever import HybridRetriever
 from tests.conftest import make_settings, seed_library_version
@@ -39,18 +41,37 @@ def _seed(conn) -> dict[str, int]:
     store = DocumentStore(conn)
     ids: dict[str, int] = {}
     bodies = {
-        "pattern": "quetzalhybrid numpy.array numpy.zeros workflow body",
-        "facet": "quetzalhybrid pandas.read_csv header mode body",
-        "plain": "quetzalhybrid plain body text",
+        "pattern": (
+            "quetzalhybrid numpy.array numpy.zeros workflow body",
+            ["numpy.array", "numpy.zeros"],
+        ),
+        "companion": (
+            "quetzalhybrid reference body",
+            ["numpy.zeros"],
+        ),
+        "facet": (
+            "quetzalhybrid pandas.read_csv header mode body",
+            ["pandas.read_csv"],
+        ),
+        "plain": ("quetzalhybrid plain body text", []),
     }
-    for key, body in bodies.items():
+    for key, (body, entities) in bodies.items():
         url = f"https://d.example/{key}.html"
         out = store.store_page(
             1,
             1,
             url,
             "stored",
-            chunks=[Chunk(url=url, path="G", title="G", content=body, sort_order=0)],
+            chunks=[
+                Chunk(
+                    url=url,
+                    path="G",
+                    title="G",
+                    content=body,
+                    sort_order=0,
+                    entities=entities,
+                )
+            ],
             raw_content=body,
         )
         ids[key] = out.inserted_ids[0]
@@ -78,20 +99,32 @@ def _seed(conn) -> dict[str, int]:
         " facet_key, value, calls, scopes) VALUES(1, 1, ?, 'arg_shape', ?, ?, ?, ?)",
         (pid, "arg_shape|pandas.read_csv(_)", "pandas.read_csv(_)", 20, 8),
     )
-    conn.execute(
-        "INSERT INTO feature_facets(library_id, version_id, profile_id, facet,"
-        " facet_key, value, calls, scopes) VALUES(1, 1, ?, 'arg_shape', ?, ?, ?, ?)",
-        (pid, "arg_shape|other.api(_)", "other.api(_)", 2, 1),
-    )
+    for name in ("numpy.array", "numpy.zeros", "pandas.read_csv"):
+        conn.execute(
+            "INSERT INTO api_entities(version_id, library_id, qualified_name, kind)"
+            " VALUES(1, 1, ?, 'function')",
+            (name,),
+        )
+    for doc_id, name in (
+        (ids["companion"], "numpy.zeros"),
+        (ids["facet"], "pandas.read_csv"),
+    ):
+        conn.execute(
+            "INSERT INTO doc_api_links(library_id, version_id, document_id,"
+            " api_entity_id, match_kind, confidence)"
+            " VALUES(1, 1, ?, (SELECT id FROM api_entities WHERE qualified_name=?),"
+            " 'symbol', 1.0)",
+            (doc_id, name),
+        )
     conn.commit()
     return ids
 
 
-def _search(conn, settings, vec_order, query="quetzalhybrid"):
+def _search(conn, settings, vec_order, query="quetzalhybrid", **kwargs):
     vec = _FakeVec(vec_order)
     results, status = asyncio.run(
         HybridRetriever(conn, settings, vec_store=vec, embed=_fake_embed).search_async(
-            query, limit=8
+            query, limit=8, **kwargs
         )
     )
     return results, status
@@ -100,105 +133,141 @@ def _search(conn, settings, vec_order, query="quetzalhybrid"):
 def test_noop_equals_pure_rrf(conn, tmp_path, monkeypatch) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
-    order = [ids["plain"], ids["facet"], ids["pattern"]]
-    s = make_settings(monkeypatch, tmp_path, freq_alpha=0.0, facet_alpha=0.0)
-    results, status = _search(conn, s, order)
+    order = [ids["plain"], ids["pattern"]]
+    results, status = _search(conn, make_settings(monkeypatch, tmp_path), order)
     assert [r["id"] for r in results] == list(status["fused_order"])
 
 
-def test_freq_bonus_promotes_pattern_doc(conn, tmp_path, monkeypatch) -> None:
+def test_semantic_query_has_no_mining_bonus(conn, tmp_path, monkeypatch) -> None:
+    ids = _seed(conn)
+    monkeypatch.chdir(tmp_path)
+    order = [ids["plain"], ids["pattern"]]
+    s = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=1.0)
+    results, status = _search(conn, s, order, query="quetzalhybrid")
+    assert [r["id"] for r in results] == list(status["fused_order"])
+
+
+def test_conditional_coverage_promotes_pattern_doc(conn, tmp_path, monkeypatch) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
     order = [ids["plain"], ids["facet"], ids["pattern"]]
-    base_ids = [
-        r["id"]
-        for r in _search(
+    s = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=1.0)
+    results, _ = _search(conn, s, order, query="quetzalhybrid numpy.array")
+    assert next(r["id"] for r in results) == ids["pattern"]
+
+
+def test_facet_arg_shape_never_enters_scoring(conn, tmp_path, monkeypatch) -> None:
+    ids = _seed(conn)
+    monkeypatch.chdir(tmp_path)
+    order = [ids["plain"], ids["facet"], ids["pattern"]]
+    s = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=1.0)
+    results, _ = _search(conn, s, order, query="quetzalhybrid pandas.read_csv")
+    assert next(r["id"] for r in results) == ids["facet"]
+    assert results[0]["score"] == pytest.approx(
+        _search(
             conn,
-            make_settings(monkeypatch, tmp_path, freq_alpha=0.0, facet_alpha=0.0),
+            make_settings(monkeypatch, tmp_path),
             order,
-        )[0]
-    ]
-    boosted = _search(
-        conn,
-        make_settings(monkeypatch, tmp_path, freq_alpha=5.0, facet_alpha=0.0),
-        order,
-    )[0]
-    assert next(r["id"] for r in boosted) == ids["pattern"]
-    assert [r["id"] for r in boosted] != base_ids
+            query="quetzalhybrid pandas.read_csv",
+        )[0][0]["score"]
+    )
 
 
-def test_facet_bonus_promotes_facet_doc(conn, tmp_path, monkeypatch) -> None:
-    # Facet health is independent of pattern health: a freq carrier is not
-    # required, but the case is kept to prove carrier presence never blocks
-    # an independent facet lift.
-    ids = _seed(conn)
-    monkeypatch.chdir(tmp_path)
-    order = [ids["plain"], ids["pattern"], ids["facet"]]
-    carrier = make_settings(monkeypatch, tmp_path, freq_alpha=0.15, facet_alpha=0.0)
-    boosted = make_settings(monkeypatch, tmp_path, freq_alpha=0.15, facet_alpha=5.0)
-    base_rank = [r["id"] for r in _search(conn, carrier, order)[0]].index(ids["facet"])
-    top_rank = [r["id"] for r in _search(conn, boosted, order)[0]].index(ids["facet"])
-    assert top_rank < base_rank
-    assert next(r["id"] for r in _search(conn, boosted, order)[0]) == ids["facet"]
-
-
-def test_facet_bonus_promotes_without_carrier(conn, tmp_path, monkeypatch) -> None:
-    # No freq carrier: a strong facet side still lifts its target on its own
-    # health, which is the independence T3.1 requires.
-    ids = _seed(conn)
-    monkeypatch.chdir(tmp_path)
-    order = [ids["plain"], ids["pattern"], ids["facet"]]
-    base = make_settings(monkeypatch, tmp_path, freq_alpha=0.0, facet_alpha=0.0)
-    boosted = make_settings(monkeypatch, tmp_path, freq_alpha=0.0, facet_alpha=5.0)
-    base_rank = [r["id"] for r in _search(conn, base, order)[0]].index(ids["facet"])
-    top_rank = [r["id"] for r in _search(conn, boosted, order)[0]].index(ids["facet"])
-    assert top_rank < base_rank
-    assert next(r["id"] for r in _search(conn, boosted, order)[0]) == ids["facet"]
-
-
-def test_weak_signal_is_gated(conn, tmp_path, monkeypatch) -> None:
+def test_weak_signal_is_health_gated(conn, tmp_path, monkeypatch) -> None:
     ids = _seed(conn)
     conn.execute("DELETE FROM seq_patterns")
     conn.execute("DELETE FROM feature_facets")
     conn.commit()
     monkeypatch.chdir(tmp_path)
-    order = [ids["plain"], ids["facet"], ids["pattern"]]
-    s_off = make_settings(monkeypatch, tmp_path, freq_alpha=0.0, facet_alpha=0.0)
-    s_big = make_settings(monkeypatch, tmp_path, freq_alpha=5.0, facet_alpha=5.0)
-    assert [r["id"] for r in _search(conn, s_big, order)[0]] == [
-        r["id"] for r in _search(conn, s_off, order)[0]
-    ]
+    order = [ids["plain"], ids["pattern"]]
+    s_off = make_settings(monkeypatch, tmp_path)
+    s_on = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=1.0)
+    assert [
+        r["id"] for r in _search(conn, s_on, order, "quetzalhybrid numpy.array")[0]
+    ] == [r["id"] for r in _search(conn, s_off, order, "quetzalhybrid numpy.array")[0]]
+
+
+def test_usage_expansion_injects_companion_candidates(
+    conn, tmp_path, monkeypatch
+) -> None:
+    ids = _seed(conn)
+    monkeypatch.chdir(tmp_path)
+    query = "workflow numpy.array"
+    s_off = make_settings(monkeypatch, tmp_path)
+    off, _ = asyncio.run(
+        SearchService(conn, s_off).search_with_mode(query, "balanced", limit=3)
+    )
+    assert ids["companion"] not in [r["id"] for r in off]
+    s_on = make_settings(monkeypatch, tmp_path, usage_expansion_budget=3)
+    on, status = asyncio.run(
+        SearchService(conn, s_on).search_with_mode(query, "balanced", limit=3)
+    )
+    assert ids["companion"] in [r["id"] for r in on]
+    assert ids["companion"] in status["fused_order"]
+
+
+def test_usage_intent_filters_trigger_facet_filter(conn, tmp_path, monkeypatch) -> None:
+    ids = _seed(conn)
+    conn.execute(
+        "INSERT INTO doc_features(library_id, version_id, document_id, facet, value,"
+        " tenant_id) VALUES(1, 1, ?, 'code_ratio', ?, 'default')",
+        (ids["plain"], json.dumps({"kind": "ratio", "details": {"value": 0.0}})),
+    )
+    conn.execute(
+        "INSERT INTO doc_features(library_id, version_id, document_id, facet, value,"
+        " tenant_id) VALUES(1, 1, ?, 'block_type', ?, 'default')",
+        (ids["pattern"], json.dumps({"kind": "example"})),
+    )
+    conn.execute(
+        "INSERT INTO doc_features(library_id, version_id, document_id, facet, value,"
+        " tenant_id) VALUES(1, 1, ?, 'deprecated', ?, 'default')",
+        (ids["facet"], json.dumps({"kind": "flag", "details": {"value": 1}})),
+    )
+    conn.commit()
+    monkeypatch.chdir(tmp_path)
+    query = "quetzalhybrid example"
+    s_off = make_settings(monkeypatch, tmp_path)
+    off, _ = asyncio.run(
+        SearchService(conn, s_off).search_with_mode(query, "balanced", limit=8)
+    )
+    assert {r["id"] for r in off} == set(ids.values())
+    s_on = make_settings(monkeypatch, tmp_path, usage_intent_filters=True)
+    on, _ = asyncio.run(
+        SearchService(conn, s_on).search_with_mode(query, "balanced", limit=8)
+    )
+    assert [r["id"] for r in on] == [ids["pattern"]]
 
 
 def test_mining_weight_grid_metrics(conn, tmp_path, monkeypatch) -> None:
-    """Grid actually measured in this change: freq x facet on one query set.
+    """Grid measured on this wiring: off / conditional coverage / with expansion+filters.
 
-    Pseudo-judgments: Q_pattern rel={pattern}, Q_facet rel={facet}.
-    Reports recall@3/MRR@3 per variant plus the winning order. The table is
-    printed so the run log is the calibration record; assertions only guard
-    the qualitative shape (noop==RRF, bonuses promote their target).
+    Reports recall@3/MRR@3 per arm plus the winning order; assertions only guard
+    the qualitative shape (noop keeps RRF order, conditional coverage promotes
+    the anchored carrier).
     """
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
     vec_order = [ids["plain"], ids["facet"], ids["pattern"]]
     variants = [
-        ("freq0_facet0", 0.0, 0.0),
-        ("freq0.15_facet0.05(default)", 0.15, 0.05),
-        ("freq0.3_facet0.05", 0.3, 0.05),
-        ("freq0.15_facet0", 0.15, 0.0),
-        ("freq0.15_facet0.15", 0.15, 0.15),
-        ("freq0_facet0.05", 0.0, 0.05),
+        ("off", {}),
+        ("coverage", {"usage_coverage_alpha": 1.0}),
+        (
+            "coverage+expansion+filters",
+            {
+                "usage_coverage_alpha": 1.0,
+                "usage_expansion_budget": 3,
+                "usage_intent_filters": True,
+            },
+        ),
     ]
     queries = {
-        "Q_pattern": ({ids["pattern"]}, "quetzalhybrid numpy"),
-        "Q_facet": ({ids["facet"]}, "quetzalhybrid pandas"),
+        "Q_pattern": ({ids["pattern"]}, "quetzalhybrid numpy.array"),
+        "Q_facet": ({ids["facet"]}, "quetzalhybrid pandas.read_csv"),
     }
     print("\nvariant | query | top1 | recall@3 | MRR@3 | order")
     summary: dict[str, dict[str, float]] = {}
-    for name, freq, facet in variants:
-        settings = make_settings(
-            monkeypatch, tmp_path, freq_alpha=freq, facet_alpha=facet
-        )
+    for name, overrides in variants:
+        settings = make_settings(monkeypatch, tmp_path, **overrides)
         rec = {"recall": [], "mrr": []}
         orders: dict[str, str] = {}
         for qname, (relevant, text) in queries.items():
@@ -208,9 +277,9 @@ def test_mining_weight_grid_metrics(conn, tmp_path, monkeypatch) -> None:
             rec["recall"].append(1.0 if hit else 0.0)
             rec["mrr"].append(1.0 / hit if hit else 0.0)
             orders[qname] = ",".join(
-                {"pattern": "P", "facet": "F", "plain": "B"}[
-                    next(k for k, v in ids.items() if v == d)
-                ]
+                {"pattern": "P", "facet": "F", "plain": "B"}.get(
+                    next(k for k, v in ids.items() if v == d), "?"
+                )
                 for d in top3
             )
             print(
@@ -223,11 +292,7 @@ def test_mining_weight_grid_metrics(conn, tmp_path, monkeypatch) -> None:
             "mrr": sum(rec["mrr"]) / len(rec["mrr"]),
         }
     print("AVERAGE recall/MRR per variant:")
-    for name, freq, facet in variants:
+    for name, _overrides in variants:
         avg = summary[name]
         print(f"{name}: recall={avg['recall']:.3f} mrr={avg['mrr']:.3f}")
-    # Qualitative guards: default promotes a mining hit over the plain control
-    # on at least one query; noop keeps the injected vector order on Q_pattern.
-    assert (
-        summary["freq0.15_facet0.05(default)"]["mrr"] >= summary["freq0_facet0"]["mrr"]
-    )
+    assert summary["coverage"]["mrr"] >= summary["off"]["mrr"]

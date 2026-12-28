@@ -695,8 +695,8 @@ def test_frontend_update_rejects_out_of_range_retrieval_weights(
         ("rrf_w_fts", -0.1),
         ("rrf_w_fts", 101.0),
         ("rrf_w_vec", -1),
-        ("freq_alpha", 1.5),
-        ("freq_alpha", -0.01),
+        ("usage_coverage_alpha", 1.5),
+        ("usage_coverage_alpha", -0.01),
         ("rerank_top_n", 0),
         ("rerank_candidate_limit", -5),
     ]:
@@ -717,14 +717,14 @@ def test_frontend_update_accepts_in_range_retrieval_weights(
         {
             "rrf_w_fts": 2.0,
             "rrf_w_vec": 0.0,
-            "freq_alpha": 1,
+            "usage_coverage_alpha": 0.2,
             "rerank_top_n": 20,
             "rerank_candidate_limit": 40,
         },
     )
     assert loaded.rrf_w_fts == 2.0
     assert loaded.rrf_w_vec == 0.0
-    assert loaded.freq_alpha == 1
+    assert loaded.usage_coverage_alpha == 0.2
     assert loaded.rerank_top_n == 20
     assert loaded.rerank_candidate_limit == 40
     persisted = tmp_path / ".config" / "libref" / "libref.toml"

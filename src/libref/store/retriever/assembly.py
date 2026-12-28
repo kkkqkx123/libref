@@ -1,7 +1,7 @@
 """Passage assembly and evidence window expansion.
 
-Channel order is document retrieval first, then exact-only mining reads.
-Retrieval weighting reads only reuse signals; weak signals never change ranking.
+Mining scoring is gated on query API anchors and measures conditional coverage
+of query-anchored usage patterns; semantic queries without anchors get no bonus.
 """
 
 from __future__ import annotations
@@ -11,45 +11,13 @@ from typing import TYPE_CHECKING, Any
 from libref.mining.idiom import reuse_diversity
 from libref.mining.scoring import (
     capped_alpha,
-    content_idents,
-    facet_bonus_for_entities,
-    name_hit,
-    support_for_content,
-    support_for_entities,
+    conditional_coverage_for_entities,
+    query_api_anchors,
 )
-
-
-def _gated_alphas(raw_alpha, facet_alpha, pattern_reuse, facet_reuse):
-    return (
-        capped_alpha(float(raw_alpha), float(pattern_reuse)),
-        capped_alpha(float(facet_alpha), float(facet_reuse)),
-    )
-
-
-def _pattern_bonus(have_entities, content, plist, alpha):
-    if alpha <= 0 or not plist:
-        return 0.0
-    if have_entities:
-        return support_for_entities(have_entities, plist)
-    return support_for_content(content or "", plist)
-
-
-def _facet_bonus(have_entities, content, weights, gate):
-    if gate <= 0 or not weights:
-        return 0.0
-    if have_entities:
-        return facet_bonus_for_entities(have_entities, weights)
-    full, toks = content_idents(content or "")
-    return max(
-        (float(weight) for callee, weight in weights if name_hit(callee, full, toks)),
-        default=0.0,
-    )
-
-
 from libref.store.retriever.candidates import _fetch_details
 from libref.store.retriever.features import (
-    _facet_reusability,
-    _facet_weights,
+    _cluster_sets,
+    _mined_api_names,
     _pattern_supports,
     doc_feature_annotations,
 )
@@ -78,30 +46,26 @@ class Assembly:
             self._conn, fused, query, snippet_radius=radius, snippet_cap=cap
         )
         fts_set, vec_set = set(fts_ids), set(vec_ids)
-        raw_alpha = float(setting_or_default(self._settings, "freq_alpha"))
-        facet_alpha = float(setting_or_default(self._settings, "facet_alpha"))
+        raw_alpha = float(setting_or_default(self._settings, "usage_coverage_alpha"))
         rrf = self._rrf_scores(fts_ids, vec_ids)
         vids = sorted({details[d]["version_id"] for d in fused if d in details})
-        wanted: set[str] = set()
-        if raw_alpha > 0 or facet_alpha > 0:
-            for doc in fused:
-                info = details.get(doc)
-                if info is None:
-                    continue
-                for entity in info.get("entities", []) or []:
-                    if entity:
-                        wanted.add(str(entity))
-        patterns = _pattern_supports(self._conn, vids, wanted) if raw_alpha > 0 else {}
-        facet_weights = _facet_weights(self._conn, vids) if facet_alpha > 0 else {}
-        health_rows = [{"support": s} for plist in patterns.values() for _, s in plist]
-        pattern_health = reuse_diversity(health_rows, [])
-        facet_reuse = _facet_reusability(self._conn, vids) if facet_alpha > 0 else 0.0
-        alpha, facet_gate = _gated_alphas(
-            raw_alpha,
-            facet_alpha,
-            float(pattern_health.get("reusability", 0.0)),
-            float(facet_reuse),
-        )
+        anchors: list[str] = []
+        patterns: dict[int, list[tuple[list[str], int]]] = {}
+        clusters: dict[int, list[set[str]]] = {}
+        alpha = 0.0
+        if raw_alpha > 0 and vids:
+            anchors = query_api_anchors(query, _mined_api_names(self._conn, vids))
+            if anchors:
+                wanted = set(anchors)
+                patterns = _pattern_supports(self._conn, vids, wanted)
+                clusters = _cluster_sets(self._conn, vids)
+                health_rows = [
+                    {"support": s} for plist in patterns.values() for _, s in plist
+                ]
+                pattern_health = reuse_diversity(health_rows, [])
+                alpha = capped_alpha(
+                    raw_alpha, float(pattern_health.get("reusability", 0.0))
+                )
         scored: list[tuple[float, int]] = []
         for doc in fused:
             info = details.get(doc)
@@ -111,14 +75,17 @@ class Assembly:
                 base = rerank_scores.get(doc, rrf.get(doc, 0.0))
             else:
                 base = rrf.get(doc, 0.0)
-            plist = patterns.get(info["version_id"], [])
             have_entities = list(info.get("entities", []) or [])
-            bonus = _pattern_bonus(have_entities, info["content"], plist, alpha)
-            fweights = facet_weights.get(info["version_id"], [])
-            facet_bonus = _facet_bonus(
-                have_entities, info["content"], fweights, facet_gate
-            )
-            final = base * (1.0 + alpha * bonus + facet_gate * facet_bonus)
+            bonus = 0.0
+            if alpha > 0 and anchors:
+                vid = info["version_id"]
+                bonus = conditional_coverage_for_entities(
+                    have_entities,
+                    anchors,
+                    patterns.get(vid, []),
+                    clusters.get(vid, []),
+                )
+            final = base * (1.0 + alpha * bonus)
             scored.append((final, doc))
         scored.sort(key=lambda kv: kv[0], reverse=True)
         out: list[dict[str, Any]] = []

@@ -58,7 +58,8 @@ Branch B 的纯内存算法库：调用序列的模式挖掘（PrefixSpan）、�
 
 ### 检索评分原语（scoring.py）
 
-- `support_for_entities`：取能命中任一实体的最大模式支持度，除以列表内最高支持度归一到 0..1。
+- `query_api_anchors`：按 `content_idents`/`name_hit` 词面口径在已挖掘 API 名单中定位查询锚；无锚即关闭挖掘加分。
+- `conditional_coverage_for_entities`：仅取包含查询锚的模式/簇，按块对齐实体覆盖成员的比例计分，以含锚模式的最大支持度归一；不读正文词面。
 - `cluster_hit`：内容/实体覆盖**同一簇 ≥2 个成员**（weak = 恰 1 个）。
 - `capped_alpha(base_alpha, reusability, floor=0.02)`：语料可复用性弱时把挖掘加权封顶到 floor。
 
@@ -72,7 +73,7 @@ Branch B 的纯内存算法库：调用序列的模式挖掘（PrefixSpan）、�
 
 ## 对外接口
 
-`PrefixSpan`、`build_table`/`encode_sequences`/`decode_pattern`、`top_exact_names`/`prune_to_top_n`、`cluster_apis`、`build_feature_tree`、`aggregate_facets`、`synthesize_snippet`/`deduplicate_evidence`/`reuse_diversity`、`build_label_prompt`/`parse_label_payload`、`build_api_index`/`align_documents`/`cover_patterns`/`compare_consistency`、`scope_key`、`support_for_entities`/`capped_alpha` 等。
+`PrefixSpan`、`build_table`/`encode_sequences`/`decode_pattern`、`top_exact_names`/`prune_to_top_n`、`cluster_apis`、`build_feature_tree`、`aggregate_facets`、`synthesize_snippet`/`deduplicate_evidence`/`reuse_diversity`、`build_label_prompt`/`parse_label_payload`、`build_api_index`/`align_documents`/`cover_patterns`/`compare_consistency`、`scope_key`、`query_api_anchors`/`conditional_coverage_for_entities`/`capped_alpha` 等。
 
 ## 依赖与约束
 

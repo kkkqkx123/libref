@@ -69,12 +69,12 @@ def update_frontend_config(
                 raise ValueError(f"{key} must be a number")
             if value < 0 or value > 100:
                 raise ValueError(f"{key} must be within [0, 100]")
-    if "freq_alpha" in updates:
-        value = updates["freq_alpha"]
+    if "usage_coverage_alpha" in updates:
+        value = updates["usage_coverage_alpha"]
         if not isinstance(value, (int, float)) or isinstance(value, bool):
-            raise ValueError("freq_alpha must be a number")
+            raise ValueError("usage_coverage_alpha must be a number")
         if value < 0 or value > 1:
-            raise ValueError("freq_alpha must be within [0, 1]")
+            raise ValueError("usage_coverage_alpha must be within [0, 1]")
     for key in ("rerank_candidate_limit", "rerank_top_n"):
         if key in updates:
             value = updates[key]

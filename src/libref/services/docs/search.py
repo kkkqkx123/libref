@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from libref.limits import SEARCH_DEFAULT
@@ -45,9 +46,10 @@ class SearchService:
         ecosystem: str | None = None,
         limit: int = SEARCH_DEFAULT,
         tenant_id: str | None = None,
-        block_type: str | None = None,
+        block_type: str | Sequence[str] | None = None,
         exclude_deprecated: bool = False,
         aligned_only: bool = False,
+        min_code_ratio: float | None = None,
     ) -> list[dict[str, Any]]:
         """Exact full-text query: the FTS single path used by the precise preset."""
         from libref.config import setting_or_default
@@ -57,6 +59,9 @@ class SearchService:
             fts_search,
         )
 
+        block_type, exclude_deprecated, min_code_ratio = self._apply_usage_intent(
+            query, block_type, exclude_deprecated, min_code_ratio
+        )
         weights = (
             float(setting_or_default(self._settings, "fts_w_content")),
             float(setting_or_default(self._settings, "fts_w_title")),
@@ -170,9 +175,35 @@ class SearchService:
             block_type=block_type,
             exclude_deprecated=exclude_deprecated,
             aligned_only=aligned_only,
+            min_code_ratio=min_code_ratio,
         )
         keep_set = set(kept)
         return [item for item in out if int(item["id"]) in keep_set][:limit]
+
+    def _apply_usage_intent(
+        self,
+        query: str,
+        block_type: str | Sequence[str] | None,
+        exclude_deprecated: bool,
+        min_code_ratio: float | None,
+    ) -> tuple[str | Sequence[str] | None, bool, float | None]:
+        """Derive automatic facet filters from query intent when the switch is enabled."""
+        from libref.config import setting_or_default
+        from libref.store.retriever.features import usage_intent_filter_params
+
+        if not bool(setting_or_default(self._settings, "usage_intent_filters")):
+            return block_type, exclude_deprecated, min_code_ratio
+        params = usage_intent_filter_params(query)
+        if not params:
+            return block_type, exclude_deprecated, min_code_ratio
+        if block_type is None:
+            block_type = params.get("block_type")
+        exclude_deprecated = exclude_deprecated or bool(
+            params.get("exclude_deprecated")
+        )
+        if min_code_ratio is None:
+            min_code_ratio = params.get("min_code_ratio")
+        return block_type, exclude_deprecated, min_code_ratio
 
     async def search_with_mode(
         self,
@@ -185,9 +216,10 @@ class SearchService:
         limit: int = SEARCH_DEFAULT,
         expand_window: bool | None = None,
         tenant_id: str | None = None,
-        block_type: str | None = None,
+        block_type: str | Sequence[str] | None = None,
         exclude_deprecated: bool = False,
         aligned_only: bool = False,
+        min_code_ratio: float | None = None,
         debug=None,
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """Route presets: precise keeps the exact full-text path, the others fuse recall.
@@ -199,6 +231,9 @@ class SearchService:
         from libref.store.retriever import HybridRetriever
 
         use_preset = normalize_preset(preset)
+        block_type, exclude_deprecated, min_code_ratio = self._apply_usage_intent(
+            query, block_type, exclude_deprecated, min_code_ratio
+        )
         if use_preset == "precise":
             results = self.search_docs(
                 query,
@@ -210,6 +245,7 @@ class SearchService:
                 block_type=block_type,
                 exclude_deprecated=exclude_deprecated,
                 aligned_only=aligned_only,
+                min_code_ratio=min_code_ratio,
             )
             pool = pool_texts(self._conn, [int(r["id"]) for r in results])
             # The lexical lane cannot answer a query whose script the corpus never
@@ -242,6 +278,24 @@ class SearchService:
             expand = True
         else:
             expand = None
+        from libref.config import setting_or_default
+        from libref.store.retriever.candidates import _version_ids
+        from libref.store.retriever.features import usage_expansion_candidates
+
+        expansion_budget = int(
+            setting_or_default(self._settings, "usage_expansion_budget")
+        )
+        expansion_ids = (
+            usage_expansion_candidates(
+                self._conn,
+                query,
+                _version_ids(self._conn, library, version, ecosystem, tenant_id),
+                expansion_budget,
+                tenant_id=tenant_id,
+            )
+            if expansion_budget > 0
+            else []
+        )
         retriever = HybridRetriever(
             self._conn,
             self._settings,
@@ -261,4 +315,6 @@ class SearchService:
             block_type=block_type,
             exclude_deprecated=exclude_deprecated,
             aligned_only=aligned_only,
+            min_code_ratio=min_code_ratio,
+            expansion_ids=expansion_ids,
         )

@@ -120,14 +120,19 @@ rerank_top_n = 10
 rerank_truncate = 500
 
 [retrieval]
-# 混合检索：排名融合常数、双路权重、频次加成、命中窗口扩展
+# 混合检索：排名融合常数、双路权重、意图门控条件化覆盖、命中窗口扩展
 # preset 仅切换检索路由（precise=纯 FTS 单路；balanced/thorough=混合召回，
 # thorough 强制窗口扩展），不覆盖本节的 rrf/rerank/alpha 权重；权重对所有
 # preset 全局生效。
 rrf_k = 20
 rrf_w_fts = 1.0
 rrf_w_vec = 1.0
-freq_alpha = 0.15
+# 挖掘信号默认关闭；仅在查询锚定 API 时按包含该 API 的模式覆盖度加成
+usage_coverage_alpha = 0.0
+# 查询 API 的模式同伴与簇成员进入融合召回的候选上限，0 表示关闭
+usage_expansion_budget = 0
+# 参数/示例类查询自动触发块类型与代码比例过滤，默认关闭
+usage_intent_filters = false
 # 派生特征只做结果增强，不参与排序；0 表示关闭
 doc_feature_annotation_top_n = 5
 # 独立图查询边界：默认跳数、节点与扇出上限、序列模式候选上限、单次遍历逻辑邻接预算

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from typing import Any
 
 from libref.limits import SEARCH_DEFAULT
@@ -53,9 +54,11 @@ class HybridRetriever(Assembly, Fusion):
         limit: int = SEARCH_DEFAULT,
         expand_window: bool | None = None,
         tenant_id: str | None = None,
-        block_type: str | None = None,
+        block_type: str | Sequence[str] | None = None,
         exclude_deprecated: bool = False,
         aligned_only: bool = False,
+        min_code_ratio: float | None = None,
+        expansion_ids: list[int] | None = None,
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """Hybrid retrieval, returning results plus a status map with degraded reasons and road counts.
 
@@ -75,7 +78,12 @@ class HybridRetriever(Assembly, Fusion):
         )
         candidate_mult = int(setting_or_default(self._settings, "candidate_multiplier"))
         recall_budget = max(candidate_mult * limit, candidate_floor)
-        if block_type or exclude_deprecated or aligned_only:
+        if (
+            block_type
+            or min_code_ratio is not None
+            or exclude_deprecated
+            or aligned_only
+        ):
             recall_budget *= candidate_mult
         assemble_mult = int(setting_or_default(self._settings, "assemble_multiplier"))
         assemble_min = int(setting_or_default(self._settings, "assemble_min"))
@@ -185,7 +193,15 @@ class HybridRetriever(Assembly, Fusion):
                                 if len(merged) >= need:
                                     break
                             vec_ids = merged
-        fused = self._rrf(fts_ids, vec_ids)
+        expansion_slots = max(0, recall_budget - len(fts_ids))
+        expansion = (
+            [int(d) for d in dict.fromkeys(expansion_ids or [])][:expansion_slots]
+            if expansion_slots
+            else []
+        )
+        fts_set = set(fts_ids)
+        recall_ids = fts_ids + [d for d in expansion if d not in fts_set]
+        fused = self._rrf(recall_ids, vec_ids)
         fused_order = list(fused)
         fused = _collapse_duplicates(self._conn, fused)
         fused = filter_by_doc_facets(
@@ -194,11 +210,14 @@ class HybridRetriever(Assembly, Fusion):
             block_type=block_type,
             exclude_deprecated=exclude_deprecated,
             aligned_only=aligned_only,
+            min_code_ratio=min_code_ratio,
         )
         cross_lingual = _cross_lingual_miss(query, fts_ids, vec_ids)
         if self._debug is not None:
             self._debug.record("fts", fts_ids)
             self._debug.record("vec", vec_ids)
+            if expansion:
+                self._debug.record("expansion", expansion)
             self._debug.record("fused", fused_order)
         if not fused:
             status = self._status(
@@ -250,7 +269,7 @@ class HybridRetriever(Assembly, Fusion):
         results, window_ok = self._postprocess(
             query,
             fused[:assemble_window],
-            fts_ids,
+            recall_ids,
             vec_ids,
             expand_window=expand,
             window_radius=int(radius),

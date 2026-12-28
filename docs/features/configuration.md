@@ -8,7 +8,7 @@
 * 环境变量：字段名前加 `LIBREF_` 前缀（如 `job_wait_timeout_seconds` 对应 `LIBREF_JOB_WAIT_TIMEOUT_SECONDS`）。
 * 配置文件：`libref.toml`，按显式路径、当前目录、用户配置目录（`~/.config/libref/libref.toml`）顺序查找；分节写法与字段同名顶层键两形态并存，未知节与未知键直接报错。
 * 密钥字段（下表标「是」）只走环境变量，写入配置文件即报错；`config-show` 输出脱敏快照并可查看每个字段的来源标注。
-* 前端设置：管理页的配置页签经 Web 出口读取同一脱敏快照（值、来源、分节与指纹），共 31 项可由平台级主体修改（白名单见 `config_defaults.py` 的 `FRONTEND_WRITABLE_FIELDS`）：运行时开关（`chat_enabled`、`rerank_enabled`、`discovery_enabled`、`discovery_offline`、`registry_offline`、`registry_mirror`、`usage_mining_enabled`、`doc_code_mining_enabled`、`snapshot_enabled`、`retrieval_debug`、`quota_enabled`、`log_level`、`chat_enable_thinking`、`render_js_default`、`follow_links_default`）、检索权重（`rrf_w_fts`、`rrf_w_vec`、`rerank_candidate_limit`、`rerank_top_n`、`freq_alpha`，写入受范围校验约束）、端点与模型（`embedding_api_base`、`chat_api_base`、`chat_model`、`rerank_model`、`github_api_base`、`web_search_url`、`http_proxy`、`no_proxy`）、映射与列表（`registry_bases`、`registry_search_bases`、`mcp_enabled_tools`、`mcp_disabled_tools`）；修改写回当前生效的配置文件并刷新快照立即生效；已被环境变量覆盖的字段拒绝前端写入。密钥、启动绑定、鉴权边界与集合形态字段不开放前端写入，仅只读展示。
+* 前端设置：管理页的配置页签经 Web 出口读取同一脱敏快照（值、来源、分节与指纹），共 32 项可由平台级主体修改（白名单见 `config_defaults.py` 的 `FRONTEND_WRITABLE_FIELDS`）：运行时开关（`chat_enabled`、`rerank_enabled`、`discovery_enabled`、`discovery_offline`、`registry_offline`、`registry_mirror`、`usage_mining_enabled`、`doc_code_mining_enabled`、`snapshot_enabled`、`retrieval_debug`、`quota_enabled`、`log_level`、`chat_enable_thinking`、`render_js_default`、`follow_links_default`）、检索权重（`rrf_w_fts`、`rrf_w_vec`、`rerank_candidate_limit`、`rerank_top_n`、`usage_coverage_alpha`，写入受范围校验约束）、端点与模型（`embedding_api_base`、`chat_api_base`、`chat_model`、`rerank_model`、`github_api_base`、`web_search_url`、`http_proxy`、`no_proxy`）、映射与列表（`registry_bases`、`registry_search_bases`、`mcp_enabled_tools`、`mcp_disabled_tools`）；修改写回当前生效的配置文件并刷新快照立即生效；已被环境变量覆盖的字段拒绝前端写入。密钥、启动绑定、鉴权边界与集合形态字段不开放前端写入，仅只读展示。
 * 路径字段支持 `~` 展开：文件中相对路径相对配置文件所在目录，运行时相对路径相对启动目录，均冻结为绝对路径。
 * 向量集合形态字段（距离、图参数、落盘、分片、副本等）变更会触发集合重建；检索期与连接期参数就地生效。
 
@@ -160,14 +160,16 @@
 | llm_rate_per_sec | LIBREF_LLM_RATE_PER_SEC | 空 | 否 |
 | llm_burst | LIBREF_LLM_BURST | 8 | 否 |
 
-## [retrieval]（49 项）
+## [retrieval]（50 项）
 
 | 字段 | 环境变量 | 默认 | 密钥 |
 |---|---|---|---|
 | rrf_k | LIBREF_RRF_K | 20 | 否 |
 | rrf_w_fts | LIBREF_RRF_W_FTS | 1.0 | 否 |
 | rrf_w_vec | LIBREF_RRF_W_VEC | 1.0 | 否 |
-| freq_alpha | LIBREF_FREQ_ALPHA | 0.15 | 否 |
+| usage_coverage_alpha | LIBREF_USAGE_COVERAGE_ALPHA | 0.0 | 否 |
+| usage_expansion_budget | LIBREF_USAGE_EXPANSION_BUDGET | 0 | 否 |
+| usage_intent_filters | LIBREF_USAGE_INTENT_FILTERS | 关 | 否 |
 | candidate_multiplier | LIBREF_CANDIDATE_MULTIPLIER | 3 | 否 |
 | assemble_multiplier | LIBREF_ASSEMBLE_MULTIPLIER | 2 | 否 |
 | assemble_min | LIBREF_ASSEMBLE_MIN | 10 | 否 |
@@ -194,7 +196,6 @@
 | facet_lift_smoothing | LIBREF_FACET_LIFT_SMOOTHING | 0.05 | 否 |
 | guard_enabled | LIBREF_GUARD_ENABLED | 关 | 否 |
 | guard_max_line_distance | LIBREF_GUARD_MAX_LINE_DISTANCE | 1000 | 否 |
-| facet_alpha | LIBREF_FACET_ALPHA | 0.05 | 否 |
 | doc_feature_annotation_top_n | LIBREF_DOC_FEATURE_ANNOTATION_TOP_N | 5 | 否 |
 | graph_max_depth | LIBREF_GRAPH_MAX_DEPTH | 2 | 否 |
 | graph_max_nodes | LIBREF_GRAPH_MAX_NODES | 200 | 否 |

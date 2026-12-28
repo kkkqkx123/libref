@@ -210,8 +210,10 @@ class LibrefSettings(BaseSettings):
     rrf_k: int = Field(default=20, ge=1)
     rrf_w_fts: float = Field(default=1.0, ge=0)
     rrf_w_vec: float = Field(default=1.0, ge=0)
-    # Document-side feature weighting stays zero until semantic review signs off.
-    freq_alpha: float = Field(default=0.15, ge=0)
+    # Usage-coverage weighting stays zero until the three-arm experiment picks a default.
+    usage_coverage_alpha: float = Field(default=0.0, ge=0, le=1)
+    usage_expansion_budget: int = Field(default=0, ge=0)
+    usage_intent_filters: bool = False
     candidate_multiplier: int = Field(default=3, ge=1)
     assemble_multiplier: int = Field(default=2, ge=1)
     assemble_min: int = Field(default=10, ge=1)
@@ -246,8 +248,7 @@ class LibrefSettings(BaseSettings):
     facet_lift_smoothing: float = Field(default=0.05, ge=0)
     guard_enabled: bool = False
     guard_max_line_distance: int = Field(default=1000, ge=0)
-    # Calibration status: pending a grid report; zero keeps annotation only.
-    facet_alpha: float = Field(default=0.05, ge=0)
+    # Derived document features annotate results only and never enter scoring.
     doc_feature_annotation_top_n: int = Field(default=5, ge=0)
     graph_max_depth: int = Field(default=2, ge=1, le=5)
     graph_max_nodes: int = Field(default=200, ge=1)
