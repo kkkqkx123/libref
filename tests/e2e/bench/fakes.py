@@ -70,12 +70,13 @@ class SqliteVecStore:
     over every row.
     """
 
-    def __init__(self, conn, embedder) -> None:
+    def __init__(self, conn, embedder, cache_path: Path | None = None) -> None:
         self._conn = conn
         self._embedder = embedder
         self._cache: dict[int, list[float]] = {}
         self._matrices: dict[int, tuple[list[int], Any]] = {}
         self._batch = 256
+        self._cache_path = cache_path
 
     def _vector_rows(self, version_id: int | None = None) -> list[tuple[int, str]]:
         import json
@@ -105,23 +106,51 @@ class SqliteVecStore:
             )
         return out
 
+    def _signature(self, rows: list[tuple[int, str]]) -> str:
+        """Exact content signature so a cache never outlives its db or model."""
+        import hashlib
+
+        digest = hashlib.blake2b(digest_size=16)
+        model = getattr(self._embedder, "model", type(self._embedder).__name__)
+        digest.update(f"{model}\0".encode())
+        for doc_id, text in rows:
+            digest.update(f"{doc_id}\0{text}\0".encode())
+        return digest.hexdigest()
+
     async def prepare(self) -> int:
-        """Encode every vector-lane chunk missing from the cache; ids already known are skipped."""
-        todo = [
-            (doc_id, text)
-            for doc_id, text in self._vector_rows()
-            if doc_id not in self._cache
-        ]
-        for start in range(0, len(todo), self._batch):
-            batch = todo[start : start + self._batch]
+        """Encode every vector-lane chunk; reuse a matching on-disk cache when given."""
+        import pickle
+
+        import numpy as np
+
+        rows = self._vector_rows()
+        signature = self._signature(rows)
+        if self._cache_path is not None and self._cache_path.is_file():
+            with self._cache_path.open("rb") as handle:
+                cached = pickle.load(handle)
+            if cached.get("signature") == signature:
+                self._cache = dict(zip(cached["ids"].tolist(), cached["vectors"]))
+                return 0
+        for start in range(0, len(rows), self._batch):
+            batch = rows[start : start + self._batch]
             vectors = await self._embedder([text for _, text in batch])
             if len(vectors) != len(batch):
                 raise RuntimeError(
                     f"embedding count mismatch: got {len(vectors)}, want {len(batch)}"
                 )
             for (doc_id, _), vector in zip(batch, vectors):
-                self._cache[doc_id] = vector
-        return len(todo)
+                self._cache[doc_id] = np.asarray(vector, dtype=np.float32)
+        if self._cache_path is not None and rows:
+            self._cache_path.parent.mkdir(parents=True, exist_ok=True)
+            ids = np.asarray([doc_id for doc_id, _ in rows], dtype=np.int64)
+            matrix = np.asarray([self._cache[int(doc_id)] for doc_id in ids])
+            with self._cache_path.open("wb") as handle:
+                pickle.dump(
+                    {"signature": signature, "ids": ids, "vectors": matrix},
+                    handle,
+                    protocol=pickle.HIGHEST_PROTOCOL,
+                )
+        return len(rows)
 
     def _matrix(self, version_id: int) -> tuple[list[int], Any]:
         """Dense matrix of one corpus plus its row ids, built once per corpus."""

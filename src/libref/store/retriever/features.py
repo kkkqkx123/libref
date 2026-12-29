@@ -238,14 +238,15 @@ def usage_expansion_candidates(
     budget: int,
     *,
     tenant_id: str | None = None,
+    api_names: set[str] | None = None,
 ) -> list[int]:
     """Documents aligned to pattern companions or cluster peers of query APIs."""
     if budget <= 0 or not version_ids:
         return []
-    api_names = _mined_api_names(conn, version_ids)
-    if not api_names:
+    names = _mined_api_names(conn, version_ids) if api_names is None else api_names
+    if not names:
         return []
-    anchors = query_api_anchors(query, api_names)
+    anchors = query_api_anchors(query, names)
     if not anchors:
         return []
     anchor_set = set(anchors)
@@ -334,30 +335,6 @@ def _pattern_supports(
         out[vid].sort(key=lambda item: (-item[1], item[0]))
         del out[vid][500:]
     return out
-
-
-def _facet_reusability(conn: sqlite3.Connection, version_ids: list[int]) -> float:
-    """Facet health from arg-shape call coverage, independent of pattern health.
-
-    Pattern gating answers whether sequences repeat; facet gating answers whether
-    call shapes concentrate on a few callees. The two signals share the same
-    diversity formula but read different tables, so a zero pattern side never
-    starves a strong facet side."""
-    from libref.mining.facets import FACET_ARG_SHAPE
-    from libref.mining.idiom import reuse_diversity
-
-    if not version_ids:
-        return 0.0
-    profiles = _profile_id_by_version(conn, version_ids)
-    if not profiles:
-        return 0.0
-    marks = ",".join("?" for _ in profiles.values())
-    rows = conn.execute(
-        f"SELECT calls FROM feature_facets WHERE profile_id IN ({marks}) AND facet=?",
-        (*profiles.values(), FACET_ARG_SHAPE),
-    ).fetchall()
-    health = reuse_diversity([{"support": int(calls)} for (calls,) in rows], [])
-    return float(health.get("reusability", 0.0))
 
 
 def _cluster_sets(

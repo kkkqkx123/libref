@@ -170,7 +170,7 @@
 | rrf_w_fts | 浮点（≥0） | 1.0 | LIBREF_RRF_W_FTS | 全文路权重 |
 | rrf_w_vec | 浮点（≥0） | 1.0 | LIBREF_RRF_W_VEC | 向量路权重 |
 | usage_coverage_alpha | 浮点（0～1） | 0.0 | LIBREF_USAGE_COVERAGE_ALPHA | 查询锚定 API 后按包含该 API 的模式覆盖度加权，默认关闭 |
-| usage_expansion_budget | 整数（≥0） | 0 | LIBREF_USAGE_EXPANSION_BUDGET | 查询 API 的模式同伴与簇成员进入融合召回的候选上限 |
+| usage_expansion_budget | 整数（≥0） | 0 | LIBREF_USAGE_EXPANSION_BUDGET | 查询 API 的模式同伴与簇成员在既有召回预算内竞争槽位的上限 |
 | usage_intent_filters | 布尔 | 关 | LIBREF_USAGE_INTENT_FILTERS | 参数/示例类查询自动触发块类型与代码比例过滤 |
 | doc_feature_annotation_top_n | 整数（≥0） | 5 | LIBREF_DOC_FEATURE_ANNOTATION_TOP_N | 结果增强的 top-N 数量，0 表示关闭 |
 | graph_max_depth | 整数（1～5） | 2 | LIBREF_GRAPH_MAX_DEPTH | 独立图查询的默认最大跳数 |

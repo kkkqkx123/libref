@@ -225,7 +225,7 @@ def test_usage_intent_filters_trigger_facet_filter(conn, tmp_path, monkeypatch) 
     )
     conn.commit()
     monkeypatch.chdir(tmp_path)
-    query = "quetzalhybrid example"
+    query = "quetzalhybrid example numpy.array"
     s_off = make_settings(monkeypatch, tmp_path)
     off, _ = asyncio.run(
         SearchService(conn, s_off).search_with_mode(query, "balanced", limit=8)
@@ -236,6 +236,123 @@ def test_usage_intent_filters_trigger_facet_filter(conn, tmp_path, monkeypatch) 
         SearchService(conn, s_on).search_with_mode(query, "balanced", limit=8)
     )
     assert [r["id"] for r in on] == [ids["pattern"]]
+
+
+def test_usage_intent_requires_api_anchor(conn, tmp_path, monkeypatch) -> None:
+    """Cue words alone never trigger mining-derived facet filters."""
+    ids = _seed(conn)
+    conn.execute(
+        "INSERT INTO doc_features(library_id, version_id, document_id, facet, value,"
+        " tenant_id) VALUES(1, 1, ?, 'code_ratio', ?, 'default')",
+        (ids["pattern"], json.dumps({"kind": "ratio", "details": {"value": 0.5}})),
+    )
+    conn.commit()
+    monkeypatch.chdir(tmp_path)
+    s_on = make_settings(monkeypatch, tmp_path, usage_intent_filters=True)
+    results, status = asyncio.run(
+        SearchService(conn, s_on).search_with_mode(
+            "quetzalhybrid example", "balanced", limit=8
+        )
+    )
+    assert {r["id"] for r in results} == set(ids.values())
+    assert status["filter_survivors"] is None
+
+
+def test_auto_intent_falls_back_when_pool_too_small(
+    conn, tmp_path, monkeypatch
+) -> None:
+    """Automatic intent filters cannot shrink the candidate pool below the limit."""
+    ids = _seed(conn)
+    for doc_id in ids.values():
+        conn.execute(
+            "INSERT INTO doc_features(library_id, version_id, document_id, facet,"
+            " value, tenant_id) VALUES(1, 1, ?, 'deprecated', ?, 'default')",
+            (doc_id, json.dumps({"kind": "flag", "details": {"value": 1}})),
+        )
+    conn.commit()
+    monkeypatch.chdir(tmp_path)
+    s_on = make_settings(monkeypatch, tmp_path, usage_intent_filters=True)
+    results, status = asyncio.run(
+        SearchService(conn, s_on).search_with_mode(
+            "quetzalhybrid example numpy.array", "balanced", limit=3
+        )
+    )
+    assert len(results) == 3
+    assert status["filter_survivors"] == 0
+
+
+def test_expansion_competes_for_recall_budget_with_debug(
+    conn, tmp_path, monkeypatch
+) -> None:
+    from libref.debug import DebugCollector
+
+    ids = _seed(conn)
+    monkeypatch.chdir(tmp_path)
+    settings = make_settings(monkeypatch, tmp_path, usage_expansion_budget=3)
+    debug = DebugCollector(True)
+    _, status = asyncio.run(
+        SearchService(conn, settings).search_with_mode(
+            "workflow numpy.array", "balanced", limit=3, debug=debug
+        )
+    )
+    assert ids["companion"] in status["fused_order"]
+    assert status["expansion_count"] >= 1
+    assert [e["id"] for e in status["debug"]["stages"]["expansion"]]
+    assert status["filter_survivors"] is None
+
+
+def test_usage_intent_filters_inert_without_doc_features(
+    conn, tmp_path, monkeypatch
+) -> None:
+    """Intent cues must not empty a corpus that carries no derived facets."""
+    ids = _seed(conn)
+    monkeypatch.chdir(tmp_path)
+    settings = make_settings(monkeypatch, tmp_path, usage_intent_filters=True)
+    results, _ = asyncio.run(
+        SearchService(conn, settings).search_with_mode(
+            "quetzalhybrid example", "balanced", limit=8
+        )
+    )
+    assert {r["id"] for r in results} == set(ids.values())
+
+
+def test_vector_cache_reuses_embeddings_and_tracks_content(tmp_path) -> None:
+    import sqlite3
+
+    from tests.e2e.bench.fakes import SqliteVecStore
+
+    db = tmp_path / "vec.sqlite"
+    cache = tmp_path / "vec.pkl"
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "CREATE TABLE documents(id INTEGER PRIMARY KEY, content TEXT,"
+        " metadata TEXT, chunk_path TEXT, version_id INTEGER DEFAULT 1)"
+    )
+    conn.execute(
+        "INSERT INTO documents(id, content, metadata) VALUES(1, 'alpha body', '{}')"
+    )
+    conn.commit()
+    calls: list[int] = []
+
+    class _Embedder:
+        model = "test-embed"
+
+        async def __call__(self, texts):
+            calls.append(len(texts))
+            return [[1.0, float(len(text))] for text in texts]
+
+    store = SqliteVecStore(conn, _Embedder(), cache)
+    assert asyncio.run(store.prepare()) == 1
+    assert sum(calls) == 1
+    fresh = SqliteVecStore(conn, _Embedder(), cache)
+    assert asyncio.run(fresh.prepare()) == 0
+    assert sum(calls) == 1
+    conn.execute("UPDATE documents SET content='beta body' WHERE id=1")
+    conn.commit()
+    changed = SqliteVecStore(conn, _Embedder(), cache)
+    assert asyncio.run(changed.prepare()) == 1
+    assert sum(calls) == 2
+    conn.close()
 
 
 def test_mining_weight_grid_metrics(conn, tmp_path, monkeypatch) -> None:

@@ -110,6 +110,6 @@ def test_pattern_contains_all_and_capped_alpha(monkeypatch, tmp_path):
     assert pattern_contains_all(["a", "b"], ["a"])
     assert not pattern_contains_all(["a"], ["a", "b"])
     assert pattern_contains_all(["a"], [])
-    assert capped_alpha(0.15, 0.0) <= 0.02
+    assert capped_alpha(0.15, 0.0) == 0.0
     assert capped_alpha(0.15, 2.0) == 0.15
     assert capped_alpha(0.0, 2.0) == 0.0

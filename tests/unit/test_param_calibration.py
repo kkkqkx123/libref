@@ -55,7 +55,7 @@ def test_rrf_vec_weight_promotes_vec_only_doc(monkeypatch, tmp_path) -> None:
 
 def test_capped_alpha_gates_weak_reuse(monkeypatch, tmp_path) -> None:
     assert capped_alpha(0.0, 1.0) == 0.0
-    assert capped_alpha(0.15, 0.0) == pytest.approx(0.02)
+    assert capped_alpha(0.15, 0.0) == 0.0
     assert capped_alpha(0.15, 2.0) == pytest.approx(0.15)
 
 

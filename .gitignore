@@ -57,5 +57,9 @@ tests/e2e/bench/outputs/
 # (only spec, scripts and docs are versioned)
 tests/e2e/perf/outputs/
 
-# database
+# database and local calibration copies (same layout as tests/e2e/bench/data/)
 *.db
+*.db-shm
+*.db-wal
+*.db-journal
+tests/e2e/bench/data-calib/

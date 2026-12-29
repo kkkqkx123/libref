@@ -60,8 +60,7 @@ Branch B 的纯内存算法库：调用序列的模式挖掘（PrefixSpan）、�
 
 - `query_api_anchors`：按 `content_idents`/`name_hit` 词面口径在已挖掘 API 名单中定位查询锚；无锚即关闭挖掘加分。
 - `conditional_coverage_for_entities`：仅取包含查询锚的模式/簇，按块对齐实体覆盖成员的比例计分，以含锚模式的最大支持度归一；不读正文词面。
-- `cluster_hit`：内容/实体覆盖**同一簇 ≥2 个成员**（weak = 恰 1 个）。
-- `capped_alpha(base_alpha, reusability, floor=0.02)`：语料可复用性弱时把挖掘加权封顶到 floor。
+- `capped_alpha(base_alpha, reusability)`：语料复用健康度为零时挖掘加权归零，不留弱信号残差。
 
 ### 文档对齐（doc_alignment.py）
 

@@ -59,6 +59,9 @@ class HybridRetriever(Assembly, Fusion):
         aligned_only: bool = False,
         min_code_ratio: float | None = None,
         expansion_ids: list[int] | None = None,
+        min_pool: int = 0,
+        version_ids: list[int] | None = None,
+        api_names: set[str] | None = None,
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """Hybrid retrieval, returning results plus a status map with degraded reasons and road counts.
 
@@ -106,7 +109,21 @@ class HybridRetriever(Assembly, Fusion):
             tenant_id=tenant_id,
         )
         vec_ids: list[int] = []
-        vids = _version_ids(self._conn, library, version, ecosystem, tenant_id)
+        scoped_vids = (
+            version_ids
+            if version_ids is not None
+            else _version_ids(self._conn, library, version, ecosystem, tenant_id)
+        )
+        vids = scoped_vids
+        if (
+            api_names is None
+            and scoped_vids
+            and float(setting_or_default(self._settings, "usage_coverage_alpha")) > 0
+        ):
+            from libref.store.retriever.features import _mined_api_names
+
+            api_names = _mined_api_names(self._conn, scoped_vids)
+        api_names = api_names or set()
         max_versions = int(setting_or_default(self._settings, "retrieval_max_versions"))
         if self._vec is not None and self._embed is not None and bool(vids):
             vids, drift_skipped = _current_vids(self._conn, self._settings, vids)
@@ -193,18 +210,19 @@ class HybridRetriever(Assembly, Fusion):
                                 if len(merged) >= need:
                                     break
                             vec_ids = merged
-        expansion_slots = max(0, recall_budget - len(fts_ids))
-        expansion = (
-            [int(d) for d in dict.fromkeys(expansion_ids or [])][:expansion_slots]
-            if expansion_slots
-            else []
-        )
-        fts_set = set(fts_ids)
-        recall_ids = fts_ids + [d for d in expansion if d not in fts_set]
+        # Expansion competes for a bounded share of the existing recall budget
+        # instead of relying on unused full-text slots, which are normally zero.
+        candidates = [int(d) for d in dict.fromkeys(expansion_ids or [])]
+        fts_floor = min(len(fts_ids), max(1, recall_budget // 2))
+        expansion = candidates[: max(0, recall_budget - fts_floor)]
+        fts_in_pool = fts_ids[: max(0, recall_budget - len(expansion))]
+        fts_in_pool_set = set(fts_in_pool)
+        recall_ids = fts_in_pool + [d for d in expansion if d not in fts_in_pool_set]
         fused = self._rrf(recall_ids, vec_ids)
         fused_order = list(fused)
         fused = _collapse_duplicates(self._conn, fused)
-        fused = filter_by_doc_facets(
+        pre_filter_fused = fused
+        filtered = filter_by_doc_facets(
             self._conn,
             fused,
             block_type=block_type,
@@ -212,6 +230,11 @@ class HybridRetriever(Assembly, Fusion):
             aligned_only=aligned_only,
             min_code_ratio=min_code_ratio,
         )
+        filter_survivors = len(filtered) if filtered != pre_filter_fused else None
+        if min_pool and len(pre_filter_fused) >= min_pool and len(filtered) < min_pool:
+            fused = pre_filter_fused
+        else:
+            fused = filtered
         cross_lingual = _cross_lingual_miss(query, fts_ids, vec_ids)
         if self._debug is not None:
             self._debug.record("fts", fts_ids)
@@ -219,6 +242,8 @@ class HybridRetriever(Assembly, Fusion):
             if expansion:
                 self._debug.record("expansion", expansion)
             self._debug.record("fused", fused_order)
+            if filter_survivors is not None:
+                self._debug.record("filter", fused)
         if not fused:
             status = self._status(
                 degraded,
@@ -229,6 +254,8 @@ class HybridRetriever(Assembly, Fusion):
                 False,
                 verdict(query, [], {}),
                 cross_lingual,
+                expansion_count=len(expansion),
+                filter_survivors=filter_survivors,
             )
             if self._debug is not None:
                 self._debug.record("final", [])
@@ -274,6 +301,8 @@ class HybridRetriever(Assembly, Fusion):
             expand_window=expand,
             window_radius=int(radius),
             rerank_scores=rerank_scores,
+            version_ids=scoped_vids,
+            api_names=api_names,
         )
         if not window_ok:
             degraded = True
@@ -292,6 +321,8 @@ class HybridRetriever(Assembly, Fusion):
                 self._settings,
             ),
             cross_lingual,
+            expansion_count=len(expansion),
+            filter_survivors=filter_survivors,
         )
         if self._debug is not None:
             self._debug.record("final", [int(r["id"]) for r in results[:limit]])

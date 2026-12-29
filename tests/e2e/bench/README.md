@@ -118,6 +118,8 @@ LIBREF_RUN_BENCH=1 uv run pytest tests/integration/test_retrieval_bench.py -q
 
 - 冻库不动：`data/bench.db` 是唯一真源，永不直接写挖掘行；校准库是它的字节拷贝，
   落在 `data-calib/bench.db`，冻库的修订钉与门禁因此不受标定过程污染。
+  `data-calib/` 整目录忽略不入库；扫描与评测用 `--manifest data/manifest.json` 读取
+  冻库夹具映射，校准报告写到 `data-calib/calib-report.json`。
 - 副本上跑三步：文档片段摄取（归档原正文的代码块登记为 `doc_snippet` 证据）→
   `mine_patterns(profile=usage)` → 派生刷新（覆盖、一致性、 facet/聚类派生表）。
   入口是 `uv run python -m tests.e2e.bench.calib`，复用生产路径，不走手工 SQL。

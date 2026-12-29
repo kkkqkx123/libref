@@ -17,7 +17,6 @@ from libref.mining.scoring import (
 from libref.store.retriever.candidates import _fetch_details
 from libref.store.retriever.features import (
     _cluster_sets,
-    _mined_api_names,
     _pattern_supports,
     doc_feature_annotations,
 )
@@ -37,6 +36,8 @@ class Assembly:
         vec_ids: list[int],
         *,
         rerank_scores: dict[int, float] | None = None,
+        version_ids: list[int],
+        api_names: set[str],
     ) -> list[dict[str, Any]]:
         from libref.config import setting_or_default
 
@@ -48,13 +49,13 @@ class Assembly:
         fts_set, vec_set = set(fts_ids), set(vec_ids)
         raw_alpha = float(setting_or_default(self._settings, "usage_coverage_alpha"))
         rrf = self._rrf_scores(fts_ids, vec_ids)
-        vids = sorted({details[d]["version_id"] for d in fused if d in details})
+        vids = sorted(set(version_ids))
         anchors: list[str] = []
         patterns: dict[int, list[tuple[list[str], int]]] = {}
         clusters: dict[int, list[set[str]]] = {}
         alpha = 0.0
-        if raw_alpha > 0 and vids:
-            anchors = query_api_anchors(query, _mined_api_names(self._conn, vids))
+        if raw_alpha > 0 and vids and api_names:
+            anchors = query_api_anchors(query, api_names)
             if anchors:
                 wanted = set(anchors)
                 patterns = _pattern_supports(self._conn, vids, wanted)
@@ -141,6 +142,8 @@ class Assembly:
         expand_window: bool,
         window_radius: int,
         rerank_scores: dict[int, float] | None = None,
+        version_ids: list[int],
+        api_names: set[str],
     ) -> tuple[list[dict[str, Any]], bool]:
         """Post-processing chain: assembly runs in order; on window-expansion failure the assembled order is kept."""
         results = self._assemble(
@@ -149,6 +152,8 @@ class Assembly:
             fts_ids,
             vec_ids,
             rerank_scores=rerank_scores,
+            version_ids=version_ids,
+            api_names=api_names,
         )
         results, ok = self._expand_windows(
             results, enabled=expand_window, radius=window_radius

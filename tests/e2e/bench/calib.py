@@ -12,6 +12,9 @@ Usage:
 
 The `--only` filter enriches a single fixture: the graph-gold source is one
 such copy, built without paying for the other eight documentation corpora.
+
+The output holds `bench.db` and `calib-report.json` only: both are ignored,
+and sweep/evaluate read the frozen `manifest.json` identity map via `--manifest`.
 """
 
 from __future__ import annotations
@@ -113,7 +116,7 @@ def build_calib(
         "elapsed_ms": int((time.monotonic() - started) * 1000),
         "fixtures": details,
     }
-    (out_dir / "manifest.json").write_text(
+    (out_dir / "calib-report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     return report

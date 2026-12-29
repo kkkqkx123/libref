@@ -44,7 +44,7 @@
 
 1. **预算**：`recall_budget = max(candidate_multiplier×limit, rerank_candidate_limit)`，带特征过滤时再乘 multiplier（过滤会砍候选）。
 2. **FTS 候选**：BM25 加权召回，预算内取原始分值。
-3. **向量候选**：先剔除 (model, dim) 与配置不符的漂移版本（`version_drift` 降级）→ 嵌入查询（失败降级纯 FTS）→ 多版本时截断至 `retrieval_max_versions`（默认 8）并发检索后按 (score, id) 合并。可选用法扩张：查询锚定 API 的模式同伴与簇成员按 `usage_expansion_budget` 进入融合召回，受既有候选预算约束。
+3. **向量候选**：先剔除 (model, dim) 与配置不符的漂移版本（`version_drift` 降级）→ 嵌入查询（失败降级纯 FTS）→ 多版本时截断至 `retrieval_max_versions`（默认 8）并发检索后按 (score, id) 合并。可选用法扩张：查询锚定 API 的模式同伴与簇成员按 `usage_expansion_budget` 在既有召回预算内与全文候选竞争槽位，全文召回至少保留一半预算；`debug` 独立记录扩张与过滤阶段。
 4. **RRF 融合**：`score(doc) = Σ w_lane/(rrf_k + rank_lane(doc))`，k=20 平滑常数，双通道权重各 1.0。
 5. **同源去重折叠**：两条分块通道（BM25 辅助 + embedding 主）索引同一 section；按 alignment key 分组后，凡 (key, part) 已有正文孪生的 BM25 行丢弃；每组最多保留 2 个 chunk（合并 section 合法地拆多块）。
 6. **特征过滤**（features.py）：block_type 白名单 / min_code_ratio / exclude_deprecated / aligned_only（仅 symbol/signature 级对齐的文档），基于 doc_features 与 doc_api_links 表；表缺失时放行。参数/示例类查询可由 `usage_intent_filters` 自动触发 block_type 与代码比例过滤。对齐边只用于过滤与结果增强，不产生无条件排序加成。

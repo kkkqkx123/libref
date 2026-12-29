@@ -61,6 +61,21 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="print floors derived from this run's held-out measurements",
     )
+    parser.add_argument(
+        "--manifest",
+        default=None,
+        help="frozen fixture manifest path (defaults to DATA/manifest.json)",
+    )
+    parser.add_argument(
+        "--overrides",
+        default=None,
+        help="JSON file of setting overrides applied to the evaluated settings",
+    )
+    parser.add_argument(
+        "--vector-cache",
+        default=None,
+        help="optional local pickle cache for prepared real embeddings",
+    )
     return parser.parse_args()
 
 
@@ -1355,6 +1370,9 @@ def run(
     probes_enabled: bool = True,
     real: bool = False,
     suggest: bool = False,
+    manifest_path: Path | None = None,
+    overrides: dict[str, Any] | None = None,
+    vector_cache: Path | None = None,
 ) -> dict[str, Any]:
     """Evaluate the dataset and write the report and results payload."""
     from libref.db import open_db
@@ -1366,19 +1384,21 @@ def run(
         real_settings,
     )
 
-    manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads(
+        (manifest_path or data_dir / "manifest.json").read_text(encoding="utf-8")
+    )
     judgments = _load()
     gates = _gates()
     languages = _corpus_languages()
     limit = int(gates["top_k"])
     conn = open_db(data_dir / "bench.db")
     if real:
-        settings = real_settings(data_dir / "bench.db")
+        settings = real_settings(data_dir / "bench.db", **(overrides or {}))
         embedder = real_embedder(settings)
         rerank = real_rerank(settings)
-        vectors = SqliteVecStore(conn, embedder)
+        vectors = SqliteVecStore(conn, embedder, vector_cache)
     else:
-        settings = bench_settings(data_dir / "bench.db")
+        settings = bench_settings(data_dir / "bench.db", **(overrides or {}))
         rerank = None
         embedder, vectors = _store(conn, None, None)
     asyncio.run(vectors.prepare())
@@ -1550,12 +1570,20 @@ def _model_line(settings, real: bool) -> str:
 
 def main() -> int:
     args = _parse_args()
+    overrides = (
+        json.loads(Path(args.overrides).read_text(encoding="utf-8"))
+        if args.overrides
+        else None
+    )
     result = run(
         Path(args.data),
         Path(args.out),
         probes_enabled=not args.no_probes,
         real=args.real,
         suggest=args.suggest_gates,
+        manifest_path=Path(args.manifest) if args.manifest else None,
+        overrides=overrides,
+        vector_cache=Path(args.vector_cache) if args.vector_cache else None,
     )
     if not args.gate_only:
         print(f"report: {Path(args.out) / 'report.md'}")

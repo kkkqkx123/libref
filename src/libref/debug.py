@@ -12,7 +12,16 @@ from typing import Any
 __all__ = ["DebugCollector", "build_debug_collector"]
 
 # Stages recorded for a search and answer; the order is the pipeline order.
-STAGES = ("fts", "vec", "fused", "rerank", "final", "materials")
+STAGES = (
+    "fts",
+    "vec",
+    "expansion",
+    "fused",
+    "filter",
+    "rerank",
+    "final",
+    "materials",
+)
 
 
 class DebugCollector:

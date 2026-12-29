@@ -45,10 +45,6 @@ from .normalize import build_table, decode_pattern, encode_sequences, reverse_ta
 from .prefixspan import PrefixSpan, tied_shape_counts
 from .scoring import (
     capped_alpha,
-    cluster_hit,
-    cluster_hit_exact,
-    cluster_hit_weak,
-    cluster_hit_weak_exact,
     conditional_coverage_for_entities,
     content_idents,
     name_hit,
@@ -76,10 +72,6 @@ __all__ = [
     "build_table",
     "capped_alpha",
     "cluster_apis",
-    "cluster_hit",
-    "cluster_hit_exact",
-    "cluster_hit_weak",
-    "cluster_hit_weak_exact",
     "cluster_key",
     "conditional_coverage_for_entities",
     "content_idents",

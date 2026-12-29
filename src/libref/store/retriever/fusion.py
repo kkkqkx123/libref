@@ -48,12 +48,17 @@ class Fusion:
         rerank_applied: bool,
         answerability: dict[str, Any],
         cross_lingual: bool,
+        *,
+        expansion_count: int = 0,
+        filter_survivors: int | None = None,
     ) -> dict[str, Any]:
         return {
             "degraded": bool(degraded),
             "reasons": list(dict.fromkeys(reasons)),
             "fts_count": len(fts_ids),
             "vec_count": len(vec_ids),
+            "expansion_count": int(expansion_count),
+            "filter_survivors": filter_survivors,
             "fused_order": list(fused_order),
             "rerank_applied": bool(rerank_applied),
             "cross_lingual": bool(cross_lingual),

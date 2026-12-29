@@ -58,10 +58,22 @@ class SearchService:
             filter_by_doc_facets,
             fts_search,
         )
+        from libref.store.retriever.candidates import _version_ids
 
-        block_type, exclude_deprecated, min_code_ratio = self._apply_usage_intent(
-            query, block_type, exclude_deprecated, min_code_ratio
+        scoped_version_ids = _version_ids(
+            self._conn, library, version, ecosystem, tenant_id
         )
+        api_names = self._usage_api_names(scoped_version_ids)
+        before = (block_type, exclude_deprecated, min_code_ratio)
+        block_type, exclude_deprecated, min_code_ratio = self._apply_usage_intent(
+            query,
+            block_type,
+            exclude_deprecated,
+            min_code_ratio,
+            version_ids=scoped_version_ids,
+            api_names=api_names,
+        )
+        auto_intent = (block_type, exclude_deprecated, min_code_ratio) != before
         weights = (
             float(setting_or_default(self._settings, "fts_w_content")),
             float(setting_or_default(self._settings, "fts_w_title")),
@@ -169,16 +181,45 @@ class SearchService:
                     "entities": list(meta.get("entities", []) or []),
                 }
             )
+        all_ids = [int(item["id"]) for item in out]
         kept = filter_by_doc_facets(
             self._conn,
-            [int(item["id"]) for item in out],
+            all_ids,
             block_type=block_type,
             exclude_deprecated=exclude_deprecated,
             aligned_only=aligned_only,
             min_code_ratio=min_code_ratio,
         )
+        if auto_intent and len(all_ids) >= limit and len(kept) < limit:
+            kept = all_ids
         keep_set = set(kept)
         return [item for item in out if int(item["id"]) in keep_set][:limit]
+
+    def _usage_api_names(self, version_ids: list[int]) -> set[str]:
+        """Share one mined API vocabulary across scoring, expansion and intent filters."""
+        from libref.config import setting_or_default
+        from libref.store.retriever.features import _mined_api_names
+
+        enabled = (
+            float(setting_or_default(self._settings, "usage_coverage_alpha")) > 0
+            or int(setting_or_default(self._settings, "usage_expansion_budget")) > 0
+            or bool(setting_or_default(self._settings, "usage_intent_filters"))
+        )
+        if not enabled or not version_ids:
+            return set()
+        return _mined_api_names(self._conn, version_ids)
+
+    def _has_usage_facets(self, version_ids: list[int]) -> bool:
+        """Avoid filtering a corpus that has no derived document facets at all."""
+        if version_ids:
+            marks = ",".join("?" for _ in version_ids)
+            row = self._conn.execute(
+                f"SELECT 1 FROM doc_features WHERE version_id IN ({marks}) LIMIT 1",
+                version_ids,
+            ).fetchone()
+        else:
+            row = self._conn.execute("SELECT 1 FROM doc_features LIMIT 1").fetchone()
+        return row is not None
 
     def _apply_usage_intent(
         self,
@@ -186,12 +227,20 @@ class SearchService:
         block_type: str | Sequence[str] | None,
         exclude_deprecated: bool,
         min_code_ratio: float | None,
+        *,
+        version_ids: list[int],
+        api_names: set[str],
     ) -> tuple[str | Sequence[str] | None, bool, float | None]:
-        """Derive automatic facet filters from query intent when the switch is enabled."""
+        """Derive automatic facet filters only for anchored parameter/example intent."""
         from libref.config import setting_or_default
+        from libref.mining.scoring import query_api_anchors
         from libref.store.retriever.features import usage_intent_filter_params
 
         if not bool(setting_or_default(self._settings, "usage_intent_filters")):
+            return block_type, exclude_deprecated, min_code_ratio
+        if not query_api_anchors(query, api_names):
+            return block_type, exclude_deprecated, min_code_ratio
+        if not self._has_usage_facets(version_ids):
             return block_type, exclude_deprecated, min_code_ratio
         params = usage_intent_filter_params(query)
         if not params:
@@ -231,9 +280,13 @@ class SearchService:
         from libref.store.retriever import HybridRetriever
 
         use_preset = normalize_preset(preset)
-        block_type, exclude_deprecated, min_code_ratio = self._apply_usage_intent(
-            query, block_type, exclude_deprecated, min_code_ratio
+        from libref.store.retriever.candidates import _version_ids
+        from libref.store.retriever.features import usage_expansion_candidates
+
+        scoped_version_ids = _version_ids(
+            self._conn, library, version, ecosystem, tenant_id
         )
+        api_names = self._usage_api_names(scoped_version_ids)
         if use_preset == "precise":
             results = self.search_docs(
                 query,
@@ -272,6 +325,16 @@ class SearchService:
                 debug.record("final", [int(r["id"]) for r in results])
                 debug.attach(status)
             return results, status
+        before = (block_type, exclude_deprecated, min_code_ratio)
+        block_type, exclude_deprecated, min_code_ratio = self._apply_usage_intent(
+            query,
+            block_type,
+            exclude_deprecated,
+            min_code_ratio,
+            version_ids=scoped_version_ids,
+            api_names=api_names,
+        )
+        auto_intent = (block_type, exclude_deprecated, min_code_ratio) != before
         if expand_window is not None:
             expand: bool | None = bool(expand_window)
         elif use_preset == "thorough":
@@ -279,8 +342,6 @@ class SearchService:
         else:
             expand = None
         from libref.config import setting_or_default
-        from libref.store.retriever.candidates import _version_ids
-        from libref.store.retriever.features import usage_expansion_candidates
 
         expansion_budget = int(
             setting_or_default(self._settings, "usage_expansion_budget")
@@ -289,9 +350,10 @@ class SearchService:
             usage_expansion_candidates(
                 self._conn,
                 query,
-                _version_ids(self._conn, library, version, ecosystem, tenant_id),
+                scoped_version_ids,
                 expansion_budget,
                 tenant_id=tenant_id,
+                api_names=api_names,
             )
             if expansion_budget > 0
             else []
@@ -317,4 +379,7 @@ class SearchService:
             aligned_only=aligned_only,
             min_code_ratio=min_code_ratio,
             expansion_ids=expansion_ids,
+            min_pool=limit if auto_intent else 0,
+            version_ids=scoped_version_ids,
+            api_names=api_names,
         )
