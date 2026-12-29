@@ -212,8 +212,10 @@ def test_cross_source_dedup_keeps_evidence(conn):
     )
     results = mine_patterns(conn, "demo", "0.9", minsup=2)
     row = next(r for r in results if r["pattern"] == ["d_echo", "d_foxtrot"])
-    assert row["support"] == 2
-    assert row["weighted_support"] == pytest.approx(2.0)
+    # Support counts distinct carrier pages across all four samples;
+    # weighted support sums the raw sample weights (2 x 1.0 + 2 x 0.4).
+    assert row["support"] == 4
+    assert row["weighted_support"] == pytest.approx(2.8)
     groups = conn.execute(
         "SELECT dedup_key, members, weight FROM mining_dedup_map WHERE version_id=?",
         (version_id,),

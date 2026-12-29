@@ -413,3 +413,126 @@ def test_mining_weight_grid_metrics(conn, tmp_path, monkeypatch) -> None:
         avg = summary[name]
         print(f"{name}: recall={avg['recall']:.3f} mrr={avg['mrr']:.3f}")
     assert summary["coverage"]["mrr"] >= summary["off"]["mrr"]
+
+
+def _seed_bound_source(conn, ids: dict[str, int]) -> None:
+    """Attach a code-side version whose implementation mining answers doc queries."""
+    from libref.services.code.usage_sources import ensure_profile
+
+    conn.execute(
+        "INSERT INTO versions(id, library_id, version) VALUES(2, 1, '1.0-code')"
+    )
+    conn.execute(
+        "INSERT INTO entity_source_bindings(doc_version_id, source_version_id)"
+        " VALUES(1, 2)"
+    )
+    pid = ensure_profile(conn, version_id=2, name="implementation", source_ids=[])
+    for members, support in (
+        (["linkedplain", "numpy.linalg.norm"], 7),
+        (["plainword", "numpy.linalg.norm"], 5),
+    ):
+        conn.execute(
+            "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
+            " pattern_hash, support, weighted_support, is_closed)"
+            " VALUES(1, 2, ?, ?, ?, ?, ?, 1)",
+            (pid, json.dumps(members), pattern_hash(members), support, float(support)),
+        )
+    for name in ("linkedplain", "plainword", "numpy.linalg.norm"):
+        conn.execute(
+            "INSERT INTO api_entities(version_id, library_id, qualified_name, kind)"
+            " VALUES(2, 1, ?, 'function')",
+            (name,),
+        )
+    for member in ("linkedplain", "numpy.linalg.norm"):
+        conn.execute(
+            "INSERT INTO api_clusters(library_id, version_id, profile_id, cluster_id,"
+            " member, size, representative) VALUES(1, 2, ?, 1, ?, 2, 'linkedplain')",
+            (pid, member),
+        )
+    conn.execute(
+        "INSERT INTO doc_api_links(library_id, version_id, document_id, api_entity_id,"
+        " match_kind, confidence) VALUES(1, 1, ?,"
+        " (SELECT id FROM api_entities WHERE qualified_name='linkedplain' AND version_id=2),"
+        " 'context_symbol', 0.6)",
+        (ids["facet"],),
+    )
+    conn.commit()
+
+
+def test_mining_reads_resolve_through_entity_source_binding(conn) -> None:
+    """Bound source patterns answer under the document version key, with guards."""
+    from libref.store.retriever.features import (
+        _cluster_sets,
+        _mined_api_names,
+        _pattern_supports,
+    )
+
+    ids = _seed(conn)
+    _seed_bound_source(conn, ids)
+    names = _mined_api_names(conn, [1])
+    assert "linkedplain" in names
+    assert "numpy.linalg.norm" in names
+    assert "plainword" not in names
+    supports = _pattern_supports(conn, [1], wanted={"linkedplain"})
+    assert supports[1] == [(["linkedplain", "numpy.linalg.norm"], 7)]
+    assert {"linkedplain", "numpy.linalg.norm"} in _cluster_sets(conn, [1])[1]
+
+
+def test_usage_api_names_cache_invalidates_on_mining_change(
+    conn, tmp_path, monkeypatch
+) -> None:
+    """The shared vocabulary rebuilds when mined rows it was built from change."""
+    ids = _seed(conn)
+    _seed_bound_source(conn, ids)
+    monkeypatch.chdir(tmp_path)
+    settings = make_settings(monkeypatch, tmp_path, usage_coverage_alpha=0.15)
+    service = SearchService(conn, settings)
+    first = service._usage_api_names([1])
+    assert "linkedplain" in first
+    assert service._usage_api_names([1]) == first
+    from libref.services.code.usage_sources import ensure_profile
+
+    pid = ensure_profile(conn, version_id=1, name="usage", source_ids=[])
+    conn.execute(
+        "INSERT INTO seq_patterns(library_id, version_id, profile_id, pattern,"
+        " pattern_hash, support, weighted_support, is_closed)"
+        " VALUES(1, 1, ?, ?, ?, 3, 3.0, 1)",
+        (pid, json.dumps(["fresh.api"]), pattern_hash(["fresh.api"])),
+    )
+    conn.commit()
+    assert "fresh.api" in service._usage_api_names([1])
+
+
+def test_aligned_entities_join_coverage_evidence(conn, tmp_path, monkeypatch) -> None:
+    """Confident alignment links supply entities the chunk metadata never carried."""
+    from libref.store.retriever.candidates import _fetch_details
+
+    ids = _seed(conn)
+    conn.execute(
+        "INSERT INTO api_entities(version_id, library_id, qualified_name, kind)"
+        " VALUES(1, 1, 'aligned.only', 'function')"
+    )
+    conn.execute(
+        "INSERT INTO doc_api_links(library_id, version_id, document_id, api_entity_id,"
+        " match_kind, confidence) VALUES(1, 1, ?,"
+        " (SELECT id FROM api_entities WHERE qualified_name='aligned.only'),"
+        " 'context_symbol', 0.6)",
+        (ids["plain"],),
+    )
+    conn.execute(
+        "INSERT INTO api_entities(version_id, library_id, qualified_name, kind)"
+        " VALUES(1, 1, 'fuzzy.only', 'function')"
+    )
+    conn.execute(
+        "INSERT INTO doc_api_links(library_id, version_id, document_id, api_entity_id,"
+        " match_kind, confidence) VALUES(1, 1, ?,"
+        " (SELECT id FROM api_entities WHERE qualified_name='fuzzy.only'),"
+        " 'name_fuzzy', 0.4)",
+        (ids["plain"],),
+    )
+    conn.commit()
+    details = _fetch_details(
+        conn, [ids["plain"]], "quetzalhybrid", snippet_radius=40, snippet_cap=120
+    )
+    assert details[ids["plain"]]["entities"] == []
+    assert details[ids["plain"]]["aligned_entities"] == ["aligned.only"]

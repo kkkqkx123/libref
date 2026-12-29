@@ -24,12 +24,14 @@
         {
           "id": "basic-one.py",
           "language": "python",
-          "code": "pkg.core.Service.create('a')\npkg.core.Service.run('a')\n"
+          "code": "pkg.core.Service.create('a')\npkg.core.Service.run('a')\n",
+          "origin_location": "https://example.org/demo/examples/basic-one"
         },
         {
           "id": "basic-two.py",
           "language": "python",
-          "code": "pkg.core.Service.create('b', 'extra')\npkg.core.Service.run('b', 'extra')\n"
+          "code": "pkg.core.Service.create('b', 'extra')\npkg.core.Service.run('b', 'extra')\n",
+          "origin_location": "https://example.org/demo/examples/basic-two"
         }
       ]
     },
@@ -78,12 +80,14 @@
         {
           "id": "transport-a.c",
           "language": "c",
-          "code": "void send_a(void) { rte_eth_rx_burst(0, 0, 0, 32); rte_eth_tx_burst(0, 0, 0, 32); }\n"
+          "code": "void send_a(void) { rte_eth_rx_burst(0, 0, 0, 32); rte_eth_tx_burst(0, 0, 0, 32); }\n",
+          "origin_location": "https://example.org/mtl/transport-a"
         },
         {
           "id": "transport-b.c",
           "language": "c",
-          "code": "void send_b(void) { rte_eth_rx_burst(1, 0, 0, 32); rte_eth_tx_burst(1, 0, 0, 32, 0); }\n"
+          "code": "void send_b(void) { rte_eth_rx_burst(1, 0, 0, 32); rte_eth_tx_burst(1, 0, 0, 32, 0); }\n",
+          "origin_location": "https://example.org/mtl/transport-b"
         }
       ]
     }

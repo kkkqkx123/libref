@@ -333,6 +333,38 @@ def _version_id(conn, scope: dict[str, Any]) -> int:
     return int(row[0])
 
 
+def _snippet_funnel(conn, version_id: int) -> dict[str, Any]:
+    """Doc-side mining funnel for one corpus version: records, admission, samples."""
+    by_status = {
+        str(status): int(count)
+        for status, count in conn.execute(
+            "SELECT parse_status, count(*) FROM doc_snippet_records"
+            " WHERE version_id=? GROUP BY parse_status",
+            (int(version_id),),
+        )
+    }
+    total_calls, target_calls = conn.execute(
+        "SELECT count(*), sum(CASE WHEN in_target_api=1 THEN 1 ELSE 0 END)"
+        " FROM call_instances WHERE version_id=?",
+        (int(version_id),),
+    ).fetchone()
+    samples_ge2 = conn.execute(
+        "SELECT count(*) FROM (SELECT sample_id FROM call_instances"
+        " WHERE version_id=? AND in_target_api=1 GROUP BY sample_id HAVING count(*)>=2)",
+        (int(version_id),),
+    ).fetchone()[0]
+    total_calls = int(total_calls or 0)
+    target_calls = int(target_calls or 0)
+    return {
+        "records_total": sum(by_status.values()),
+        "records_by_status": by_status,
+        "calls_total": total_calls,
+        "calls_target": target_calls,
+        "target_rate": round(target_calls / total_calls, 4) if total_calls else 0.0,
+        "samples_ge2": int(samples_ge2 or 0),
+    }
+
+
 def _grade(url: str, wanted: set[str], heading: str | None, path: str) -> int:
     """2 for the target section the query names, 1 for the target page, 0 for neither."""
     if url not in wanted:
@@ -369,6 +401,89 @@ def _pool_urls(conn, ids: list[int]) -> set[str]:
     return {str(row[0]) for row in rows}
 
 
+def _pool_blocks(conn, ids: list[int]) -> list[tuple[int, str, str]]:
+    """Pool rows in fused order as (document id, url, heading path)."""
+    if not ids:
+        return []
+    marks = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        "SELECT id, url, coalesce(json_extract(metadata, '$.path'), '')"
+        f" FROM documents WHERE id IN ({marks})",
+        ids,
+    ).fetchall()
+    by_id = {int(row[0]): (str(row[1]), str(row[2] or "")) for row in rows}
+    return [
+        (doc_id, by_id[doc_id][0], by_id[doc_id][1])
+        for doc_id in ids
+        if doc_id in by_id
+    ]
+
+
+def _block_in_pool(
+    blocks: list[tuple[int, str, str]], wanted: set[str], heading: str | None
+) -> bool:
+    """Whether the judged block itself is in the pool, not merely its page.
+
+    Page-level pool membership saturates once sibling chunks fill the pool;
+    the block the judgment names is the unit an expansion candidate has to
+    deliver, so pool success is judged at that granularity.
+    """
+    return any(
+        url in wanted and (not heading or heading in path)
+        for _doc_id, url, path in blocks
+    )
+
+
+_API_NAMES_CACHE: dict[tuple[int, ...], set[str]] = {}
+_ELIGIBILITY_CACHE: dict[tuple[str, tuple[int, ...]], tuple[bool, bool, bool]] = {}
+
+
+def _usage_eligibility(
+    conn, query: str, effective_scope: dict[str, Any]
+) -> tuple[bool, bool, bool]:
+    """Canonical mining eligibility of one query, independent of variant settings.
+
+    Subset comparisons must slice the same queries under every variant, so
+    eligibility is derived from the production vocabulary and intent helpers
+    directly rather than from whichever switches a variant turned on: anchored
+    to a mined API name, reachable by usage expansion, and matching a
+    parameter/example/deprecated intent cue.
+    """
+    from libref.store.retriever.candidates import _version_ids
+    from libref.store.retriever.features import (
+        _mined_api_names,
+        usage_expansion_candidates,
+        usage_intent_filter_params,
+    )
+
+    version_ids = tuple(
+        _version_ids(
+            conn,
+            effective_scope.get("library"),
+            effective_scope.get("version"),
+            effective_scope.get("ecosystem"),
+        )
+    )
+    key = (query, version_ids)
+    cached = _ELIGIBILITY_CACHE.get(key)
+    if cached is not None:
+        return cached
+    names = _API_NAMES_CACHE.get(version_ids)
+    if names is None:
+        names = _mined_api_names(conn, list(version_ids)) if version_ids else set()
+        _API_NAMES_CACHE[version_ids] = names
+    from libref.mining.scoring import query_api_anchors
+
+    anchored = bool(query_api_anchors(query, names)) if names else False
+    expansion = bool(
+        anchored and usage_expansion_candidates(conn, query, list(version_ids), 1)
+    )
+    triggered = bool(anchored and usage_intent_filter_params(query))
+    out = (anchored, expansion, triggered)
+    _ELIGIBILITY_CACHE[key] = out
+    return out
+
+
 async def _evaluate_corpus(
     conn,
     settings,
@@ -385,20 +500,32 @@ async def _evaluate_corpus(
 ) -> dict[str, Any]:
     """Run the selected methods over one corpus and collect per-query rank rows."""
     before = time.monotonic()
+    _API_NAMES_CACHE.clear()
+    _ELIGIBILITY_CACHE.clear()
     embedder, vectors = _store(conn, embedder, vectors)
     await vectors.prepare()
     all_services = _services(
         conn, settings, embedder=embedder, vectors=vectors, rerank=rerank
     )
-    services = {name: all_services[name] for name in methods}
+    services = {
+        name: all_services["fused"] if name == "thorough" else all_services[name]
+        for name in methods
+    }
     out: dict[str, Any] = {"build_ms": int((time.monotonic() - before) * 1000)}
     for method, service in services.items():
-        preset = "precise" if method == "precise" else "balanced"
+        preset = (
+            "precise"
+            if method == "precise"
+            else "thorough"
+            if method == "thorough"
+            else "balanced"
+        )
         rows: dict[str, list[dict[str, Any]]] = {}
         for judgment in judgments:
             # A global judgment is retrieved without a library scope: it asks
             # whether the pipeline finds the right library, not the right page.
             effective = {} if judgment.get("scope") == "global" else scope
+            query_started = time.monotonic()
             try:
                 results, status = await service.search_with_mode(
                     judgment["query"],
@@ -408,6 +535,7 @@ async def _evaluate_corpus(
                 )
             except ValueError as exc:
                 raise SystemExit(f"query '{judgment['id']}' rejected: {exc}") from exc
+            query_elapsed_ms = (time.monotonic() - query_started) * 1000.0
             rank = 0
             heading = judgment.get("heading")
             # Global judgments name complete URLs; scoped ones name fixture-relative
@@ -429,8 +557,11 @@ async def _evaluate_corpus(
                 if grade > 0:
                     rank = index + 1
                     break
-            pool = _pool_urls(
-                conn, [int(item) for item in (status.get("fused_order") or [])]
+            pool_ids = [int(item) for item in (status.get("fused_order") or [])]
+            pool = _pool_urls(conn, pool_ids)
+            pool_blocks = _pool_blocks(conn, pool_ids)
+            anchored, expansion_eligible, filter_triggered = _usage_eligibility(
+                conn, str(judgment["query"]), effective
             )
             rows.setdefault(str(judgment["type"]), []).append(
                 {
@@ -449,6 +580,19 @@ async def _evaluate_corpus(
                     "answerability": float(status["answerability"]),
                     "cross_lingual": bool(status.get("cross_lingual", False)),
                     "in_pool": bool(wanted and wanted.intersection(pool)),
+                    "in_pool_block": bool(
+                        wanted and _block_in_pool(pool_blocks, wanted, heading)
+                    ),
+                    "in_pool20_block": bool(
+                        wanted and _block_in_pool(pool_blocks[:20], wanted, heading)
+                    ),
+                    "pool_size": len(pool_ids),
+                    "expansion_count": int(status.get("expansion_count") or 0),
+                    "filter_survivors": status.get("filter_survivors"),
+                    "anchored": anchored,
+                    "expansion_eligible": expansion_eligible,
+                    "filter_triggered": filter_triggered,
+                    "elapsed_ms": query_elapsed_ms,
                     "corpus_lang": corpus_lang,
                 }
             )
@@ -614,22 +758,32 @@ def _probe_side_tables(
     original_patterns = features_mod._pattern_supports
     original_clusters = features_mod._cluster_sets
     original_assembly_patterns = assembly_mod._pattern_supports
+    original_assembly_clusters = assembly_mod._cluster_sets
 
     def counting_patterns(conn, vids, wanted=None):
         out = original_patterns(conn, vids, wanted)
         consulted["patterns"] = sum(len(items) for items in out.values())
         return out
 
-    def counting_clusters(conn, vids):
-        out = original_clusters(conn, vids)
+    def counting_clusters(conn, vids, wanted=None):
+        out = original_clusters(conn, vids, wanted)
         consulted["clusters"] = sum(len(items) for items in out.values())
         return out
 
     features_mod._pattern_supports = counting_patterns
     features_mod._cluster_sets = counting_clusters
     assembly_mod._pattern_supports = counting_patterns
+    assembly_mod._cluster_sets = counting_clusters
+    # Assembly only loads side tables on the mining path; measure that path
+    # explicitly instead of reporting the shipped off-arm's zero reads.
+    probe_settings = settings.model_copy(
+        update={
+            "usage_coverage_alpha": max(float(settings.usage_coverage_alpha), 0.15),
+            "usage_expansion_budget": max(int(settings.usage_expansion_budget), 10),
+        }
+    )
     per_limit: dict[str, Any] = {}
-    services = _services(conn, settings, embedder=embedder, vectors=vectors)
+    services = _services(conn, probe_settings, embedder=embedder, vectors=vectors)
     try:
         for limit in (5, 20):
             pattern_rows: list[int] = []
@@ -658,6 +812,7 @@ def _probe_side_tables(
         features_mod._pattern_supports = original_patterns
         features_mod._cluster_sets = original_clusters
         assembly_mod._pattern_supports = original_assembly_patterns
+        assembly_mod._cluster_sets = original_assembly_clusters
     return {
         "seq_patterns": patterns,
         "api_cluster_rows": clusters,
@@ -888,7 +1043,8 @@ def _pool_buckets(rows: list[dict[str, Any]]) -> dict[str, int]:
     """Pool diagnosis over collected rows: no re-search, just the classification."""
     buckets = {"kept": 0, "aggregation_loss": 0, "recall_loss": 0}
     for row in rows:
-        buckets[_classify_pool(int(row.get("rank", 0)), bool(row.get("in_pool")))] += 1
+        in_pool = bool(row.get("in_pool_block", row.get("in_pool")))
+        buckets[_classify_pool(int(row.get("rank", 0)), in_pool)] += 1
     return buckets
 
 
@@ -975,6 +1131,7 @@ def _check_gates(
     real: bool,
     revisions: dict[str, str],
     pool: set[str] | None = None,
+    mining_active: bool = False,
 ) -> list[str]:
     """Gate the full-text path always, and the model paths only under real models.
 
@@ -1045,6 +1202,20 @@ def _check_gates(
                     f"{corpus}/precise: {metric}={precise.get(metric, 0.0):.3f}"
                     f" below floor {float(floor):.3f}"
                 )
+        # Mining arms get performance floors only when a run actually enables
+        # them: the frozen floors measure the shipped defaults, and an enabled
+        # arm must not collapse below the same slack band.
+        if mining_active:
+            for method, metrics in (
+                gates.get("mining_floors", {}).get(corpus, {}).items()
+            ):
+                actual = methods.get(method, {}).get("test", {})
+                for metric, floor in metrics.items():
+                    if actual.get(metric, 0.0) < float(floor):
+                        failures.append(
+                            f"{corpus}/{method} (mining): {metric}"
+                            f"={actual.get(metric, 0.0):.3f} below floor {float(floor):.3f}"
+                        )
         for method, payload in methods.items():
             duplicates = payload.get("all", {}).get("duplicate_rate", 0.0)
             if duplicates > max_duplicate:
@@ -1526,8 +1697,18 @@ def run(
         revisions = {name: str(info["revision"]) for name, info in fixtures.items()}
         if suggest:
             _print_suggested_gates(summary, revisions)
+        mining_active = bool(
+            float(settings.usage_coverage_alpha) > 0
+            or int(settings.usage_expansion_budget) > 0
+            or bool(settings.usage_intent_filters)
+        )
         failures = _check_gates(
-            summary, gates, real=real, revisions=revisions, pool=pool
+            summary,
+            gates,
+            real=real,
+            revisions=revisions,
+            pool=pool,
+            mining_active=mining_active and real,
         )
         _report(
             manifest,

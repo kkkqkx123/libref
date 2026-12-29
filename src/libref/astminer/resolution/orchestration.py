@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import re
+
+_TAIL_SPLIT_RE = re.compile(r"[.:/]+")
+
 from libref.astminer import stdlib as _stdlib
 from libref.astminer.models import (
     TARGET_STATUS_EXTERNAL,
@@ -54,6 +58,7 @@ def resolve_calls(
     origin_kind: str = "repo_file",
     target_names: set[str] | frozenset[str] | None = None,
     target_prefixes: tuple[str, ...] | list[str] | None = None,
+    unique_tail_names: dict[str, str] | None = None,
     stdlib_filter_enabled: bool = True,
     stdlib_table_version: str = _stdlib.STDLIB_TABLE_VERSION,
     source_target_status: str = "",
@@ -190,6 +195,23 @@ def resolve_calls(
         # a determinate hit on a name or a declared prefix is resolved, and
         # known externals are never targets regardless of the source.
         known_external = resolve_kind in ("stdlib", "builtin", "param-shadowed")
+        # A receiver-unknown call whose tail matches exactly one target
+        # entity is a determinate hit on that entity: admit it under the
+        # canonical name so usage sequences share one identity per API.
+        if (
+            not known_external
+            and source_role != "implementation"
+            and not name_hit
+            and not prefix_hit
+            and unique_tail_names
+        ):
+            tail = _TAIL_SPLIT_RE.split(resolved)[-1] if resolved else ""
+            matched = unique_tail_names.get(tail) if len(tail) >= 3 else None
+            if matched:
+                resolved = matched
+                name_hit = True
+                confidence = "INFERRED"
+                resolve_kind = "suffix-unique"
         if known_external:
             in_target = False
         elif source_role == "implementation":

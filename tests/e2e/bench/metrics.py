@@ -65,7 +65,12 @@ def per_query(row: dict[str, Any], k: int) -> dict[str, float]:
 
 
 def summarize(per_query_rows: list[dict[str, Any]], k: int = 5) -> dict[str, Any]:
-    """Aggregate per-query rows into recall/MRR/nDCG plus empty and duplicate rates."""
+    """Aggregate per-query rows into ranking metrics plus structural rates.
+
+    Empty and duplicate rates stay as invariants here; effect comparisons live
+    in `paired_delta` over the ranking series, which is where a knob can move
+    the needle without tripping a structural ceiling.
+    """
     total = len(per_query_rows)
     if total == 0:
         return {
@@ -75,8 +80,16 @@ def summarize(per_query_rows: list[dict[str, Any]], k: int = 5) -> dict[str, Any
             "ndcg_at_k": 0.0,
             "empty_rate": 0.0,
             "duplicate_rate": 0.0,
+            "in_pool_block_rate": 0.0,
+            "in_pool20_rate": 0.0,
+            "median_ms": 0.0,
         }
     values = [per_query(row, k) for row in per_query_rows]
+    elapsed = [
+        float(row["elapsed_ms"])
+        for row in per_query_rows
+        if row.get("elapsed_ms") is not None
+    ]
     return {
         "queries": total,
         "recall_at_k": sum(value["recall"] for value in values) / total,
@@ -86,6 +99,15 @@ def summarize(per_query_rows: list[dict[str, Any]], k: int = 5) -> dict[str, Any
         / total,
         "duplicate_rate": sum(int(row.get("duplicates", 0)) for row in per_query_rows)
         / max(1, sum(int(row.get("count", 0)) for row in per_query_rows)),
+        "in_pool_block_rate": sum(
+            1.0 for row in per_query_rows if row.get("in_pool_block")
+        )
+        / total,
+        "in_pool20_rate": sum(
+            1.0 for row in per_query_rows if row.get("in_pool20_block")
+        )
+        / total,
+        "median_ms": _median(elapsed),
     }
 
 
@@ -163,7 +185,14 @@ def paired_delta(
     if len(variant) != len(baseline):
         raise ValueError("paired comparison needs the same query set")
     if not variant:
-        return {"delta": 0.0, "lo": 0.0, "hi": 0.0, "significant": False}
+        return {
+            "delta": 0.0,
+            "lo": 0.0,
+            "hi": 0.0,
+            "significant": False,
+            "p_value": 1.0,
+            "mdd": 0.0,
+        }
     diffs = [a - b for a, b in zip(variant, baseline, strict=True)]
     rng = random.Random(seed)
     size = len(diffs)
@@ -172,12 +201,33 @@ def paired_delta(
         means.append(sum(diffs[rng.randrange(size)] for _ in range(size)) / size)
     means.sort()
     lo, hi = _percentile(means, 0.025), _percentile(means, 0.975)
+    delta = sum(diffs) / size
+    opposed = sum(1 for mean in means if mean == 0.0 or (mean < 0) != (delta < 0))
+    if delta == 0.0:
+        opposed = iters // 2
+    p_value = min(1.0, (2 * opposed + 1) / (iters + 1))
+    variance = sum((diff - delta) ** 2 for diff in diffs) / max(1, size - 1)
     return {
-        "delta": sum(diffs) / size,
+        "delta": delta,
         "lo": lo,
         "hi": hi,
         "significant": lo > 0.0 or hi < 0.0,
+        "p_value": p_value,
+        "mdd": 1.96 * math.sqrt(variance / size),
     }
+
+
+def holm_adjust(p_values: list[float]) -> list[float]:
+    """Step-down Holm adjusted p-values, aligned with the input order."""
+    order = sorted(range(len(p_values)), key=lambda index: p_values[index])
+    adjusted = [1.0] * len(p_values)
+    running = 0.0
+    total = len(p_values)
+    for rank, index in enumerate(order):
+        candidate = (total - rank) * float(p_values[index])
+        running = max(running, candidate)
+        adjusted[index] = min(1.0, running)
+    return adjusted
 
 
 def distribution(values: list[float]) -> dict[str, float]:

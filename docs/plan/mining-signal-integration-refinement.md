@@ -41,3 +41,5 @@
 ## 五、落地状态
 
 四项修改已按顺序落地于原有模块：`engine.py` 的扩张预算竞争与结果池下限、`services/docs/search.py` 的锚定意图门控与精确路回退、`assembly.py` 与 `features.py` 的作用域/词表统一及死代码清理、`scoring.py` 的零健康度归零、`debug.py` / `fusion.py` 的阶段与状态补强。只读审计显示扩张注入从 255 条文档 dev 题中的 1 条提升到 46 条；真实模型复测中扩张呈正向但落噪声带内，意图过滤不再出现显著负收益，三键维持全关。
+
+基准侧完整性随即补齐（见 `docs/tests/mining-intent-gating-benchmark.md` 第二轮补强）：per-query 机制字段与合格子集分层、MDD 与 Holm 主指标判定、块级池命中、补测矩阵（precise 过滤臂/limit=20/thorough）、延迟中位数，冻构建纳入文档侧挖掘信号且 `gates.json` 新增挖掘下限。

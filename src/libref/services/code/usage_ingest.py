@@ -13,6 +13,7 @@ from libref.astminer.code_blocks import import_context_from_text, suffix_for_lan
 from libref.astminer.config import LANGUAGE_CONFIGS
 from libref.astminer.language_evidence import LanguageFacts, resolve_language
 from libref.astminer.models import (
+    SNIPPET_STATUS_NON_TARGET,
     SNIPPET_STATUS_UNLABELED,
     SNIPPET_STATUS_UNSUPPORTED,
     TARGET_STATUS_RESOLVED,
@@ -27,6 +28,34 @@ from libref.services.code.repo_persist import _sweep_calls, _upsert_calls
 from libref.services.code.usage_sources import register_source, source_target_status
 
 _SAFE_RE = re.compile(r"[^A-Za-z0-9_.-]+")
+_TAIL_SPLIT_RE = re.compile(r"[.:/]+")
+# Languages whose blocks carry no callable evidence by definition; records
+# for these are non_target rather than unsupported so funnels stay honest.
+NON_CODE_LANGUAGES = frozenset(
+    {
+        "css",
+        "csv",
+        "diff",
+        "dockerfile",
+        "html",
+        "ini",
+        "json",
+        "makefile",
+        "plaintext",
+        "properties",
+        "shell",
+        "sh",
+        "bash",
+        "text",
+        "toml",
+        "txt",
+        "vue",
+        "vue-html",
+        "xml",
+        "yaml",
+        "yml",
+    }
+)
 _MAX_CANDIDATES = 4
 _EVIDENCE_CACHE: OrderedDict[tuple[str, str, int], ParseEvidence] = OrderedDict()
 _EVIDENCE_CACHE_CAP = 2048
@@ -387,6 +416,17 @@ def ingest_snippets(
         version_required=bool(filt.get("version_required")),
     )
     effective_names = explicit_names or target_names
+    unique_tail_names: dict[str, str] = {}
+    if source_role != "implementation":
+        tail_owner: dict[str, str | None] = {}
+        for qualified in effective_names:
+            tail = _TAIL_SPLIT_RE.split(str(qualified))[-1]
+            if not tail:
+                continue
+            tail_owner[tail] = qualified if tail not in tail_owner else None
+        unique_tail_names = {
+            tail: owner for tail, owner in tail_owner.items() if owner is not None
+        }
     wanted: set[str] = set()
     calls = 0
     parsed = 0
@@ -439,6 +479,15 @@ def ingest_snippets(
                 language = usable[0]
                 raw_language = raw_language or language
                 language_source = "candidate"
+            elif not usable and len(set(candidates)) == 1:
+                # A single declared candidate language is the only reading;
+                # parse it anyway and let evidence classify the outcome.
+                cfg0 = _config_for_language(candidates[0])
+                if cfg0 is not None:
+                    language = cfg0.name
+                    raw_language = raw_language or language
+                    language_source = "candidate"
+                    usable = [cfg0.name]
             elif len(usable) > 1:
                 raw_language = "+".join(usable)
                 language_source = "candidate"
@@ -453,9 +502,14 @@ def ingest_snippets(
             )
             evidence = None
         elif cfg is None:
-            status = (
-                SNIPPET_STATUS_UNSUPPORTED if raw_language else SNIPPET_STATUS_UNLABELED
-            )
+            if (raw_language or language).lower() in NON_CODE_LANGUAGES:
+                status = SNIPPET_STATUS_NON_TARGET
+            else:
+                status = (
+                    SNIPPET_STATUS_UNSUPPORTED
+                    if raw_language
+                    else SNIPPET_STATUS_UNLABELED
+                )
             evidence = None
         else:
             path = _synthetic_path(
@@ -506,6 +560,7 @@ def ingest_snippets(
                 origin_kind=snippet.origin_kind or origin_kind,
                 target_names=effective_names,
                 target_prefixes=prefixes,
+                unique_tail_names=unique_tail_names or None,
                 source_target_status=source_status,
                 stdlib_filter_enabled=bool(
                     setting_or_default(settings, "stdlib_filter_enabled")

@@ -135,17 +135,25 @@ def _generated_path(path: str) -> bool:
     return any(marker in normalized for marker in _GENERATED_MARKERS)
 
 
-def filter_low_quality_rows(conn, version_id: int, rows: list) -> tuple[list, int]:
-    """Drop placeholder, truncated and pseudo-code snippet rows plus generated files."""
+def filter_low_quality_rows(
+    conn, version_id: int, rows: list, *, allow_partial: bool = False
+) -> tuple[list, int]:
+    """Drop placeholder, truncated and pseudo-code snippet rows plus generated files.
+
+    Partial parses keep their extracted calls for usage profiles: a partial
+    status means evidenced calls survived error nodes, which is the normal
+    shape of a documentation fragment.
+    """
     if not rows:
         return rows, 0
+    bad_statuses = _BAD_SNIPPET_STATUS - ({"partial"} if allow_partial else set())
     bad_samples: set[str] = set()
     records = conn.execute(
         "SELECT snippet_id, parse_status FROM doc_snippet_records WHERE version_id=?",
         (int(version_id),),
     ).fetchall()
     for snippet_id, status in records:
-        if str(status or "") in _BAD_SNIPPET_STATUS:
+        if str(status or "") in bad_statuses:
             bad_samples.add(str(snippet_id or ""))
     if not bad_samples:
         kept = [r for r in rows if not _generated_path(str(r[1] or ""))]

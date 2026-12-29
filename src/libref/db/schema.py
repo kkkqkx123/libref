@@ -241,7 +241,7 @@ CREATE TABLE call_instances(
   end_byte INTEGER NOT NULL DEFAULT 0,
   commit_sha TEXT NOT NULL DEFAULT '',
   scope TEXT NOT NULL DEFAULT '',
-  resolve_kind TEXT NOT NULL DEFAULT 'unresolved' CHECK (resolve_kind IN ('alias-direct','alias-external','alias-suffix','stdlib','factory','import-preferred','inherited','self-direct','self-inherited','receiver-type','same-file','suffix','scope','builtin','param-shadowed','ambiguous-multiple','unresolved')),
+  resolve_kind TEXT NOT NULL DEFAULT 'unresolved' CHECK (resolve_kind IN ('alias-direct','alias-external','alias-suffix','stdlib','factory','import-preferred','inherited','self-direct','self-inherited','receiver-type','same-file','suffix','scope','builtin','param-shadowed','ambiguous-multiple','unresolved','suffix-unique')),
   sample_id TEXT NOT NULL DEFAULT '',
   source_role TEXT NOT NULL DEFAULT 'implementation'
       CHECK (source_role IN ('official_example','doc_snippet','readme','test',

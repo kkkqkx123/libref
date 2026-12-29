@@ -116,8 +116,9 @@ LIBREF_RUN_BENCH=1 uv run pytest tests/integration/test_retrieval_bench.py -q
 
 ## 校准库（data-calib）
 
-- 冻库不动：`data/bench.db` 是唯一真源，永不直接写挖掘行；校准库是它的字节拷贝，
-  落在 `data-calib/bench.db`，冻库的修订钉与门禁因此不受标定过程污染。
+- 冻构建自带挖掘信号：`build.py` 在文档夹具入录后跑片段摄取、`usage` 挖掘与派生刷新，
+  冻库因此同时携带 `seq_patterns`（usage）与 `doc_features`，挖掘臂可直接对冻库标定与门禁；
+  校准库仅是已构建库的刷新副本（挖掘逻辑变更后免去全量重建），落在 `data-calib/bench.db`。
   `data-calib/` 整目录忽略不入库；扫描与评测用 `--manifest data/manifest.json` 读取
   冻库夹具映射，校准报告写到 `data-calib/calib-report.json`。
 - 副本上跑三步：文档片段摄取（归档原正文的代码块登记为 `doc_snippet` 证据）→
@@ -161,7 +162,7 @@ LIBREF_RUN_BENCH=1 uv run pytest tests/integration/test_retrieval_bench.py -q
 | `fakes.py` | 两种向量与重排端点：确定性离线替身，以及读环境文件的真实模型（`--real`） |
 | `gates.json` | 版本化门禁：修订绑定、全文路 test 分栏下限（读未降级行）、弃答下限与误弃答上限、全方法结构不变量、真实模型下的融合与精排下限（`real_floors`）、跨语言方向下限（`cross_lingual_floors`，只读召回） |
 | `sweep.py` | 参数扫描：检索期旋钮复用数据集，索引期分块旋钮各自重建数据集 |
-| `calib.py` | 校准库：冻库不动，副本上跑文档片段摄取加 `usage` 挖掘加派生刷新 |
+| `calib.py` | 校准库刷新：已构建库的副本上重跑文档片段摄取加 `usage` 挖掘加派生刷新 |
 
 ## 方法矩阵与门禁口径
 
@@ -179,6 +180,14 @@ LIBREF_RUN_BENCH=1 uv run pytest tests/integration/test_retrieval_bench.py -q
 - **区间与显著性**：报告给出按查询重采样的 95% 区间；扫描表对每个变体给出与默认值的配对差值
   及其区间，区间跨零即标注"不显著"。两查询的换位在小夹具上就值 0.1，没有区间时这类移动会被
   读成改进。
+- **池命中按块计**：池诊断回答目标块（命中点名小节的块）是否进入候选池，池大小为 50~150 时
+  页面级命中恒近饱和，故 sweep 报告块级 `in_pool_block` 与前 20 块的 `in_pool20`，并对三者作配对差值。
+- **挖掘子集分层**：每条 per-query 行落盘 `anchored` / `expansion_eligible` / `filter_triggered`
+  三个与变体无关的合格标记（由生产词汇与意图口径在评测侧统一计算），sweep 据此报
+  锚定子集 ΔMRR、扩张合格子集 ΔRecall 与过滤触发子集 ΔMRR，避免不合格查询稀释效应。
+  挖掘组主指标预注册为前两项，经 Holm 校正并计入重复抖动后才可标主显著；未达抖动带的效应标注“噪声内”。
+- **结构量不作效应**：空结果率与重复率只作绝对值不变量门禁（灾难性滤空靠它兜底），
+  不再参与配对差值与显著性；每行另报 per-query 延迟中位数供成本收益判定。
 - **无答案两类度量**：`absent` 同时报"空结果率"（有没有返回结果）与"弃答率"（证据判定是否
   拒绝作答），后者才是生产行为；非 `absent` 查询的"误弃答率"给弃答设上限——只测前者时，
   一个对什么都弃答的检索器能拿到满分的无答案指标。检索没有返回任何结果的查询不计入误弃答：

@@ -139,6 +139,7 @@ def mine_patterns(
     source_roles: list[str] | tuple[str, ...] | None = None,
     relation_kinds: list[str] | tuple[str, ...] | None = None,
     macro_policy: str | None = None,
+    min_page_support: int | None = None,
     tenant_id: str = "default",
 ) -> list[dict]:
     from libref.config import LibrefSettings
@@ -196,7 +197,19 @@ def mine_patterns(
         with_lines=gap > 0,
         profile=profile,
     )
-    rows, quality_dropped = filter_low_quality_rows(conn, version_id, list(rows))
+    usage_family = (
+        str(resolved_profile.get("name") or profile or "") != "implementation"
+    )
+    effective_page_support = (
+        (int(min_page_support) if min_page_support is not None else 2)
+        if usage_family
+        else 0
+    )
+    if effective_page_support < 0:
+        raise ValueError("min_page_support must be >= 0")
+    rows, quality_dropped = filter_low_quality_rows(
+        conn, version_id, list(rows), allow_partial=usage_family
+    )
     weight_map = source_weight_map(conn, source_ids)
     limits_map = source_limits_map(conn, source_ids)
     capped, cap_report = apply_source_caps(rows, source_ids, limits_map)
@@ -348,15 +361,55 @@ def mine_patterns(
         dedup_groups = build_dedup_groups(samples)
     cleaned: list[tuple[list[str], list[int], list[tuple[str, str]]]] = []
     group_order: list[dict[str, Any]] = []
-    for group in dedup_groups.values():
-        names = list(group.get("names") or [])
-        member = dict(group.get("representative") or {})
-        scope_items = scoped.get(str(member.get("sample_key") or ""), [])
-        ordered = sorted(scope_items)
-        lines = [item[0] for item in ordered if item[4]][: len(names)]
-        shapes = [(item[4], item[5]) for item in ordered if item[4]][: len(names)]
-        cleaned.append((names, lines, shapes))
-        group_order.append(group)
+    if effective_page_support:
+        # Mine over raw samples expanded by identical-code record twins:
+        # ingestion stores a copied example once, but every record sharing
+        # its code hash is a distinct page carrying the same sequence.
+        # Dedup groups above still drive the dedup map and run report.
+        hash_pages: dict[str, set[str]] = {}
+        snippet_hash: dict[str, str] = {}
+        for snippet_id, code_hash, record_url in conn.execute(
+            "SELECT snippet_id, code_hash, url FROM doc_snippet_records"
+            " WHERE version_id=?",
+            (int(version_id),),
+        ):
+            if code_hash and record_url:
+                hash_pages.setdefault(str(code_hash), set()).add(str(record_url))
+            if code_hash:
+                snippet_hash[str(snippet_id or "")] = str(code_hash)
+        for sample in samples:
+            member = dict(sample["member"])
+            base_id = str(member.get("sample_key") or "").split("::", 1)[0]
+            pages = set(hash_pages.get(snippet_hash.get(base_id, ""), set()))
+            host = str(member.get("caller_file") or "")
+            if host:
+                pages.add(host)
+            for page in sorted(pages or {host}):
+                cleaned.append(
+                    (
+                        list(sample["names"]),
+                        list(sample["lines"]),
+                        list(sample["shapes"]),
+                    )
+                )
+                page_member = dict(member)
+                page_member["caller_file"] = page
+                group_order.append(
+                    {
+                        "weight": float(sample["weight"]),
+                        "members": [page_member],
+                    }
+                )
+    else:
+        for group in dedup_groups.values():
+            names = list(group.get("names") or [])
+            member = dict(group.get("representative") or {})
+            scope_items = scoped.get(str(member.get("sample_key") or ""), [])
+            ordered = sorted(scope_items)
+            lines = [item[0] for item in ordered if item[4]][: len(names)]
+            shapes = [(item[4], item[5]) for item in ordered if item[4]][: len(names)]
+            cleaned.append((names, lines, shapes))
+            group_order.append(group)
     str_seqs = [names for names, _lines, _shapes in cleaned]
     positions = [lines for _names, lines, _shapes in cleaned]
     shape_counts = tied_shape_counts(
@@ -414,13 +467,54 @@ def mine_patterns(
     miner = PrefixSpan(db, max_gap=gap, positions=positions if gap > 0 else None)
     miner.minlen = minlen
     miner.maxlen = maxlen
-    mined = miner.frequent(minsup, closed=True)
+    # Page-support mode mines candidates at the minimum support, then
+    # re-scores each pattern by the distinct host pages carrying it, so
+    # copied canonical examples count by reach rather than by fold count.
+    candidate_minsup = 2 if effective_page_support else minsup
+    mined = miner.frequent(candidate_minsup, closed=True)
+    group_pages: list[set[str]] = [
+        {
+            str(member.get("caller_file") or "")
+            for member in (group.get("members") or [])
+            if str(member.get("caller_file") or "")
+        }
+        for group in group_order
+    ]
+    if effective_page_support:
+        # A corpus spanning fewer pages than the threshold can never reach
+        # it; cap the bar at the pages actually present.
+        total_pages = len(set().union(*group_pages)) if group_pages else 0
+        if total_pages:
+            effective_page_support = min(effective_page_support, total_pages)
+
+    def _page_support(pattern_names: list[str]) -> int:
+        pages: set[str] = set()
+        for seq, seq_pages in zip(str_seqs, group_pages):
+            pos = 0
+            for name in pattern_names:
+                while pos < len(seq) and seq[pos] != name:
+                    pos += 1
+                if pos >= len(seq):
+                    break
+                pos += 1
+            else:
+                pages |= seq_pages
+        return len(pages)
+
     group_weights = [float(group.get("weight") or 0.0) for group in group_order]
     results: list[dict] = []
     wanted: list[str] = []
     batch: list[tuple] = []
     for support, pattern in mined or []:
         names = _norm.decode_pattern(list(pattern), reverse)
+        stored_support = int(support)
+        if effective_page_support:
+            if len(set(names)) < 2:
+                continue
+            page_support = _page_support(names)
+            if page_support < effective_page_support:
+                continue
+            stored_support = page_support
         encoded = [table[name] for name in names if name in table]
         weighted = 0.0
         for seq_id, _pos in miner._matches_of(encoded):
@@ -436,14 +530,14 @@ def mine_patterns(
                 profile_id,
                 payload,
                 phash,
-                int(support),
+                int(stored_support),
                 float(weighted),
             )
         )
         results.append(
             {
                 "pattern": names,
-                "support": int(support),
+                "support": int(stored_support),
                 "weighted_support": float(weighted),
                 "is_closed": 1,
                 "shape_audit": {name: shape_counts.get(name, {}) for name in names},

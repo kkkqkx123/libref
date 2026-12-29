@@ -511,5 +511,61 @@
         }
       }
     }
+  },
+  "mining_floors": {
+    "httpx/docs": {
+      "fused": {
+        "recall_at_k": 0.91,
+        "mrr_at_k": 0.87
+      }
+    },
+    "zod/docs": {
+      "fused": {
+        "recall_at_k": 0.79,
+        "mrr_at_k": 0.63
+      }
+    },
+    "jsoup/docs": {
+      "fused": {
+        "recall_at_k": 0.9,
+        "mrr_at_k": 0.83
+      }
+    },
+    "fiber/docs": {
+      "fused": {
+        "recall_at_k": 0.77,
+        "mrr_at_k": 0.51
+      }
+    },
+    "vue/docs": {
+      "fused": {
+        "recall_at_k": 0.85,
+        "mrr_at_k": 0.51
+      }
+    },
+    "pydantic/docs": {
+      "fused": {
+        "recall_at_k": 0.83,
+        "mrr_at_k": 0.57
+      }
+    },
+    "FluentValidation/docs": {
+      "fused": {
+        "recall_at_k": 0.89,
+        "mrr_at_k": 0.72
+      }
+    },
+    "Rocket/docs": {
+      "fused": {
+        "recall_at_k": 0.86,
+        "mrr_at_k": 0.83
+      }
+    },
+    "gradle/docs": {
+      "fused": {
+        "recall_at_k": 0.65,
+        "mrr_at_k": 0.51
+      }
+    }
   }
 }

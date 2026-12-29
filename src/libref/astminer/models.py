@@ -48,6 +48,7 @@ ResolveKind = Literal[
     "param-shadowed",
     "ambiguous-multiple",
     "unresolved",
+    "suffix-unique",
 ]
 
 RESOLVE_KINDS = (
@@ -68,6 +69,7 @@ RESOLVE_KINDS = (
     "param-shadowed",
     "ambiguous-multiple",
     "unresolved",
+    "suffix-unique",
 )
 
 # Primary call shape: the mutually exclusive syntax form of one call site.

@@ -59,7 +59,7 @@ class Assembly:
             if anchors:
                 wanted = set(anchors)
                 patterns = _pattern_supports(self._conn, vids, wanted)
-                clusters = _cluster_sets(self._conn, vids)
+                clusters = _cluster_sets(self._conn, vids, wanted)
                 health_rows = [
                     {"support": s} for plist in patterns.values() for _, s in plist
                 ]
@@ -76,7 +76,14 @@ class Assembly:
                 base = rerank_scores.get(doc, rrf.get(doc, 0.0))
             else:
                 base = rrf.get(doc, 0.0)
-            have_entities = list(info.get("entities", []) or [])
+            have_entities = list(
+                dict.fromkeys(
+                    [
+                        *(info.get("entities", []) or []),
+                        *(info.get("aligned_entities", []) or []),
+                    ]
+                )
+            )
             bonus = 0.0
             if alpha > 0 and anchors:
                 vid = info["version_id"]

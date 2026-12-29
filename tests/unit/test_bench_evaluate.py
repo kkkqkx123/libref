@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from tests.e2e.bench.evaluate import _classify_pool, _load
+from tests.e2e.bench.evaluate import _block_in_pool, _classify_pool, _load
 
 pytestmark = pytest.mark.unit
 
@@ -55,6 +55,17 @@ def test_load_rejects_unknown_scope_and_language(tmp_path):
     path = _judgments_file(tmp_path, {"corpus": [_entry(query_lang="fr")]})
     with pytest.raises(SystemExit):
         _load(path)
+
+
+def test_block_in_pool_requires_the_named_section():
+    blocks = [
+        (1, "https://d.example/a", "Guide / Install"),
+        (2, "https://d.example/a", "Guide / Usage"),
+    ]
+    wanted = {"https://d.example/a"}
+    assert _block_in_pool(blocks, wanted, "Usage") is True
+    assert _block_in_pool(blocks, wanted, "Config") is False
+    assert _block_in_pool(blocks, {"https://d.example/b"}, None) is False
 
 
 def test_pool_buckets_separate_aggregation_from_recall():

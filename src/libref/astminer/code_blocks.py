@@ -17,6 +17,11 @@ _FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 _RUST_DOC_RE = re.compile(r"^\s*(///|//!) ?(.*)$")
 _IMPORT_LINE_RE = re.compile(r"^\s*(?:import|from|using|use)\b")
 _PROMPT_RE = re.compile(r"^\s*(?:>>>|\.\.\.|\$|\d+(?:\.|:)\s*)+\s*")
+_SCRIPT_RE = re.compile(
+    r"<script\b([^>]*)>(.*?)</script\s*>", re.IGNORECASE | re.DOTALL
+)
+_SCRIPT_LANG_RE = re.compile(r"\blang\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
+_SFC_TAGS = frozenset({"vue", "vue-html", "html"})
 
 
 def strip_doc_prompt(line: str) -> str:
@@ -127,13 +132,51 @@ def fenced_blocks(
         index += 1
         if not any(line.strip() for line in body):
             continue
-        ordinal += 1
         code = "\n".join(body).strip()
         if not code:
             continue
         start_line, end_line, start_byte, end_byte = _body_origin(
             body, body_start, starts, origin_lines
         )
+        # Single-file components carry their callable code in script
+        # sections; emit those under their declared language instead of
+        # the whole component as one unparseable block.
+        if raw_language.lower() in _SFC_TAGS:
+            scripts = [
+                (attrs, text.strip())
+                for attrs, text in _SCRIPT_RE.findall(code)
+                if text.strip()
+            ]
+            if scripts:
+                for attrs, script_code in scripts:
+                    ordinal += 1
+                    lang_match = _SCRIPT_LANG_RE.search(attrs)
+                    lang_tag = lang_match.group(1) if lang_match else ""
+                    out.append(
+                        CodeSnippet(
+                            sample_id=f"{sample_prefix}#{ordinal}",
+                            language=canonical_language(lang_tag)
+                            if lang_tag
+                            else "javascript",
+                            raw_language=normalize_language_tag(lang_tag)
+                            if lang_tag
+                            else "javascript",
+                            language_source="block_tag",
+                            code=script_code,
+                            url=url,
+                            heading=heading,
+                            ordinal=ordinal,
+                            origin_kind=origin_kind,
+                            origin_location=origin_location or url,
+                            origin_start_byte=start_byte,
+                            origin_end_byte=end_byte,
+                            origin_start_line=start_line,
+                            origin_end_line=end_line,
+                            import_context=import_context_from_text(code),
+                        )
+                    )
+                continue
+        ordinal += 1
         out.append(
             CodeSnippet(
                 sample_id=f"{sample_prefix}#{ordinal}",

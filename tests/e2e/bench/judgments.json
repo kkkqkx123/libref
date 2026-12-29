@@ -597,6 +597,26 @@
         "https://www.python-httpx.org/advanced/ssl/"
       ],
       "heading": "Enabling and disabling verification"
+    },
+    {
+      "id": "INT1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "AsyncHTTPTransport example with parameters",
+      "targets": [
+        "https://www.python-httpx.org/async/"
+      ]
+    },
+    {
+      "id": "INT2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "HTTPStatusError parameters usage example",
+      "targets": [
+        "https://www.python-httpx.org/quickstart/"
+      ]
     }
   ],
   "httpx/code-7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016": [
@@ -1693,6 +1713,26 @@
         "https://zod.dev/json-schema"
       ],
       "heading": "toJSONSchema"
+    },
+    {
+      "id": "INT1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "discriminatedUnion example with parameters",
+      "targets": [
+        "https://zod.dev/api"
+      ]
+    },
+    {
+      "id": "INT2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "currencyCode parameters usage example",
+      "targets": [
+        "https://zod.dev/json-schema"
+      ]
     }
   ],
   "zod/code-v4.6.7": [
@@ -2889,6 +2929,26 @@
       "split": "dev",
       "query": "rust borrow checker lifetime elision",
       "targets": []
+    },
+    {
+      "id": "INT1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "parseBodyFragment example with parameters",
+      "targets": [
+        "https://jsoup.org/cookbook/input/parse-body-fragment"
+      ]
+    },
+    {
+      "id": "INT2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "StreamParser parameters usage example",
+      "targets": [
+        "https://jsoup.org/cookbook/input/streamparser-dom-sax"
+      ]
     }
   ],
   "jsoup/code-jsoup-1.24.1": [
@@ -3924,6 +3984,26 @@
       "query": "Fiber context send JSON response",
       "targets": [
         "https://docs.gofiber.io/api/ctx"
+      ]
+    },
+    {
+      "id": "INT1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "NewExponentialBackoff example with parameters",
+      "targets": [
+        "https://docs.gofiber.io/whats_new"
+      ]
+    },
+    {
+      "id": "INT2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "RoutePatternMatch parameters usage example",
+      "targets": [
+        "https://docs.gofiber.io/guide/utils"
       ]
     }
   ],
@@ -5059,6 +5139,26 @@
       "targets": [
         "https://cn.vuejs.org/api/render-function.md"
       ]
+    },
+    {
+      "id": "INT1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "defineAsyncComponent example with parameters",
+      "targets": [
+        "https://cn.vuejs.org/guide/best-practices/performance.md"
+      ]
+    },
+    {
+      "id": "INT2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "hydrateOnInteraction parameters usage example",
+      "targets": [
+        "https://cn.vuejs.org/guide/components/async.md"
+      ]
     }
   ],
   "vue/code-v3.5.45": [
@@ -6114,6 +6214,26 @@
       "query": "Field function validation_alias parameter",
       "targets": [
         "https://pydantic.dev/docs/validation/latest/api/pydantic/fields/index.md"
+      ]
+    },
+    {
+      "id": "INT1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "generate_arguments_schema example with parameters",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/experimental/index.md"
+      ]
+    },
+    {
+      "id": "INT2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "is_pydantic_dataclass parameters usage example",
+      "targets": [
+        "https://pydantic.dev/docs/validation/latest/concepts/dataclasses/index.md"
       ]
     }
   ],
@@ -7305,6 +7425,26 @@
       "split": "dev",
       "query": "flutter widget rebuild keys",
       "targets": []
+    },
+    {
+      "id": "INT1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "FluentValidation example with parameters",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/advanced.html"
+      ]
+    },
+    {
+      "id": "INT2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "LanguageManager parameters usage example",
+      "targets": [
+        "https://docs.fluentvalidation.net/en/latest/localization.html"
+      ]
     }
   ],
   "FluentValidation/code-12.2.0": [
@@ -8320,6 +8460,26 @@
       "query": "Rocket state managed data",
       "targets": [
         "https://rocket.rs/guide/v0.5/state/"
+      ]
+    },
+    {
+      "id": "INT1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "build_from example with parameters",
+      "targets": [
+        "https://rocket.rs/guide/v0.5/faq/"
+      ]
+    },
+    {
+      "id": "INT2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "figment parameters usage example",
+      "targets": [
+        "https://rocket.rs/guide/v0.5/configuration/"
       ]
     }
   ],
@@ -9376,6 +9536,26 @@
       "query": "incremental builds up-to-date checks",
       "targets": [
         "https://docs.gradle.org/current/userguide/gradle_optimizations.md"
+      ]
+    },
+    {
+      "id": "INT1",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "dev",
+      "query": "notCompatibleWithConfigurationCache example with parameters",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/configuration_cache_adoption.md"
+      ]
+    },
+    {
+      "id": "INT2",
+      "type": "qualified",
+      "query_lang": "en",
+      "split": "test",
+      "query": "setRemoveUnusedEntriesAfterDays parameters usage example",
+      "targets": [
+        "https://docs.gradle.org/current/userguide/directory_layout.md"
       ]
     }
   ],

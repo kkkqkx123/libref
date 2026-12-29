@@ -201,6 +201,77 @@ RETRIEVAL_VARIANTS: list[dict[str, Any]] = [
         "methods": ("fused", "fused_rerank"),
     },
     {
+        "group": "mining_weight",
+        "name": "expansion10",
+        "overrides": {"usage_expansion_budget": 10},
+        "kinds": ("docs",),
+        "methods": ("fused", "fused_rerank"),
+    },
+    {
+        "group": "mining_weight",
+        "name": "filters_only",
+        "overrides": {"usage_intent_filters": True},
+        "kinds": ("docs",),
+        "methods": ("fused", "fused_rerank"),
+    },
+    {
+        "group": "mining_weight",
+        "name": "coverage0.15+expansion10",
+        "overrides": {
+            "usage_coverage_alpha": 0.15,
+            "usage_expansion_budget": 10,
+        },
+        "kinds": ("docs",),
+        "methods": ("fused", "fused_rerank"),
+    },
+    {
+        "group": "mining_weight",
+        "name": "off (precise)",
+        "overrides": {},
+        "kinds": ("docs",),
+        "methods": ("precise",),
+    },
+    {
+        "group": "mining_weight",
+        "name": "filters_only (precise)",
+        "overrides": {"usage_intent_filters": True},
+        "kinds": ("docs",),
+        "methods": ("precise",),
+    },
+    {
+        "group": "mining_weight",
+        "name": "off_limit20",
+        "overrides": {},
+        "kinds": ("docs",),
+        "methods": ("fused",),
+        "limit": 20,
+    },
+    {
+        "group": "mining_weight",
+        "name": "expansion10_limit20",
+        "overrides": {"usage_expansion_budget": 10},
+        "kinds": ("docs",),
+        "methods": ("fused",),
+        "limit": 20,
+    },
+    {
+        "group": "mining_weight",
+        "name": "thorough_off",
+        "overrides": {},
+        "kinds": ("docs",),
+        "methods": ("thorough",),
+    },
+    {
+        "group": "mining_weight",
+        "name": "thorough_coverage0.15+expansion10",
+        "overrides": {
+            "usage_coverage_alpha": 0.15,
+            "usage_expansion_budget": 10,
+        },
+        "kinds": ("docs",),
+        "methods": ("thorough",),
+    },
+    {
         "group": "single_lane",
         "name": "fused (default)",
         "overrides": {},
@@ -324,6 +395,7 @@ def _load_variants(path: str | None) -> list[dict[str, Any]]:
                 raise SystemExit(f"variant missing {key}: {variant}")
         variant.setdefault("kinds", ("docs", "code"))
         variant.setdefault("methods", ("fused", "fused_rerank"))
+        variant.setdefault("limit", 5)
     return variants
 
 
@@ -385,7 +457,7 @@ def _run_retrieval_variants(
     vectors = SqliteVecStore(conn, embedder, vector_cache)
     asyncio.run(vectors.prepare())
     rows: list[dict[str, Any]] = []
-    series: dict[tuple[str, str, str, str], dict[str, list[float]]] = {}
+    series: dict[tuple[str, str, str, str, int], dict[str, list[float]]] = {}
     try:
         for variant in variants:
             if groups and variant["group"] not in groups:
@@ -393,6 +465,7 @@ def _run_retrieval_variants(
             model = real_settings if real else bench_settings
             settings = model(data_dir / "bench.db", **variant["overrides"])
             started = time.monotonic()
+            limit_k = int(variant.get("limit", 5))
             for corpus in _fixture_ids(fixtures, variant["kinds"]):
                 if corpus not in judgments:
                     continue
@@ -406,20 +479,20 @@ def _run_retrieval_variants(
                                 judgments[corpus],
                                 urls[corpus],
                                 scopes[corpus],
-                                5,
+                                limit_k,
                                 embedder=embedder,
                                 vectors=vectors,
                                 rerank=rerank,
-                                methods=variant["methods"],
+                                methods=tuple(variant["methods"]),
                             )
                         )
                     )
-                summary = _aggregate(repeats[-1], 5)
+                summary = _aggregate(repeats[-1], limit_k)
                 for method in variant["methods"]:
                     metrics = summary[method][split]
-                    series[(variant["group"], variant["name"], corpus, method)] = (
-                        _series(repeats[-1][method], 5)
-                    )
+                    series[
+                        (variant["group"], variant["name"], corpus, method, limit_k)
+                    ] = _series(repeats[-1][method], limit_k)
                     by_type = {
                         name: {
                             "queries": item["queries"],
@@ -429,7 +502,7 @@ def _run_retrieval_variants(
                         }
                         for name, item in summary[method]["by_type"].items()
                     }
-                    jitter = _jitter(repeats, method)
+                    jitter = _jitter(repeats, method, limit_k)
                     rows.append(
                         {
                             "group": variant["group"],
@@ -437,11 +510,28 @@ def _run_retrieval_variants(
                             "split": split,
                             "corpus": corpus,
                             "method": method,
+                            "limit": limit_k,
                             "recall_at_k": metrics["recall_at_k"],
                             "mrr_at_k": metrics["mrr_at_k"],
                             "ndcg_at_k": metrics["ndcg_at_k"],
                             "empty_rate": metrics["empty_rate"],
-                            "in_pool": _in_pool_rate(repeats[-1][method]),
+                            "in_pool": _pool_rate(repeats[-1][method], "in_pool"),
+                            "in_pool_block": _pool_rate(
+                                repeats[-1][method], "in_pool_block"
+                            ),
+                            "in_pool20": _pool_rate(
+                                repeats[-1][method], "in_pool20_block"
+                            ),
+                            "anchored_queries": _subset_count(
+                                repeats[-1][method], "anchored"
+                            ),
+                            "expansion_queries": _subset_count(
+                                repeats[-1][method], "expansion_eligible"
+                            ),
+                            "filter_queries": _subset_count(
+                                repeats[-1][method], "filter_triggered"
+                            ),
+                            "median_ms": metrics.get("median_ms", 0.0),
                             "duplicate_rate": metrics["duplicate_rate"],
                             "by_type": by_type,
                             "jitter": jitter,
@@ -484,7 +574,7 @@ def _run_chunking_variants(
     # documents fixture in spec order rather than on every project.
     docs_id = docs_ids[0]
     rows: list[dict[str, Any]] = []
-    series: dict[tuple[str, str, str, str], dict[str, list[float]]] = {}
+    series: dict[tuple[str, str, str, str, int], dict[str, list[float]]] = {}
     for variant in CHUNKING_VARIANTS:
         if groups and variant["group"] not in groups:
             continue
@@ -528,7 +618,7 @@ def _run_chunking_variants(
                 summary = _aggregate(evaluation, 5)
                 for method in ("precise", "fused"):
                     metrics = summary[method][split]
-                    series[(variant["group"], variant["name"], docs_id, method)] = (
+                    series[(variant["group"], variant["name"], docs_id, method, 5)] = (
                         _series(evaluation[method], 5)
                     )
                     rows.append(
@@ -540,6 +630,8 @@ def _run_chunking_variants(
                             "recall_at_k": metrics["recall_at_k"],
                             "mrr_at_k": metrics["mrr_at_k"],
                             "ndcg_at_k": metrics["ndcg_at_k"],
+                            "limit": 5,
+                            "median_ms": metrics.get("median_ms", 0.0),
                             "duplicate_rate": metrics["duplicate_rate"],
                             "chunks": corpus["chunks"],
                             "pages": corpus["pages"],
@@ -571,13 +663,18 @@ def _answerable_rows(evaluation: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def _in_pool_rate(evaluation: dict[str, Any]) -> float:
-    """Share of answerable queries whose target appears in the candidate pool."""
+def _pool_rate(evaluation: dict[str, Any], field: str) -> float:
+    """Share of answerable queries whose target block appears in the pool."""
     rows = _answerable_rows(evaluation)
-    return sum(1.0 for row in rows if row.get("in_pool")) / max(1, len(rows))
+    return sum(1.0 for row in rows if row.get(field)) / max(1, len(rows))
 
 
-def _jitter(repeats: list[dict[str, Any]], method: str) -> dict[str, float]:
+def _subset_count(evaluation: dict[str, Any], field: str) -> int:
+    """Eligible answerable queries for one canonical mining slice."""
+    return sum(1 for row in _answerable_rows(evaluation) if row.get(field))
+
+
+def _jitter(repeats: list[dict[str, Any]], method: str, k: int = 5) -> dict[str, float]:
     """Max-min spread across repeats of one variant; zero for a single run."""
     if len(repeats) < 2:
         return {}
@@ -596,7 +693,7 @@ def _jitter(repeats: list[dict[str, Any]], method: str) -> dict[str, float]:
                 from tests.e2e.bench.metrics import per_query
 
                 values.append(
-                    sum(per_query(row, 5)[key.removesuffix("_at_k")] for row in rows)
+                    sum(per_query(row, k)[key.removesuffix("_at_k")] for row in rows)
                     / max(1, len(rows))
                 )
         out[key] = max(values) - min(values)
@@ -604,49 +701,202 @@ def _jitter(repeats: list[dict[str, Any]], method: str) -> dict[str, float]:
 
 
 def _series(evaluation: dict[str, Any], k: int) -> dict[str, list[float]]:
+    """Aligned per-query series: ranking metrics plus canonical mining slices.
+
+    Slice series keep only eligible queries; eligibility is variant-independent,
+    so the sliced baseline and variant lists stay paired index for index.
+    Structural rates (empty results) are reported as absolutes in the row, not
+    as effects, so they never enter these series.
+    """
     from tests.e2e.bench.metrics import metric_series
 
     rows = _answerable_rows(evaluation)
     values = metric_series(rows, k)
-    values["empty_rate"] = [1.0 if row.get("count", 0) == 0 else 0.0 for row in rows]
-    values["in_pool"] = [1.0 if row.get("in_pool") else 0.0 for row in rows]
+    values["in_pool_block"] = [1.0 if row.get("in_pool_block") else 0.0 for row in rows]
+    values["in_pool20"] = [1.0 if row.get("in_pool20_block") else 0.0 for row in rows]
+    values["anchored_mrr"] = [
+        value
+        for row, value in zip(rows, values["mrr"], strict=True)
+        if row.get("anchored")
+    ]
+    values["expansion_recall"] = [
+        value
+        for row, value in zip(rows, values["recall"], strict=True)
+        if row.get("expansion_eligible")
+    ]
+    values["filter_mrr"] = [
+        value
+        for row, value in zip(rows, values["mrr"], strict=True)
+        if row.get("filter_triggered")
+    ]
+    values["filter_recall"] = [
+        value
+        for row, value in zip(rows, values["recall"], strict=True)
+        if row.get("filter_triggered")
+    ]
     return values
+
+
+EFFECT_METRICS = (
+    "recall",
+    "mrr",
+    "ndcg",
+    "in_pool_block",
+    "in_pool20",
+    "anchored_mrr",
+    "expansion_recall",
+    "filter_mrr",
+    "filter_recall",
+)
+
+_JITTER_KEY = {
+    "recall": "recall_at_k",
+    "mrr": "mrr_at_k",
+    "anchored_mrr": "mrr_at_k",
+    "filter_mrr": "mrr_at_k",
+    "expansion_recall": "recall_at_k",
+    "filter_recall": "recall_at_k",
+    "ndcg": "ndcg_at_k",
+}
+
+
+def _primary_metrics(group: str) -> tuple[str, ...]:
+    """Pre-registered decision metrics; every other metric is auxiliary evidence."""
+    if group == "mining_weight":
+        return ("anchored_mrr", "expansion_recall")
+    return ("mrr", "recall")
 
 
 def _annotate(
     rows: list[dict[str, Any]],
-    series: dict[tuple[str, str, str, str], dict[str, list[float]]],
+    series: dict[tuple[str, str, str, str, int], dict[str, list[float]]],
 ) -> None:
-    """Attach each variant's difference against its group's shipped default.
+    """Attach paired differences against the shipped default of each slice.
 
-    Recall and MRR are both carried: a weight change usually moves ranks inside
-    the top k, which recall cannot see, while an indexing change moves recall.
+    The baseline is the first variant of its (group, limit, corpus, method)
+    slice, so a limit-20 or precise arm pairs against its own off arm rather
+    than against a different-k ranking. Each difference carries its bootstrap
+    interval, its minimum detectable difference, a resampling p-value, and a
+    total interval that folds the repeat jitter of both arms into the query
+    sampling variance. Primary metrics additionally pass a Holm correction
+    across the slice family before they may be reported significant.
     """
-    from tests.e2e.bench.metrics import paired_delta
+    import math
 
-    baseline: dict[str, str] = {}
+    from tests.e2e.bench.metrics import holm_adjust, paired_delta
+
+    baseline: dict[tuple[str, int, str, str], str] = {}
+    jitter_by_key: dict[tuple[str, str, str, str, int], dict[str, float]] = {}
     for row in rows:
-        baseline.setdefault(row["group"], row["name"])
+        slice_key = (
+            row["group"],
+            int(row.get("limit", 5)),
+            row["corpus"],
+            row["method"],
+        )
+        baseline.setdefault(slice_key, row["name"])
+        jitter_by_key[
+            (
+                row["group"],
+                row["name"],
+                row["corpus"],
+                row["method"],
+                int(row.get("limit", 5)),
+            )
+        ] = row.get("jitter") or {}
     for row in rows:
-        base_name = baseline[row["group"]]
-        key = (row["group"], row["name"], row["corpus"], row["method"])
-        base_key = (row["group"], base_name, row["corpus"], row["method"])
+        limit_k = int(row.get("limit", 5))
+        base_name = baseline[(row["group"], limit_k, row["corpus"], row["method"])]
+        key = (row["group"], row["name"], row["corpus"], row["method"], limit_k)
+        base_key = (row["group"], base_name, row["corpus"], row["method"], limit_k)
         if key not in series or base_key not in series:
             continue
-        for metric in ("recall", "mrr", "ndcg", "empty_rate", "in_pool"):
+        base_jitter = jitter_by_key.get(base_key, {})
+        own_jitter = jitter_by_key.get(key, {})
+        for metric in EFFECT_METRICS:
+            if metric not in series[key] or metric not in series[base_key]:
+                continue
             delta = paired_delta(series[key][metric], series[base_key][metric])
             row[f"delta_{metric}"] = delta["delta"]
             row[f"delta_{metric}_lo"] = delta["lo"]
             row[f"delta_{metric}_hi"] = delta["hi"]
+            row[f"delta_{metric}_mdd"] = delta["mdd"]
+            row[f"{metric}_p_value"] = delta["p_value"]
             row[f"{metric}_significant"] = delta["significant"]
+            jitter_key = _JITTER_KEY.get(metric)
+            band = 0.0
+            sd_total = 0.0
+            if jitter_key:
+                # A three-run range estimates a normal sigma at range / 1.693.
+                own_sd = float(own_jitter.get(jitter_key, 0.0)) / 1.693
+                base_sd = float(base_jitter.get(jitter_key, 0.0)) / 1.693
+                band = max(
+                    float(own_jitter.get(jitter_key, 0.0)),
+                    float(base_jitter.get(jitter_key, 0.0)),
+                )
+                boot_se = (
+                    (delta["hi"] - delta["lo"]) / (2 * 1.96)
+                    if delta["hi"] > delta["lo"]
+                    else 0.0
+                )
+                sd_total = math.sqrt(boot_se**2 + own_sd**2 + base_sd**2)
+            half = 1.96 * sd_total
+            row[f"delta_{metric}_lo_total"] = delta["delta"] - half
+            row[f"delta_{metric}_hi_total"] = delta["delta"] + half
+            row[f"{metric}_significant_total"] = (
+                bool(
+                    sd_total
+                    and (
+                        row[f"delta_{metric}_lo_total"] > 0
+                        or row[f"delta_{metric}_hi_total"] < 0
+                    )
+                )
+                if band
+                else delta["significant"]
+            )
+            row[f"delta_{metric}_within_jitter"] = bool(
+                band and abs(delta["delta"]) <= band
+            )
+    # Holm step-down over each slice family (variants x primary metrics).
+    families: dict[tuple[str, int, str, str], list[tuple[dict[str, Any], str]]] = {}
+    for row in rows:
+        slice_key = (
+            row["group"],
+            int(row.get("limit", 5)),
+            row["corpus"],
+            row["method"],
+        )
+        if row["name"] == baseline[slice_key]:
+            continue
+        for metric in _primary_metrics(row["group"]):
+            if f"{metric}_p_value" in row:
+                families.setdefault(slice_key, []).append((row, metric))
+    for entries in families.values():
+        adjusted = holm_adjust([row[f"{metric}_p_value"] for row, metric in entries])
+        for (row, metric), adj in zip(entries, adjusted, strict=True):
+            row[f"{metric}_p_holm"] = adj
+            row[f"{metric}_primary_significant"] = bool(
+                adj < 0.05 and row.get(f"{metric}_significant_total")
+            )
+    for row in rows:
+        for metric in EFFECT_METRICS:
+            row.setdefault(f"{metric}_p_holm", row.get(f"{metric}_p_value", 1.0))
+            row.setdefault(f"{metric}_primary_significant", False)
 
 
 def _delta_cell(item: dict[str, Any], metric: str) -> str:
+    primary = metric in _primary_metrics(str(item.get("group", "")))
+    marked = (
+        bool(item.get(metric + "_primary_significant"))
+        if primary
+        else bool(item.get(metric + "_significant"))
+    )
+    noise = "·噪声内" if item.get(f"delta_{metric}_within_jitter") else ""
     return (
         f"{item.get('delta_' + metric, 0.0):+.3f} "
         f"[{item.get('delta_' + metric + '_lo', 0.0):+.3f}, "
         f"{item.get('delta_' + metric + '_hi', 0.0):+.3f}] "
-        f"| {'是' if item.get(metric + '_significant') else '否'} |"
+        f"| {'是' if marked else '否'}{noise} |"
     )
 
 
@@ -660,38 +910,65 @@ def _write(out_dir: Path, rows: list[dict[str, Any]]) -> Path:
         lines.append("")
         has_chunks = any("chunks" in item for item in items)
         has_jitter = any(item.get("jitter") for item in items)
-        header = (
-            "| 变体 | 语料 | 方法 | recall@5 | MRR@5 | nDCG@5 | 空结果率 | 池命中 "
-            "| 重复率 | Δrecall [95%] | 显著 | ΔMRR [95%] | 显著 "
-            "| Δ空结果率 [95%] | 显著 | Δ池命中 [95%] | 显著 |"
+        lines.append(
+            "主指标显著性已经 Holm 校正并计入重复抖动；空结果率与重复率 "
+            "仅作结构不变量绝对值，不作效应比较。标注“噪声内”表示效应未超出重复抖动带。"
         )
-        separator = (
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
-        )
+        lines.append("")
+        columns = [
+            "变体",
+            "语料",
+            "方法",
+            "limit",
+            "recall@k",
+            "MRR@k",
+            "nDCG@k",
+            "空结果率",
+            "池命中块",
+            "池20块",
+            "重复率",
+            "延迟中位ms",
+            "Δrecall [95%] | 显著",
+            "ΔMRR [95%] | 显著",
+            "ΔnDCG [95%] | 显著",
+            "Δ池命中块 [95%] | 显著",
+            "Δ锚定MRR [95%] | 主显著",
+            "Δ扩张Recall [95%] | 主显著",
+            "Δ过滤MRR [95%] | 显著",
+        ]
         if has_chunks:
-            header += " 块数 |"
-            separator += "---|"
+            columns.append("块数")
         if has_jitter:
-            header += " 三次抖动 |"
-            separator += "---|"
-        lines += [header, separator]
+            columns.append("三次抖动")
+        lines.append("| " + " | ".join(columns) + " |")
+        lines.append("|" + "---|" * len(columns))
         for item in items:
-            line = (
-                f"| {item['name']} | {item['corpus']} | {item['method']} "
-                f"| {item['recall_at_k']:.3f} | {item['mrr_at_k']:.3f} "
-                f"| {item['ndcg_at_k']:.3f} | {item.get('empty_rate', 0.0):.3f} "
-                f"| {item.get('in_pool', 0.0):.3f} | {item['duplicate_rate']:.3f} "
-                + _delta_cell(item, "recall")
-                + _delta_cell(item, "mrr")
-                + _delta_cell(item, "empty_rate")
-                + _delta_cell(item, "in_pool")
-            )
+            cells = [
+                str(item["name"]),
+                str(item["corpus"]),
+                str(item["method"]),
+                str(item.get("limit", 5)),
+                f"{item['recall_at_k']:.3f}",
+                f"{item['mrr_at_k']:.3f}",
+                f"{item['ndcg_at_k']:.3f}",
+                f"{item.get('empty_rate', 0.0):.3f}",
+                f"{item.get('in_pool_block', 0.0):.3f}",
+                f"{item.get('in_pool20', 0.0):.3f}",
+                f"{item['duplicate_rate']:.3f}",
+                f"{item.get('median_ms', 0.0):.1f}",
+                _delta_cell(item, "recall").removesuffix(" |"),
+                _delta_cell(item, "mrr").removesuffix(" |"),
+                _delta_cell(item, "ndcg").removesuffix(" |"),
+                _delta_cell(item, "in_pool_block").removesuffix(" |"),
+                _delta_cell(item, "anchored_mrr").removesuffix(" |"),
+                _delta_cell(item, "expansion_recall").removesuffix(" |"),
+                _delta_cell(item, "filter_mrr").removesuffix(" |"),
+            ]
             if has_chunks:
-                line += f" {item.get('chunks', '')} |"
+                cells.append(str(item.get("chunks", "")))
             if has_jitter:
-                jitter = item.get("jitter", {})
-                line += f" {jitter.get('mrr_at_k', 0.0):.3f} |"
-            lines.append(line)
+                cells.append(f"{item.get('jitter', {}).get('mrr_at_k', 0.0):.3f}")
+            lines.append("| " + " | ".join(cells) + " |")
         lines.append("")
     type_rows = [
         row for row in rows if row.get("by_type") and row["corpus"].endswith("/docs")
@@ -738,9 +1015,13 @@ def _diagnose_anchors(
 ) -> dict[str, Any]:
     """Measure how often dev/test queries anchor to mined API names per query type."""
     from libref.db import open_db
-    from libref.mining.scoring import query_api_anchors
     from libref.store.retriever.features import _mined_api_names
-    from tests.e2e.bench.evaluate import _load, _version_id
+    from tests.e2e.bench.evaluate import (
+        _load,
+        _snippet_funnel,
+        _usage_eligibility,
+        _version_id,
+    )
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     judgments = _split_only(_load(), split)
@@ -761,17 +1042,33 @@ def _diagnose_anchors(
             for entry in judgments[name]:
                 qtype = str(entry["type"])
                 bucket = by_type.setdefault(
-                    qtype, {"queries": 0, "anchored": 0, "examples": []}
+                    qtype,
+                    {
+                        "queries": 0,
+                        "anchored": 0,
+                        "expansion_eligible": 0,
+                        "filter_triggered": 0,
+                        "examples": [],
+                    },
                 )
                 bucket["queries"] += 1
-                anchors = query_api_anchors(entry["query"], names)
-                if anchors:
+                effective = {} if entry.get("scope") == "global" else scope
+                anchored, expansion, triggered = _usage_eligibility(
+                    conn, str(entry["query"]), effective
+                )
+                if anchored:
                     bucket["anchored"] += 1
                     if qtype in ("semantic", "cjk") and len(bucket["examples"]) < 5:
-                        bucket["examples"].append(
-                            {"id": entry["id"], "anchors": anchors}
-                        )
-            out["corpora"][name] = {"api_names": len(names), "by_type": by_type}
+                        bucket["examples"].append({"id": entry["id"]})
+                if expansion:
+                    bucket["expansion_eligible"] += 1
+                if triggered:
+                    bucket["filter_triggered"] += 1
+            out["corpora"][name] = {
+                "api_names": len(names),
+                "snippet_funnel": _snippet_funnel(conn, version_id),
+                "by_type": by_type,
+            }
     finally:
         conn.close()
     out_dir.mkdir(parents=True, exist_ok=True)

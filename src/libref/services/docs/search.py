@@ -31,6 +31,7 @@ class SearchService:
         self._settings = settings
         self._vec, self._embed = paired_vector(vec_store, embed)
         self._rerank = rerank
+        self._api_names_cache: dict[tuple[Any, ...], set[str]] = {}
 
     def _debug(self):
         from libref.debug import build_debug_collector
@@ -196,9 +197,15 @@ class SearchService:
         return [item for item in out if int(item["id"]) in keep_set][:limit]
 
     def _usage_api_names(self, version_ids: list[int]) -> set[str]:
-        """Share one mined API vocabulary across scoring, expansion and intent filters."""
+        """Share one mined API vocabulary across scoring, expansion and intent filters.
+
+        The vocabulary load scans every mined pattern of the scoped versions
+        (and their bound sources), so it is cached per service instance under
+        a fingerprint of the profiles, pattern rows and links it was built
+        from; a mining refresh changes the fingerprint and rebuilds it.
+        """
         from libref.config import setting_or_default
-        from libref.store.retriever.features import _mined_api_names
+        from libref.store.retriever.features import _bound_source_ids, _mined_api_names
 
         enabled = (
             float(setting_or_default(self._settings, "usage_coverage_alpha")) > 0
@@ -207,7 +214,37 @@ class SearchService:
         )
         if not enabled or not version_ids:
             return set()
-        return _mined_api_names(self._conn, version_ids)
+        bound = _bound_source_ids(self._conn, version_ids)
+        all_vids = sorted(
+            {*version_ids, *(src for srcs in bound.values() for src in srcs)}
+        )
+        marks = ",".join("?" for _ in all_vids)
+        profile_sig = self._conn.execute(
+            "SELECT count(*), coalesce(max(id), 0),"
+            " coalesce(sum(length(coalesce(fingerprint, ''))), 0)"
+            f" FROM mining_profiles WHERE version_id IN ({marks})",
+            all_vids,
+        ).fetchone()
+        pattern_sig = self._conn.execute(
+            "SELECT count(*), coalesce(max(id), 0) FROM seq_patterns"
+            f" WHERE version_id IN ({marks})",
+            all_vids,
+        ).fetchone()
+        doc_marks = ",".join("?" for _ in version_ids)
+        link_sig = self._conn.execute(
+            "SELECT count(*), coalesce(max(id), 0) FROM doc_api_links"
+            f" WHERE version_id IN ({doc_marks})",
+            version_ids,
+        ).fetchone()
+        key = (tuple(all_vids), tuple(profile_sig), tuple(pattern_sig), tuple(link_sig))
+        cached = self._api_names_cache.get(key)
+        if cached is not None:
+            return set(cached)
+        names = _mined_api_names(self._conn, version_ids)
+        if len(self._api_names_cache) >= 8:
+            self._api_names_cache.clear()
+        self._api_names_cache[key] = set(names)
+        return names
 
     def _has_usage_facets(self, version_ids: list[int]) -> bool:
         """Avoid filtering a corpus that has no derived document facets at all."""

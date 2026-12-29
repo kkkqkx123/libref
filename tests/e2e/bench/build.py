@@ -379,6 +379,74 @@ def _bind_entity_sources(conn, entries: list[dict[str, Any]]) -> dict[str, str]:
     return bound
 
 
+def _mine_doc_usage(
+    conn, settings, entries: list[dict[str, Any]], manifest: dict
+) -> None:
+    """Mine doc-snippet usage patterns and refresh derived features per docs fixture.
+
+    The frozen dataset carries the mining signals itself, so a sweep against
+    `data/bench.db` exercises the same rows a calibration copy would; the
+    calibration script remains only a refresh shortcut for an existing copy.
+    A docs fixture whose derivation produced no feature rows is a silent-empty
+    corpus and fails the build, while a zero pattern count is legitimate for
+    corpora whose snippets never repeat a call sequence.
+    """
+    from libref.services.code.mining_refresh import mine_patterns
+    from libref.services.docs.feature_refresh import refresh_doc_features
+    from tests.e2e.bench.evaluate_doc_features import (
+        _bind_entity_source,
+        _ingest_code_blocks,
+    )
+
+    for entry in entries:
+        if entry.get("kind") != "docs":
+            continue
+        name = bench_archive.fixture_id(entry)
+        info = manifest["fixtures"][name]
+        started = time.monotonic()
+        _bind_entity_source(conn, entry, info)
+        version_row = conn.execute(
+            "SELECT v.id FROM versions v JOIN libraries l ON l.id=v.library_id"
+            " WHERE l.name=? AND l.ecosystem=? AND v.version=?",
+            (info["library"], info["ecosystem"], info["version"]),
+        ).fetchone()
+        if version_row is None:
+            raise bench_archive.ArchiveError(f"fixture {name}: version not indexed")
+        version_id = int(version_row[0])
+        sourced = _ingest_code_blocks(conn, entry, info, version_id, settings)
+        patterns = mine_patterns(
+            conn,
+            str(info["library"]),
+            str(info["version"]),
+            ecosystem=str(info["ecosystem"]),
+            profile="usage",
+        )
+        counts = refresh_doc_features(
+            conn,
+            str(info["library"]),
+            str(info["version"]),
+            ecosystem=str(info["ecosystem"]),
+            settings=settings,
+        )
+        conn.commit()
+        feature_rows = int(
+            conn.execute(
+                "SELECT count(*) FROM doc_features WHERE version_id=?", (version_id,)
+            ).fetchone()[0]
+        )
+        if not feature_rows:
+            raise bench_archive.ArchiveError(
+                f"fixture {name}: doc_features is empty after usage derivation"
+            )
+        from tests.e2e.bench.evaluate import _snippet_funnel
+
+        info["usage_snippet_pages"] = int(sourced.get("pages", 0))
+        info["usage_patterns"] = len(patterns)
+        info["snippet_funnel"] = _snippet_funnel(conn, version_id)
+        info["derived_features"] = counts
+        info["mining_elapsed_ms"] = int((time.monotonic() - started) * 1000)
+
+
 def build(
     out_dir: Path = DATA,
     names: list[str] | None = None,
@@ -438,6 +506,7 @@ def build(
         bound = _bind_entity_sources(conn, entries)
         for name, source_ref in bound.items():
             manifest["fixtures"][name]["entity_source"] = source_ref
+        _mine_doc_usage(conn, settings, entries, manifest)
     finally:
         conn.close()
     (out_dir / "manifest.json").write_text(

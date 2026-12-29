@@ -215,9 +215,23 @@ def _fetch_details(
             "keywords": list(meta.get("keywords", []) or []),
             "content_type": meta.get("content_type", "text/markdown"),
             "entities": list(meta.get("entities", []) or []),
+            "aligned_entities": [],
             "page_id": int(r[9]),
             "sort_order": int(r[10]),
         }
+    # Alignment evidence joins metadata entities for coverage scoring at the
+    # first confident tier; fuzzy links stay annotation-only.
+    aligned: dict[int, set[str]] = {}
+    for doc_id, qualified_name in conn.execute(
+        "SELECT l.document_id, ae.qualified_name FROM doc_api_links l"
+        " JOIN api_entities ae ON ae.id = l.api_entity_id"
+        f" WHERE l.document_id IN ({marks}) AND l.confidence >= 0.6",
+        doc_ids,
+    ).fetchall():
+        aligned.setdefault(int(doc_id), set()).add(str(qualified_name))
+    for doc_id, names in aligned.items():
+        if doc_id in out:
+            out[doc_id]["aligned_entities"] = sorted(names)
     return out
 
 

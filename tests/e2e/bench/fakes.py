@@ -77,6 +77,7 @@ class SqliteVecStore:
         self._matrices: dict[int, tuple[list[int], Any]] = {}
         self._batch = 256
         self._cache_path = cache_path
+        self._prepared = False
 
     def _vector_rows(self, version_id: int | None = None) -> list[tuple[int, str]]:
         import json
@@ -118,7 +119,15 @@ class SqliteVecStore:
         return digest.hexdigest()
 
     async def prepare(self) -> int:
-        """Encode every vector-lane chunk; reuse a matching on-disk cache when given."""
+        """Encode every vector-lane chunk; reuse a matching on-disk cache when given.
+
+        One store instance serves a whole sweep, and the signature scan over
+        every row costs more than the searches it enables, so a prepared
+        instance returns immediately; a changed dataset needs a new instance
+        (or a new cache file), which the signature check then validates.
+        """
+        if self._prepared:
+            return 0
         import pickle
 
         import numpy as np
@@ -130,6 +139,7 @@ class SqliteVecStore:
                 cached = pickle.load(handle)
             if cached.get("signature") == signature:
                 self._cache = dict(zip(cached["ids"].tolist(), cached["vectors"]))
+                self._prepared = True
                 return 0
         for start in range(0, len(rows), self._batch):
             batch = rows[start : start + self._batch]
@@ -150,6 +160,7 @@ class SqliteVecStore:
                     handle,
                     protocol=pickle.HIGHEST_PROTOCOL,
                 )
+        self._prepared = True
         return len(rows)
 
     def _matrix(self, version_id: int) -> tuple[list[int], Any]:
