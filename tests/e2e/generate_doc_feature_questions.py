@@ -75,7 +75,6 @@ def _draft(
         "source": source,
         "source_ref": f"{corpus}:{entry['id']}" + (f"/{matched[0]}" if matched else ""),
         "type": str(entry.get("type") or "qualified"),
-        "split": str(entry.get("split") or "dev"),
         "query_lang": str(entry.get("query_lang") or "en"),
         "query": str(entry.get("query") or ""),
         "targets": targets,

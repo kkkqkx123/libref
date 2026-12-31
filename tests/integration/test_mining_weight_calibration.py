@@ -192,12 +192,12 @@ def test_usage_expansion_injects_companion_candidates(
 ) -> None:
     ids = _seed(conn)
     monkeypatch.chdir(tmp_path)
-    query = "workflow numpy.array"
+    query = "workflow numpy.array example"
     s_off = make_settings(monkeypatch, tmp_path)
-    off, _ = asyncio.run(
+    _, off_status = asyncio.run(
         SearchService(conn, s_off).search_with_mode(query, "balanced", limit=3)
     )
-    assert ids["companion"] not in [r["id"] for r in off]
+    assert off_status["expansion_count"] == 0
     s_on = make_settings(monkeypatch, tmp_path, usage_expansion_budget=3)
     on, status = asyncio.run(
         SearchService(conn, s_on).search_with_mode(query, "balanced", limit=3)
@@ -206,7 +206,9 @@ def test_usage_expansion_injects_companion_candidates(
     assert ids["companion"] in status["fused_order"]
 
 
-def test_usage_intent_filters_trigger_facet_filter(conn, tmp_path, monkeypatch) -> None:
+def test_usage_intent_soft_penalty_demotes_mismatching_docs(
+    conn, tmp_path, monkeypatch
+) -> None:
     ids = _seed(conn)
     conn.execute(
         "INSERT INTO doc_features(library_id, version_id, document_id, facet, value,"
@@ -235,7 +237,8 @@ def test_usage_intent_filters_trigger_facet_filter(conn, tmp_path, monkeypatch) 
     on, _ = asyncio.run(
         SearchService(conn, s_on).search_with_mode(query, "balanced", limit=8)
     )
-    assert [r["id"] for r in on] == [ids["pattern"]]
+    assert {r["id"] for r in on} == set(ids.values())
+    assert on[0]["id"] == ids["pattern"]
 
 
 def test_usage_intent_requires_api_anchor(conn, tmp_path, monkeypatch) -> None:
@@ -258,10 +261,8 @@ def test_usage_intent_requires_api_anchor(conn, tmp_path, monkeypatch) -> None:
     assert status["filter_survivors"] is None
 
 
-def test_auto_intent_falls_back_when_pool_too_small(
-    conn, tmp_path, monkeypatch
-) -> None:
-    """Automatic intent filters cannot shrink the candidate pool below the limit."""
+def test_auto_intent_soft_penalty_never_deletes(conn, tmp_path, monkeypatch) -> None:
+    """Soft intent facets demote mismatches; they never shrink the pool."""
     ids = _seed(conn)
     for doc_id in ids.values():
         conn.execute(
@@ -278,7 +279,8 @@ def test_auto_intent_falls_back_when_pool_too_small(
         )
     )
     assert len(results) == 3
-    assert status["filter_survivors"] == 0
+    assert {r["id"] for r in results} <= set(ids.values())
+    assert status["filter_survivors"] is None
 
 
 def test_expansion_competes_for_recall_budget_with_debug(
@@ -292,7 +294,7 @@ def test_expansion_competes_for_recall_budget_with_debug(
     debug = DebugCollector(True)
     _, status = asyncio.run(
         SearchService(conn, settings).search_with_mode(
-            "workflow numpy.array", "balanced", limit=3, debug=debug
+            "workflow numpy.array example", "balanced", limit=3, debug=debug
         )
     )
     assert ids["companion"] in status["fused_order"]

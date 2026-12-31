@@ -252,6 +252,97 @@ def test_retry_policy_floor_and_observer(monkeypatch, tmp_path) -> None:
     assert len(seen) == 2
 
 
+def test_rate_limit_span_extends_beyond_max_retries(monkeypatch, tmp_path) -> None:
+    p = RetryPolicy(
+        max_retries=1,
+        base_delay=0.01,
+        max_delay=10.0,
+        rate_limit_span_seconds=0.055,
+    )
+    seen: list = []
+    calls: list = []
+
+    async def op():
+        calls.append(1)
+        if len(calls) < 4:
+            raise LlmProviderError(429, "limited")
+        return "ok"
+
+    out = asyncio.run(
+        execute_with_retry(
+            p,
+            op,
+            is_retryable=lambda e: isinstance(e, LlmError) and e.is_retryable(),
+            is_rate_limited=lambda e: (
+                isinstance(e, LlmProviderError) and e.status == 429
+            ),
+            on_retry=seen.append,
+            reason_of=str,
+        )
+    )
+    assert out == "ok"
+    assert len(calls) == 4
+    assert sum(item.delay_ms for item in seen) >= 55
+
+
+def test_rate_limit_span_exhaustion_raises_after_span(monkeypatch, tmp_path) -> None:
+    p = RetryPolicy(
+        max_retries=1,
+        base_delay=0.01,
+        max_delay=10.0,
+        rate_limit_span_seconds=0.055,
+    )
+    seen: list = []
+    calls: list = []
+
+    async def op():
+        calls.append(1)
+        raise LlmProviderError(429, "limited")
+
+    with pytest.raises(LlmProviderError):
+        asyncio.run(
+            execute_with_retry(
+                p,
+                op,
+                is_retryable=lambda e: isinstance(e, LlmError) and e.is_retryable(),
+                is_rate_limited=lambda e: (
+                    isinstance(e, LlmProviderError) and e.status == 429
+                ),
+                on_retry=seen.append,
+                reason_of=str,
+            )
+        )
+    assert sum(item.delay_ms for item in seen) >= 55
+    assert len(calls) > 2
+
+
+def test_non_rate_limit_retries_stay_bounded(monkeypatch, tmp_path) -> None:
+    p = RetryPolicy(
+        max_retries=2,
+        base_delay=0.01,
+        max_delay=10.0,
+        rate_limit_span_seconds=60.0,
+    )
+    calls: list = []
+
+    async def op():
+        calls.append(1)
+        raise LlmProviderError(500, "down")
+
+    with pytest.raises(LlmProviderError):
+        asyncio.run(
+            execute_with_retry(
+                p,
+                op,
+                is_retryable=lambda e: isinstance(e, LlmError) and e.is_retryable(),
+                is_rate_limited=lambda e: (
+                    isinstance(e, LlmProviderError) and e.status == 429
+                ),
+            )
+        )
+    assert len(calls) == 3
+
+
 def test_embedding_duplicate_index_raises(monkeypatch, tmp_path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(

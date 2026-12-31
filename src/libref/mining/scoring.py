@@ -6,8 +6,9 @@ Popularity priors and lexical content matching are not score inputs.
 
 from __future__ import annotations
 
+import math
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 _IDENT_RE = re.compile(r"[A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)+")
 _TOKEN_RE = re.compile(r"[A-Za-z_][\w]*")
@@ -33,51 +34,69 @@ def query_api_anchors(query: str, api_names: Iterable[str]) -> list[str]:
 
     Matching happens against known mined API names, so ordinary query words never
     become anchors and a query without API mentions yields an empty intent gate.
+    A bare tail token only anchors when that tail belongs to exactly one
+    vocabulary name: generic tails shared by many APIs (error, config, model
+    families) carry no identity and must not anchor a query by accident.
+    Qualified full-name mentions always anchor.
     """
     full, toks = content_idents(query or "")
     if not full and not toks:
         return []
-    return sorted(name for name in api_names if name_hit(name, full, toks))
+    names = list(api_names)
+    tail_owners: dict[str, list[str]] = {}
+    for name in names:
+        tail_owners.setdefault(name.rsplit(".", 1)[-1], []).append(name)
+    anchors: list[str] = []
+    for name in names:
+        if name in full or name in toks:
+            anchors.append(name)
+            continue
+        tail = name.rsplit(".", 1)[-1]
+        if tail in toks and len(tail_owners.get(tail, ())) == 1:
+            anchors.append(name)
+    return sorted(anchors)
 
 
 def conditional_coverage_for_entities(
-    entities: list[str],
+    entities: list[str] | Mapping[str, float],
     anchors: Iterable[str],
     plist: list[tuple[list[str], int]],
     clusters: list[set[str]] | None = None,
 ) -> float:
-    """Coverage of query-anchored patterns and clusters by a block's aligned entities.
+    """Support-weighted coverage of query-anchored patterns by a block's entities.
 
-    Only patterns containing at least one query API anchor qualify; their maximum
-    support fixes the normalization ceiling for the whole query. Entity alignment
+    Only patterns containing at least one query API anchor qualify; the bonus
+    is the support-weighted mean of per-pattern coverage, so one frequent pair
+    cannot saturate it and every qualifying pattern contributes in proportion
+    to its corroboration. Clusters carry no support and never contribute to
+    scoring; they remain expansion companions only. Entity evidence is either
+    a name list (weight 1.0 each) or a name-to-confidence mapping. Alignment
     is the sole evidence path, never body-text regex matching.
     """
+    del clusters
     anchor_set = set(anchors)
-    have = set(entities)
-    if not anchor_set or not have:
+    if not anchor_set:
         return 0.0
-    qualifying = [
-        (names, support)
-        for names, support in plist
-        if any(pattern_contains_all(names, [anchor]) for anchor in anchor_set)
-    ]
-    ceiling = max((support for _, support in qualifying), default=0)
-    if ceiling <= 0:
+    if isinstance(entities, Mapping):
+        weights = {str(k): float(v) for k, v in entities.items() if float(v) > 0}
+    else:
+        weights = {str(name): 1.0 for name in entities}
+    if not weights:
         return 0.0
-    best = 0.0
-    for names, support in qualifying:
+    weighted_sum = 0.0
+    support_sum = 0.0
+    for names, support in plist:
+        if support <= 0 or not names:
+            continue
+        if not any(pattern_contains_all(names, [anchor]) for anchor in anchor_set):
+            continue
         members = set(names)
-        if not members:
-            continue
-        coverage = len(have & members) / len(members)
-        best = max(best, (support / ceiling) * coverage)
-    for members in clusters or ():
-        if len(members) < 2 or not any(
-            pattern_contains_all(list(members), [anchor]) for anchor in anchor_set
-        ):
-            continue
-        best = max(best, len(have & members) / len(members))
-    return best
+        coverage = sum(weights.get(member, 0.0) for member in members) / len(members)
+        weighted_sum += support * coverage
+        support_sum += support
+    if support_sum <= 0:
+        return 0.0
+    return weighted_sum / support_sum
 
 
 def pattern_contains_all(names: list[str], wanted: list[str]) -> bool:
@@ -89,7 +108,12 @@ def pattern_contains_all(names: list[str], wanted: list[str]) -> bool:
 
 
 def capped_alpha(base_alpha: float, reusability: float) -> float:
-    """Health-gated weighting cap: no reuse means no mining bonus."""
+    """Health-scaled weighting: the bonus grows smoothly with mean pattern reuse.
+
+    ``reusability`` is log(mean support) over the qualifying patterns, so the
+    scale saturates toward the full base alpha as corroboration grows and is
+    exactly zero when there is no reusable pattern at all.
+    """
     if base_alpha <= 0 or reusability <= 0:
         return 0.0
-    return base_alpha
+    return base_alpha * (1.0 - math.exp(-reusability))

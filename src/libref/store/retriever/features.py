@@ -16,11 +16,23 @@ _PARAM_CUE_RE = re.compile(
     re.IGNORECASE,
 )
 _EXAMPLE_CUE_RE = re.compile(
-    r"(?:示例|例子|用法|样例|\b(?:example|examples|sample|samples|usage|snippet|code)\b)",
+    r"(?:示例|例子|用法|样例|\b(?:example|examples|sample|samples|usage|snippet)\b)",
     re.IGNORECASE,
 )
 USAGE_INTENT_BLOCK_TYPES = ("params", "example")
 USAGE_INTENT_CODE_RATIO = 0.2
+
+
+def query_usage_intent(query: str) -> bool:
+    """Whether the query asks for parameters or a usage example.
+
+    Mining scoring and expansion are usage-demonstration signals: they only
+    describe code that shows an API being used, so they are gated on this
+    intent instead of firing for every anchored mention. A bare ``code``
+    mention is not an example request and never qualifies.
+    """
+    text = query or ""
+    return bool(_PARAM_CUE_RE.search(text) or _EXAMPLE_CUE_RE.search(text))
 
 
 def usage_intent_filter_params(query: str) -> dict[str, Any]:

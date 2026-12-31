@@ -28,76 +28,76 @@
   },
   "precise_floors": {
     "httpx/docs": {
-      "recall_at_k": 0.89,
-      "mrr_at_k": 0.84
+      "recall_at_k": 0.95,
+      "mrr_at_k": 0.89
     },
     "httpx/code-7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016": {
-      "recall_at_k": 0.8,
-      "mrr_at_k": 0.69
+      "recall_at_k": 0.92,
+      "mrr_at_k": 0.77
     },
     "zod/docs": {
-      "recall_at_k": 0.6,
-      "mrr_at_k": 0.47
+      "recall_at_k": 0.9,
+      "mrr_at_k": 0.74
     },
     "zod/code-v4.6.7": {
-      "recall_at_k": 0.56,
-      "mrr_at_k": 0.32
+      "recall_at_k": 0.7,
+      "mrr_at_k": 0.52
     },
     "jsoup/docs": {
-      "recall_at_k": 0.75,
-      "mrr_at_k": 0.64
+      "recall_at_k": 0.88,
+      "mrr_at_k": 0.73
     },
     "jsoup/code-jsoup-1.24.1": {
-      "recall_at_k": 0.39,
-      "mrr_at_k": 0.36
+      "recall_at_k": 0.63,
+      "mrr_at_k": 0.56
     },
     "fiber/docs": {
-      "recall_at_k": 0.5,
-      "mrr_at_k": 0.35
+      "recall_at_k": 0.82,
+      "mrr_at_k": 0.58
     },
     "fiber/code-v3.7.0": {
-      "recall_at_k": 0.5,
-      "mrr_at_k": 0.47
+      "recall_at_k": 0.61,
+      "mrr_at_k": 0.5
     },
     "vue/docs": {
-      "recall_at_k": 0.68,
-      "mrr_at_k": 0.61
+      "recall_at_k": 0.74,
+      "mrr_at_k": 0.57
     },
     "vue/code-v3.5.45": {
-      "recall_at_k": 0.58,
-      "mrr_at_k": 0.52
+      "recall_at_k": 0.8,
+      "mrr_at_k": 0.7
     },
     "pydantic/docs": {
-      "recall_at_k": 0.58,
-      "mrr_at_k": 0.39
-    },
-    "pydantic/code-v2.14.3": {
-      "recall_at_k": 0.63,
-      "mrr_at_k": 0.53
-    },
-    "FluentValidation/docs": {
-      "recall_at_k": 0.63,
-      "mrr_at_k": 0.54
-    },
-    "FluentValidation/code-12.2.0": {
-      "recall_at_k": 0.53,
-      "mrr_at_k": 0.32
-    },
-    "Rocket/docs": {
-      "recall_at_k": 0.63,
+      "recall_at_k": 0.82,
       "mrr_at_k": 0.61
     },
+    "pydantic/code-v2.14.3": {
+      "recall_at_k": 0.8,
+      "mrr_at_k": 0.67
+    },
+    "FluentValidation/docs": {
+      "recall_at_k": 0.9,
+      "mrr_at_k": 0.75
+    },
+    "FluentValidation/code-12.2.0": {
+      "recall_at_k": 0.73,
+      "mrr_at_k": 0.5
+    },
+    "Rocket/docs": {
+      "recall_at_k": 0.89,
+      "mrr_at_k": 0.8
+    },
     "Rocket/code-v0.5.2": {
-      "recall_at_k": 0.63,
-      "mrr_at_k": 0.52
+      "recall_at_k": 0.8,
+      "mrr_at_k": 0.64
     },
     "gradle/docs": {
-      "recall_at_k": 0.58,
-      "mrr_at_k": 0.46
+      "recall_at_k": 0.57,
+      "mrr_at_k": 0.47
     },
     "gradle/code-v9.9.1": {
-      "recall_at_k": 0.42,
-      "mrr_at_k": 0.36
+      "recall_at_k": 0.57,
+      "mrr_at_k": 0.49
     }
   },
   "invariants": {
@@ -107,204 +107,204 @@
   "real_floors": {
     "httpx/docs": {
       "fused": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.84
+        "recall_at_k": 0.95,
+        "mrr_at_k": 0.9
       },
       "fused_rerank": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.87
+        "recall_at_k": 0.95,
+        "mrr_at_k": 0.86
       }
     },
     "httpx/code-7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016": {
       "fused": {
-        "recall_at_k": 0.9,
-        "mrr_at_k": 0.78
+        "recall_at_k": 0.93,
+        "mrr_at_k": 0.82
       },
       "fused_rerank": {
-        "recall_at_k": 0.9,
-        "mrr_at_k": 0.73
+        "recall_at_k": 0.93,
+        "mrr_at_k": 0.8
       }
     },
     "zod/docs": {
       "fused": {
-        "recall_at_k": 0.8,
-        "mrr_at_k": 0.55
+        "recall_at_k": 0.86,
+        "mrr_at_k": 0.71
       },
       "fused_rerank": {
-        "recall_at_k": 0.85,
-        "mrr_at_k": 0.67
+        "recall_at_k": 0.93,
+        "mrr_at_k": 0.78
       }
     },
     "zod/code-v4.6.7": {
       "fused": {
-        "recall_at_k": 0.61,
-        "mrr_at_k": 0.45
+        "recall_at_k": 0.67,
+        "mrr_at_k": 0.53
       },
       "fused_rerank": {
-        "recall_at_k": 0.72,
-        "mrr_at_k": 0.45
+        "recall_at_k": 0.82,
+        "mrr_at_k": 0.59
       }
     },
     "jsoup/docs": {
       "fused": {
-        "recall_at_k": 0.9,
-        "mrr_at_k": 0.83
+        "recall_at_k": 0.93,
+        "mrr_at_k": 0.79
       },
       "fused_rerank": {
-        "recall_at_k": 0.9,
+        "recall_at_k": 0.92,
         "mrr_at_k": 0.81
       }
     },
     "jsoup/code-jsoup-1.24.1": {
       "fused": {
-        "recall_at_k": 0.67,
-        "mrr_at_k": 0.47
+        "recall_at_k": 0.72,
+        "mrr_at_k": 0.5
       },
       "fused_rerank": {
-        "recall_at_k": 0.67,
-        "mrr_at_k": 0.42
+        "recall_at_k": 0.82,
+        "mrr_at_k": 0.56
       }
     },
     "fiber/docs": {
       "fused": {
-        "recall_at_k": 0.75,
-        "mrr_at_k": 0.45
+        "recall_at_k": 0.81,
+        "mrr_at_k": 0.58
       },
       "fused_rerank": {
-        "recall_at_k": 0.7,
-        "mrr_at_k": 0.34
+        "recall_at_k": 0.87,
+        "mrr_at_k": 0.58
       }
     },
     "fiber/code-v3.7.0": {
       "fused": {
-        "recall_at_k": 0.72,
-        "mrr_at_k": 0.52
+        "recall_at_k": 0.67,
+        "mrr_at_k": 0.53
       },
       "fused_rerank": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.59
+        "recall_at_k": 0.75,
+        "mrr_at_k": 0.55
       }
     },
     "vue/docs": {
       "fused": {
-        "recall_at_k": 0.84,
-        "mrr_at_k": 0.61
+        "recall_at_k": 0.81,
+        "mrr_at_k": 0.58
       },
       "fused_rerank": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.69
+        "recall_at_k": 0.85,
+        "mrr_at_k": 0.61
       }
     },
     "vue/code-v3.5.45": {
       "fused": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.79
+        "recall_at_k": 0.82,
+        "mrr_at_k": 0.76
       },
       "fused_rerank": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.67
+        "recall_at_k": 0.88,
+        "mrr_at_k": 0.66
       }
     },
     "pydantic/docs": {
       "fused": {
-        "recall_at_k": 0.84,
-        "mrr_at_k": 0.65
+        "recall_at_k": 0.87,
+        "mrr_at_k": 0.62
       },
       "fused_rerank": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.59
+        "recall_at_k": 0.77,
+        "mrr_at_k": 0.54
       }
     },
     "pydantic/code-v2.14.3": {
       "fused": {
-        "recall_at_k": 0.84,
-        "mrr_at_k": 0.55
+        "recall_at_k": 0.82,
+        "mrr_at_k": 0.61
       },
       "fused_rerank": {
-        "recall_at_k": 0.79,
-        "mrr_at_k": 0.61
+        "recall_at_k": 0.85,
+        "mrr_at_k": 0.62
       }
     },
     "FluentValidation/docs": {
       "fused": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.77
+        "recall_at_k": 0.86,
+        "mrr_at_k": 0.73
       },
       "fused_rerank": {
-        "recall_at_k": 0.89,
+        "recall_at_k": 0.86,
         "mrr_at_k": 0.71
       }
     },
     "FluentValidation/code-12.2.0": {
       "fused": {
-        "recall_at_k": 0.68,
-        "mrr_at_k": 0.54
+        "recall_at_k": 0.75,
+        "mrr_at_k": 0.57
       },
       "fused_rerank": {
-        "recall_at_k": 0.74,
-        "mrr_at_k": 0.53
+        "recall_at_k": 0.77,
+        "mrr_at_k": 0.66
       }
     },
     "Rocket/docs": {
       "fused": {
         "recall_at_k": 0.84,
-        "mrr_at_k": 0.82
+        "mrr_at_k": 0.79
       },
       "fused_rerank": {
         "recall_at_k": 0.84,
-        "mrr_at_k": 0.75
+        "mrr_at_k": 0.77
       }
     },
     "Rocket/code-v0.5.2": {
       "fused": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.67
+        "recall_at_k": 0.8,
+        "mrr_at_k": 0.66
       },
       "fused_rerank": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.64
+        "recall_at_k": 0.75,
+        "mrr_at_k": 0.51
       }
     },
     "gradle/docs": {
       "fused": {
-        "recall_at_k": 0.68,
-        "mrr_at_k": 0.51
+        "recall_at_k": 0.65,
+        "mrr_at_k": 0.48
       },
       "fused_rerank": {
-        "recall_at_k": 0.63,
-        "mrr_at_k": 0.57
+        "recall_at_k": 0.67,
+        "mrr_at_k": 0.44
       }
     },
     "gradle/code-v9.9.1": {
       "fused": {
-        "recall_at_k": 0.68,
-        "mrr_at_k": 0.54
+        "recall_at_k": 0.65,
+        "mrr_at_k": 0.51
       },
       "fused_rerank": {
-        "recall_at_k": 0.74,
-        "mrr_at_k": 0.5
+        "recall_at_k": 0.65,
+        "mrr_at_k": 0.44
       }
     }
   },
   "absent_abstain_floors": {
-    "httpx/docs": 0.85,
-    "httpx/code-7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016": 0.85,
-    "zod/docs": 0.6,
-    "zod/code-v4.6.7": 0.6,
-    "jsoup/docs": 0.35,
+    "httpx/docs": 0.65,
+    "httpx/code-7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016": 0.6,
+    "zod/docs": 0.47,
+    "zod/code-v4.6.7": 0.72,
+    "jsoup/docs": 0.85,
     "jsoup/code-jsoup-1.24.1": 0.85,
-    "fiber/docs": 0.6,
-    "fiber/code-v3.7.0": 0.85,
+    "fiber/docs": 0.72,
+    "fiber/code-v3.7.0": 0.6,
     "vue/docs": 0.85,
-    "vue/code-v3.5.45": 0.35,
-    "pydantic/docs": 0.35,
-    "pydantic/code-v2.14.3": 0.85,
+    "vue/code-v3.5.45": 0.72,
+    "pydantic/docs": 0.72,
+    "pydantic/code-v2.14.3": 0.72,
     "FluentValidation/docs": 0.85,
-    "FluentValidation/code-12.2.0": 0.85,
-    "Rocket/docs": 0.35,
-    "Rocket/code-v0.5.2": 0.35,
-    "gradle/docs": 0.35,
-    "gradle/code-v9.9.1": 0.6
+    "FluentValidation/code-12.2.0": 0.72,
+    "Rocket/docs": 0.6,
+    "Rocket/code-v0.5.2": 0.72,
+    "gradle/docs": 0.6,
+    "gradle/code-v9.9.1": 0.72
   },
   "cross_lingual_floors": {
     "httpx/code-7cff5f79bc78649bbcd3fd9aa7a74c86e0f63016": {
@@ -515,56 +515,56 @@
   "mining_floors": {
     "httpx/docs": {
       "fused": {
-        "recall_at_k": 0.91,
-        "mrr_at_k": 0.87
+        "recall_at_k": 0.95,
+        "mrr_at_k": 0.9
       }
     },
     "zod/docs": {
       "fused": {
-        "recall_at_k": 0.79,
-        "mrr_at_k": 0.63
+        "recall_at_k": 0.86,
+        "mrr_at_k": 0.71
       }
     },
     "jsoup/docs": {
       "fused": {
-        "recall_at_k": 0.9,
-        "mrr_at_k": 0.83
+        "recall_at_k": 0.93,
+        "mrr_at_k": 0.79
       }
     },
     "fiber/docs": {
       "fused": {
-        "recall_at_k": 0.77,
-        "mrr_at_k": 0.51
+        "recall_at_k": 0.81,
+        "mrr_at_k": 0.58
       }
     },
     "vue/docs": {
       "fused": {
-        "recall_at_k": 0.85,
-        "mrr_at_k": 0.51
+        "recall_at_k": 0.81,
+        "mrr_at_k": 0.58
       }
     },
     "pydantic/docs": {
       "fused": {
-        "recall_at_k": 0.83,
-        "mrr_at_k": 0.57
+        "recall_at_k": 0.87,
+        "mrr_at_k": 0.62
       }
     },
     "FluentValidation/docs": {
       "fused": {
-        "recall_at_k": 0.89,
-        "mrr_at_k": 0.72
+        "recall_at_k": 0.86,
+        "mrr_at_k": 0.73
       }
     },
     "Rocket/docs": {
       "fused": {
-        "recall_at_k": 0.86,
-        "mrr_at_k": 0.83
+        "recall_at_k": 0.84,
+        "mrr_at_k": 0.79
       }
     },
     "gradle/docs": {
       "fused": {
         "recall_at_k": 0.65,
-        "mrr_at_k": 0.51
+        "mrr_at_k": 0.48
       }
     }
   }

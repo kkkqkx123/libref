@@ -65,16 +65,13 @@ class SearchService:
             self._conn, library, version, ecosystem, tenant_id
         )
         api_names = self._usage_api_names(scoped_version_ids)
-        before = (block_type, exclude_deprecated, min_code_ratio)
-        block_type, exclude_deprecated, min_code_ratio = self._apply_usage_intent(
-            query,
-            block_type,
-            exclude_deprecated,
-            min_code_ratio,
-            version_ids=scoped_version_ids,
-            api_names=api_names,
+        soft_block_type, soft_exclude_deprecated, soft_min_code_ratio = (
+            self._apply_usage_intent(
+                query,
+                version_ids=scoped_version_ids,
+                api_names=api_names,
+            )
         )
-        auto_intent = (block_type, exclude_deprecated, min_code_ratio) != before
         weights = (
             float(setting_or_default(self._settings, "fts_w_content")),
             float(setting_or_default(self._settings, "fts_w_title")),
@@ -191,10 +188,27 @@ class SearchService:
             aligned_only=aligned_only,
             min_code_ratio=min_code_ratio,
         )
-        if auto_intent and len(all_ids) >= limit and len(kept) < limit:
-            kept = all_ids
         keep_set = set(kept)
-        return [item for item in out if int(item["id"]) in keep_set][:limit]
+        out = [item for item in out if int(item["id"]) in keep_set]
+        if (
+            soft_block_type
+            or soft_min_code_ratio is not None
+            or soft_exclude_deprecated
+        ):
+            soft_kept = set(
+                filter_by_doc_facets(
+                    self._conn,
+                    [int(item["id"]) for item in out],
+                    block_type=soft_block_type,
+                    exclude_deprecated=soft_exclude_deprecated,
+                    min_code_ratio=soft_min_code_ratio,
+                )
+            )
+            for item in out:
+                if int(item["id"]) not in soft_kept and float(item["score"]) > 0:
+                    item["score"] = float(item["score"]) * 0.5
+            out.sort(key=lambda item: float(item["score"]), reverse=True)
+        return out[:limit]
 
     def _usage_api_names(self, version_ids: list[int]) -> set[str]:
         """Share one mined API vocabulary across scoring, expansion and intent filters.
@@ -261,35 +275,39 @@ class SearchService:
     def _apply_usage_intent(
         self,
         query: str,
-        block_type: str | Sequence[str] | None,
-        exclude_deprecated: bool,
-        min_code_ratio: float | None,
         *,
         version_ids: list[int],
         api_names: set[str],
     ) -> tuple[str | Sequence[str] | None, bool, float | None]:
-        """Derive automatic facet filters only for anchored parameter/example intent."""
+        """Automatic intent facets, returned as soft parameters only.
+
+        Explicit caller filters stay hard at the call sites; the inferred
+        parameter/example facets never delete documents, they only demote
+        mismatches (score penalty in assembly / precise-path reordering).
+        """
         from libref.config import setting_or_default
         from libref.mining.scoring import query_api_anchors
         from libref.store.retriever.features import usage_intent_filter_params
 
+        empty: tuple[str | Sequence[str] | None, bool, float | None] = (
+            None,
+            False,
+            None,
+        )
         if not bool(setting_or_default(self._settings, "usage_intent_filters")):
-            return block_type, exclude_deprecated, min_code_ratio
+            return empty
         if not query_api_anchors(query, api_names):
-            return block_type, exclude_deprecated, min_code_ratio
+            return empty
         if not self._has_usage_facets(version_ids):
-            return block_type, exclude_deprecated, min_code_ratio
+            return empty
         params = usage_intent_filter_params(query)
         if not params:
-            return block_type, exclude_deprecated, min_code_ratio
-        if block_type is None:
-            block_type = params.get("block_type")
-        exclude_deprecated = exclude_deprecated or bool(
-            params.get("exclude_deprecated")
+            return empty
+        return (
+            params.get("block_type"),
+            bool(params.get("exclude_deprecated")),
+            params.get("min_code_ratio"),
         )
-        if min_code_ratio is None:
-            min_code_ratio = params.get("min_code_ratio")
-        return block_type, exclude_deprecated, min_code_ratio
 
     async def search_with_mode(
         self,
@@ -362,16 +380,13 @@ class SearchService:
                 debug.record("final", [int(r["id"]) for r in results])
                 debug.attach(status)
             return results, status
-        before = (block_type, exclude_deprecated, min_code_ratio)
-        block_type, exclude_deprecated, min_code_ratio = self._apply_usage_intent(
-            query,
-            block_type,
-            exclude_deprecated,
-            min_code_ratio,
-            version_ids=scoped_version_ids,
-            api_names=api_names,
+        soft_block_type, soft_exclude_deprecated, soft_min_code_ratio = (
+            self._apply_usage_intent(
+                query,
+                version_ids=scoped_version_ids,
+                api_names=api_names,
+            )
         )
-        auto_intent = (block_type, exclude_deprecated, min_code_ratio) != before
         if expand_window is not None:
             expand: bool | None = bool(expand_window)
         elif use_preset == "thorough":
@@ -383,6 +398,8 @@ class SearchService:
         expansion_budget = int(
             setting_or_default(self._settings, "usage_expansion_budget")
         )
+        from libref.store.retriever.features import query_usage_intent
+
         expansion_ids = (
             usage_expansion_candidates(
                 self._conn,
@@ -392,7 +409,7 @@ class SearchService:
                 tenant_id=tenant_id,
                 api_names=api_names,
             )
-            if expansion_budget > 0
+            if expansion_budget > 0 and query_usage_intent(query)
             else []
         )
         retriever = HybridRetriever(
@@ -416,7 +433,9 @@ class SearchService:
             aligned_only=aligned_only,
             min_code_ratio=min_code_ratio,
             expansion_ids=expansion_ids,
-            min_pool=limit if auto_intent else 0,
             version_ids=scoped_version_ids,
             api_names=api_names,
+            soft_block_type=soft_block_type,
+            soft_exclude_deprecated=soft_exclude_deprecated,
+            soft_min_code_ratio=soft_min_code_ratio,
         )

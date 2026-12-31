@@ -53,10 +53,11 @@ def test_rrf_vec_weight_promotes_vec_only_doc(monkeypatch, tmp_path) -> None:
     assert heavy._rrf([1], [2]) == [2, 1]
 
 
-def test_capped_alpha_gates_weak_reuse(monkeypatch, tmp_path) -> None:
+def test_capped_alpha_scales_with_reuse(monkeypatch, tmp_path) -> None:
     assert capped_alpha(0.0, 1.0) == 0.0
     assert capped_alpha(0.15, 0.0) == 0.0
-    assert capped_alpha(0.15, 2.0) == pytest.approx(0.15)
+    assert capped_alpha(0.15, 0.5) < capped_alpha(0.15, 2.0) < 0.15
+    assert capped_alpha(0.15, 2.0) == pytest.approx(0.15 * (1 - 2.718281828**-2))
 
 
 def test_query_api_anchors_require_mined_api_mentions(monkeypatch, tmp_path) -> None:
@@ -65,6 +66,28 @@ def test_query_api_anchors_require_mined_api_mentions(monkeypatch, tmp_path) -> 
     assert query_api_anchors("use x with y", names) == ["a.x", "a.y"]
     assert query_api_anchors("conceptual overview", names) == []
     assert query_api_anchors("axiom of design", names) == []
+
+
+def test_query_api_anchors_shared_tail_never_anchors(monkeypatch, tmp_path) -> None:
+    names = ["a.x", "b.x", "c.y"]
+    assert query_api_anchors("use x", names) == []
+    assert query_api_anchors("use y", names) == ["c.y"]
+    assert query_api_anchors("use b.x", names) == ["b.x"]
+    assert query_api_anchors("use x and c.y", names) == ["c.y"]
+
+
+def test_conditional_coverage_support_weighted_mean(monkeypatch, tmp_path) -> None:
+    plist = [(["a.x", "a.y"], 10), (["a.x"], 1)]
+    assert conditional_coverage_for_entities(["a.x"], ["a.x"], plist) == pytest.approx(
+        (10 * 0.5 + 1 * 1.0) / 11
+    )
+    assert conditional_coverage_for_entities(
+        {"a.x": 0.5, "a.y": 1.0}, ["a.x"], plist
+    ) == pytest.approx((10 * 0.75 + 1 * 0.5) / 11)
+    assert (
+        conditional_coverage_for_entities([], ["a.x"], plist, clusters=[{"a.x", "a.y"}])
+        == 0.0
+    )
 
 
 def test_conditional_coverage_requires_query_anchor(monkeypatch, tmp_path) -> None:

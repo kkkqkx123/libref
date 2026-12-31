@@ -329,6 +329,9 @@ class EmbeddingClient:
             retry_after_ms_of=lambda e: (
                 e.retry_after_ms() if isinstance(e, LlmError) else None
             ),
+            is_rate_limited=lambda e: (
+                isinstance(e, LlmProviderError) and e.status == 429
+            ),
             on_retry=self._on_retry,
             reason_of=str,
         )

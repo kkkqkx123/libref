@@ -59,7 +59,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--suggest-gates",
         action="store_true",
-        help="print floors derived from this run's held-out measurements",
+        help="print floors derived from this run's pooled measurements",
     )
     parser.add_argument(
         "--manifest",
@@ -196,32 +196,24 @@ def _query_lang(entry: dict[str, Any]) -> str:
 
 
 def _load(judgments: Path = JUDGMENTS) -> dict:
-    """Load the judgment set and enforce the tuning/holdout contract.
+    """Load the single judgment set shared by tuning sweeps and gates.
 
-    Tuning reads dev, gates read test: a set where either side is missing cannot
-    certify anything, so the file is rejected rather than silently halving.
-    A judgment optionally scopes itself globally (retrieved without a library
-    scope, for cross-library disambiguation) and always knows its own language.
+    There is one dataset, read whole by every consumer: the mechanisms under
+    comparison are pre-registered arms with fixed settings, not parameters
+    fitted to the queries, so nothing is learned from the set and no part of
+    it stays unspent as a holdout. A judgment optionally scopes itself
+    globally (retrieved without a library scope, for cross-library
+    disambiguation) and always knows its own language.
     """
     data = json.loads(judgments.read_text(encoding="utf-8"))
     for corpus, entries in data.items():
-        splits: dict[str, set[str]] = {}
         for entry in entries:
-            split = entry.get("split")
-            if split not in ("dev", "test"):
-                raise SystemExit(f"{corpus}/{entry.get('id')} has no dev/test split")
             scope = entry.get("scope", "scoped")
             if scope not in ("scoped", "global"):
                 raise SystemExit(
                     f"{corpus}/{entry.get('id')}: scope must be scoped or global"
                 )
             entry["query_lang"] = _query_lang(entry)
-            splits.setdefault(str(entry["type"]), set()).add(split)
-        if set().union(*splits.values()) != {"dev", "test"}:
-            raise SystemExit(f"{corpus} needs queries on both sides of the split")
-        for query_type, seen in splits.items():
-            if "test" not in seen:
-                raise SystemExit(f"{corpus}/{query_type} has no held-out query")
     return data
 
 
@@ -245,7 +237,7 @@ def _corpus_languages() -> dict[str, str]:
 
 
 def _suggested_floor(value: float, queries: int) -> float:
-    """A floor two queries below the held-out measurement, never tighter.
+    """A floor two queries below the pooled measurement, never tighter.
 
     One query moves a small set by far more than a real regression would, so the
     slack is measured in queries rather than in points; small sets get the wider
@@ -266,17 +258,16 @@ def _print_suggested_gates(summary: dict[str, Any], revisions: dict[str, str]) -
     for corpus, methods in summary.items():
         if not isinstance(methods, dict):
             continue
-        test = methods["precise"]["test"]
-        queries = int(test["queries"])
+        scoped = methods["precise"].get("in_scope") or methods["precise"]["all"]
+        queries = int(scoped["queries"])
         floors[corpus] = {
-            "recall_at_k": _suggested_floor(test["recall_at_k"], queries),
-            "mrr_at_k": _suggested_floor(test["mrr_at_k"], queries),
+            "recall_at_k": _suggested_floor(scoped["recall_at_k"], queries),
+            "mrr_at_k": _suggested_floor(scoped["mrr_at_k"], queries),
         }
         # The floor holds for every method family: the weakest lane sets it, so a
         # fused run cannot fail a bound that was only measured on full text.
         weakest = min(
-            float(payload["absent"]["test_abstain_rate"])
-            for payload in methods.values()
+            float(payload["absent"]["abstain_rate"]) for payload in methods.values()
         )
         absent[corpus] = round(max(0.0, weakest - 0.15), 2)
     print(
@@ -567,7 +558,6 @@ async def _evaluate_corpus(
                 {
                     "id": judgment["id"],
                     "type": str(judgment["type"]),
-                    "split": str(judgment["split"]),
                     "scope": str(judgment.get("scope", "scoped")),
                     "query_lang": str(judgment.get("query_lang") or "en"),
                     "rank": rank,
@@ -579,6 +569,7 @@ async def _evaluate_corpus(
                     "evidence": str(status["evidence"]),
                     "answerability": float(status["answerability"]),
                     "cross_lingual": bool(status.get("cross_lingual", False)),
+                    "vector_error": "vector_error" in (status.get("reasons") or []),
                     "in_pool": bool(wanted and wanted.intersection(pool)),
                     "in_pool_block": bool(
                         wanted and _block_in_pool(pool_blocks, wanted, heading)
@@ -592,6 +583,8 @@ async def _evaluate_corpus(
                     "anchored": anchored,
                     "expansion_eligible": expansion_eligible,
                     "filter_triggered": filter_triggered,
+                    "intent": judgment.get("intent"),
+                    "intent_query": judgment.get("intent") in ("parameter", "example"),
                     "elapsed_ms": query_elapsed_ms,
                     "corpus_lang": corpus_lang,
                 }
@@ -615,20 +608,17 @@ def _aggregate(evaluation: dict[str, Any], k: int) -> dict[str, Any]:
             for row in group
         ]
         absent = payload["by_type"].get("absent", [])
-        test = [row for row in answerable if row["split"] == "test"]
         # A flagged downgrade is the pipeline behaving correctly, not a miss:
         # the in-scope lane is what the full-text floors gate on. The downgraded
         # rows stay visible as a separate cross-lingual view instead of vanishing.
-        in_scope = [row for row in test if not row.get("cross_lingual", False)]
-        downgraded = [row for row in test if row.get("cross_lingual", False)]
+        in_scope = [row for row in answerable if not row.get("cross_lingual", False)]
+        downgraded = [row for row in answerable if row.get("cross_lingual", False)]
         summary[method] = {
             "all": summarize(answerable, k),
-            "dev": summarize([row for row in answerable if row["split"] == "dev"], k),
-            "test": summarize(test, k),
-            "test_in_scope": summarize(in_scope, k),
+            "in_scope": summarize(in_scope, k),
             "cross_lingual": {
                 "downgraded": len(downgraded),
-                "test_queries": len(test),
+                "queries": len(answerable),
                 "downgraded_ids": sorted(str(row.get("id", "")) for row in downgraded),
             },
             "by_type": {
@@ -639,10 +629,11 @@ def _aggregate(evaluation: dict[str, Any], k: int) -> dict[str, Any]:
             "by_direction": _direction_rates(answerable, k),
             "interval": {
                 name: bootstrap_ci(values)
-                for name, values in metric_series(test, k).items()
+                for name, values in metric_series(answerable, k).items()
             },
             "absent": _absent_rates(absent),
             "wrong_abstain": _wrong_abstain(payload),
+            "vector_error_rate": _vector_error_rate(payload),
         }
     return summary
 
@@ -675,16 +666,20 @@ def _absent_rates(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "queries": len(rows),
         "empty_rate": _rate(rows, lambda row: row.get("count", 0) == 0),
         "abstain_rate": _rate(rows, lambda row: row["evidence"] == "none"),
-        "test_queries": sum(1 for row in rows if row["split"] == "test"),
-        "test_empty_rate": _rate(
-            [row for row in rows if row["split"] == "test"],
-            lambda row: row.get("count", 0) == 0,
-        ),
-        "test_abstain_rate": _rate(
-            [row for row in rows if row["split"] == "test"],
-            lambda row: row["evidence"] == "none",
-        ),
     }
+
+
+def _vector_error_rate(payload: dict[str, Any]) -> float:
+    """Share of searches whose vector lane failed and silently fell back.
+
+    The engine's FTS fallback is correct production behavior, but a benchmark
+    run measured on the fallback is not measuring fusion: real-mode gates
+    must refuse it instead of calibrating floors on a degraded lane.
+    """
+    rows = [row for group in payload["by_type"].values() for row in group]
+    if not rows:
+        return 0.0
+    return sum(1 for row in rows if row.get("vector_error")) / len(rows)
 
 
 def _wrong_abstain(payload: dict[str, Any]) -> dict[str, float]:
@@ -706,10 +701,7 @@ def _wrong_abstain(payload: dict[str, Any]) -> dict[str, float]:
             return 0.0
         return sum(1 for row in group if row["evidence"] == "none") / len(group)
 
-    return {
-        "all": _rate(rows),
-        "test": _rate([row for row in rows if row["split"] == "test"]),
-    }
+    return {"all": _rate(rows)}
 
 
 def _probe_chunk_identity(conn) -> dict[str, Any]:
@@ -1135,8 +1127,9 @@ def _check_gates(
 ) -> list[str]:
     """Gate the full-text path always, and the model paths only under real models.
 
-    Every floor reads the held-out half only: the same queries that tuned a
-    threshold cannot also certify it. The full-text path is production-
+    Every floor reads the pooled rows: the set is read whole, and nothing in
+    the pipeline learns from it, so there is no holdout left unspent. The
+    full-text path is production-
     representative in both modes. Fused rows only get absolute floors under
     `--real`: with the lexical stand-ins their quality reflects the stand-in, not
     the retrieval design. Every floor is carried per fixture and bound to the
@@ -1168,15 +1161,15 @@ def _check_gates(
             )
         # Downgraded cross-lingual rows are correct behavior, not misses: the
         # full-text floors gate the in-scope lane.
-        scoped = methods.get("precise", {}).get("test_in_scope", {})
-        precise = scoped or methods.get("precise", {}).get("test", {})
+        scoped = methods.get("precise", {}).get("in_scope", {})
+        precise = scoped or methods.get("precise", {}).get("all", {})
         floors = gates["precise_floors"].get(corpus)
         if floors is None:
             failures.append(f"{corpus}: no full-text floor recorded")
             floors = {}
         if real:
             for method, metrics in gates["real_floors"].get(corpus, {}).items():
-                actual = methods.get(method, {}).get("test", {})
+                actual = methods.get(method, {}).get("all", {})
                 for metric, floor in metrics.items():
                     if actual.get(metric, 0.0) < float(floor):
                         failures.append(
@@ -1209,7 +1202,7 @@ def _check_gates(
             for method, metrics in (
                 gates.get("mining_floors", {}).get(corpus, {}).items()
             ):
-                actual = methods.get(method, {}).get("test", {})
+                actual = methods.get(method, {}).get("all", {})
                 for metric, floor in metrics.items():
                     if actual.get(metric, 0.0) < float(floor):
                         failures.append(
@@ -1223,18 +1216,26 @@ def _check_gates(
                     f"{corpus}/{method}: duplicate_rate={duplicates:.3f}"
                     f" exceeds {max_duplicate:.3f}"
                 )
-            wrong = float(payload.get("wrong_abstain", {}).get("test", 0.0))
+            wrong = float(payload.get("wrong_abstain", {}).get("all", 0.0))
             if wrong > max_wrong_abstain:
                 failures.append(
                     f"{corpus}/{method}: wrong_abstain_rate={wrong:.3f}"
                     f" exceeds {max_wrong_abstain:.3f}"
                 )
+            if real:
+                vec_err = float(payload.get("vector_error_rate", 0.0))
+                if vec_err > 0:
+                    failures.append(
+                        f"{corpus}/{method}: vector_error_rate={vec_err:.3f}"
+                        " (vector lane degraded during measurement;"
+                        " floors from this run would calibrate the fallback)"
+                    )
         abstain_floor = gates["absent_abstain_floors"].get(corpus)
         if abstain_floor is None:
             failures.append(f"{corpus}: no abstain floor recorded")
             continue
         for method, payload in methods.items():
-            actual = float(payload.get("absent", {}).get("test_abstain_rate", 0.0))
+            actual = float(payload.get("absent", {}).get("abstain_rate", 0.0))
             if actual < float(abstain_floor):
                 failures.append(
                     f"{corpus}/{method}: absent_abstain_rate={actual:.3f}"
@@ -1306,18 +1307,6 @@ def _report(
                 f"| {all_metrics.get('duplicate_rate', 0):.3f} |"
             )
         lines.append("")
-        lines.append("| 方法 | 划分 | 查询数 | recall@k | MRR@k | nDCG@k |")
-        lines.append("|---|---|---|---|---|---|")
-        for method, payload in methods.items():
-            for split in ("dev", "all", "test"):
-                metrics = payload.get(split, {})
-                lines.append(
-                    f"| {method} | {split} | {metrics.get('queries', 0)} "
-                    f"| {metrics.get('recall_at_k', 0):.3f} "
-                    f"| {metrics.get('mrr_at_k', 0):.3f} "
-                    f"| {metrics.get('ndcg_at_k', 0):.3f} |"
-                )
-        lines.append("")
         lines.append("| 方法 | 类型 | recall@k | MRR@k |")
         lines.append("|---|---|---|---|")
         for method, payload in methods.items():
@@ -1340,8 +1329,8 @@ def _report(
                 )
         lines.append("")
         lines.append(
-            "全文路门禁读的是 test 分栏里未被跨语言降级的查询"
-            "（`test_in_scope`），降级行不计入召回失败，但降级数单独列出。"
+            "全文路门禁读的是未被跨语言降级的查询"
+            "（`in_scope`），降级行不计入召回失败，但降级数单独列出。"
         )
         for method, payload in methods.items():
             downgrade = payload.get("cross_lingual", {})

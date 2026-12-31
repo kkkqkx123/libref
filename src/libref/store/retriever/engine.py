@@ -62,6 +62,10 @@ class HybridRetriever(Assembly, Fusion):
         min_pool: int = 0,
         version_ids: list[int] | None = None,
         api_names: set[str] | None = None,
+        soft_block_type: str | Sequence[str] | None = None,
+        soft_exclude_deprecated: bool = False,
+        soft_min_code_ratio: float | None = None,
+        soft_penalty: float = 0.5,
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """Hybrid retrieval, returning results plus a status map with degraded reasons and road counts.
 
@@ -235,6 +239,24 @@ class HybridRetriever(Assembly, Fusion):
             fused = pre_filter_fused
         else:
             fused = filtered
+        # Automatic intent facets soften instead of deleting: mismatching
+        # documents stay in the pool with a score penalty at assembly time.
+        # Explicit caller filters above remain hard and unchanged.
+        soft_keep: set[int] | None = None
+        if (
+            soft_block_type
+            or soft_min_code_ratio is not None
+            or soft_exclude_deprecated
+        ):
+            soft_keep = set(
+                filter_by_doc_facets(
+                    self._conn,
+                    list(fused),
+                    block_type=soft_block_type,
+                    exclude_deprecated=soft_exclude_deprecated,
+                    min_code_ratio=soft_min_code_ratio,
+                )
+            )
         cross_lingual = _cross_lingual_miss(query, fts_ids, vec_ids)
         if self._debug is not None:
             self._debug.record("fts", fts_ids)
@@ -303,6 +325,8 @@ class HybridRetriever(Assembly, Fusion):
             rerank_scores=rerank_scores,
             version_ids=scoped_vids,
             api_names=api_names,
+            soft_keep=soft_keep,
+            soft_penalty=soft_penalty,
         )
         if not window_ok:
             degraded = True

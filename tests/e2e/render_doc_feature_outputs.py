@@ -477,8 +477,7 @@ def _question_lines(
             if issues:
                 problems.append(f"{question['id']}: {', '.join(issues)}")
             lines.append(
-                f"- {question['id']} [{question['source']}/{question['split']}] "
-                f"{question['query']}"
+                f"- {question['id']} [{question['source']}] {question['query']}"
             )
             lines.append(
                 f"  targets={_dump(question['targets'])} "

@@ -139,6 +139,7 @@ class SqliteVecStore:
                 cached = pickle.load(handle)
             if cached.get("signature") == signature:
                 self._cache = dict(zip(cached["ids"].tolist(), cached["vectors"]))
+                self._prebuild_matrices()
                 self._prepared = True
                 return 0
         for start in range(0, len(rows), self._batch):
@@ -160,8 +161,26 @@ class SqliteVecStore:
                     handle,
                     protocol=pickle.HIGHEST_PROTOCOL,
                 )
+        self._prebuild_matrices()
         self._prepared = True
         return len(rows)
+
+    def _prebuild_matrices(self) -> None:
+        """Build every version matrix up front, on the conn-owning thread.
+
+        Multi-version searches fan out over worker threads; a lazy matrix
+        build there would query the shared sqlite connection off-thread and
+        raise, which the engine silently degrades to FTS-only. Prebuilding
+        keeps worker-thread searches pure cache reads.
+        """
+        version_ids = [
+            int(row[0])
+            for row in self._conn.execute(
+                "SELECT DISTINCT version_id FROM documents WHERE version_id IS NOT NULL"
+            ).fetchall()
+        ]
+        for version_id in version_ids:
+            self._matrix(version_id)
 
     def _matrix(self, version_id: int) -> tuple[list[int], Any]:
         """Dense matrix of one corpus plus its row ids, built once per corpus."""

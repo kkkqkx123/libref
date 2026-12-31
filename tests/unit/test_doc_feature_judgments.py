@@ -41,8 +41,6 @@ def test_frozen_questions_follow_authoring_rules() -> None:
     total = 0
     for name, rows in frozen.items():
         assert len(rows) == 30, name
-        splits = {"dev": 0, "test": 0}
-        urls: dict[str, str] = {}
         for row in rows:
             total += 1
             for key in (
@@ -60,13 +58,6 @@ def test_frozen_questions_follow_authoring_rules() -> None:
             assert set(row["grades"]) == {"strong", "general", "miss"}
             assert row["expected_facets"].get("heading")
             assert row["expected_facets"].get("block_type")
-            assert row["split"] in splits
-            splits[row["split"]] += 1
-            for url in row["targets"]:
-                assert urls.setdefault(str(url), row["split"]) == row["split"], (
-                    name,
-                    url,
-                )
             query = str(row["query"])
             for entity in row.get("expected_entities") or []:
                 assert entity in query or entity.split(".")[-1] in query, (
@@ -80,7 +71,6 @@ def test_frozen_questions_follow_authoring_rules() -> None:
                 assert DEPRECATION.search(query), (name, row["id"])
             if "expected_feature_nodes" in row:
                 assert row["expected_feature_nodes"], (name, row["id"])
-        assert splits == {"dev": 15, "test": 15}, name
     assert total == 270
 
 

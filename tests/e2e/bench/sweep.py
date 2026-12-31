@@ -7,7 +7,7 @@ time.
 
 Usage:
     uv run python -m tests.e2e.bench.sweep [--out DIR] [--group NAME]... [--real]
-        [--data DIR] [--manifest PATH] [--variants PATH] [--split dev|test]
+        [--data DIR] [--manifest PATH] [--variants PATH]
         [--repeat N] [--diagnose]
 
 Without `--real` the vector and rerank endpoints are the deterministic stand-ins;
@@ -15,8 +15,9 @@ with it they are the real models from the repository environment file, which is
 what makes the fusion and rerank knobs calibrated rather than merely wired.
 
 `--variants` replaces the retrieval variant table for threshold grids and sub-arms,
-`--split test` evaluates the held-out half, `--repeat N` measures run-to-run jitter,
-and `--diagnose` records query anchor coverage per corpus and query type.
+`--repeat N` measures run-to-run jitter, and `--diagnose` records query anchor
+coverage per corpus and query type. Every run reads the whole judgment set:
+the arms are pre-registered comparisons, not fits, so no half is held out.
 """
 
 from __future__ import annotations
@@ -356,12 +357,6 @@ def _parse_args() -> argparse.Namespace:
         help="JSON file replacing the retrieval variant table for grid sweeps",
     )
     parser.add_argument(
-        "--split",
-        choices=("dev", "test"),
-        default="dev",
-        help="judgment half to score (dev for tuning, test for gate checks)",
-    )
-    parser.add_argument(
         "--repeat",
         type=int,
         default=1,
@@ -409,7 +404,6 @@ def _run_retrieval_variants(
     manifest_path: Path,
     groups: set[str] | None,
     real: bool,
-    split: str,
     repeat: int,
     variants: list[dict[str, Any]],
     vector_cache: Path | None = None,
@@ -431,7 +425,7 @@ def _run_retrieval_variants(
     )
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    judgments = _split_only(_load(), split)
+    judgments = _load()
     fixtures = manifest["fixtures"]
     scopes = {
         name: {
@@ -489,7 +483,7 @@ def _run_retrieval_variants(
                     )
                 summary = _aggregate(repeats[-1], limit_k)
                 for method in variant["methods"]:
-                    metrics = summary[method][split]
+                    metrics = summary[method]["all"]
                     series[
                         (variant["group"], variant["name"], corpus, method, limit_k)
                     ] = _series(repeats[-1][method], limit_k)
@@ -507,7 +501,6 @@ def _run_retrieval_variants(
                         {
                             "group": variant["group"],
                             "name": variant["name"],
-                            "split": split,
                             "corpus": corpus,
                             "method": method,
                             "limit": limit_k,
@@ -531,6 +524,9 @@ def _run_retrieval_variants(
                             "filter_queries": _subset_count(
                                 repeats[-1][method], "filter_triggered"
                             ),
+                            "intent_queries": _subset_count(
+                                repeats[-1][method], "intent_query"
+                            ),
                             "median_ms": metrics.get("median_ms", 0.0),
                             "duplicate_rate": metrics["duplicate_rate"],
                             "by_type": by_type,
@@ -547,9 +543,7 @@ def _run_retrieval_variants(
     return rows
 
 
-def _run_chunking_variants(
-    groups: set[str] | None, real: bool, split: str
-) -> list[dict[str, Any]]:
+def _run_chunking_variants(groups: set[str] | None, real: bool) -> list[dict[str, Any]]:
     from libref.db import open_db
     from tests.e2e.bench import archive as bench_archive
     from tests.e2e.bench.build import build
@@ -562,7 +556,7 @@ def _run_chunking_variants(
         real_settings,
     )
 
-    judgments = _split_only(_load(), split)
+    judgments = _load()
     docs_ids = [
         bench_archive.fixture_id(entry)
         for entry in bench_archive.select()
@@ -617,7 +611,7 @@ def _run_chunking_variants(
                 )
                 summary = _aggregate(evaluation, 5)
                 for method in ("precise", "fused"):
-                    metrics = summary[method][split]
+                    metrics = summary[method]["all"]
                     series[(variant["group"], variant["name"], docs_id, method, 5)] = (
                         _series(evaluation[method], 5)
                     )
@@ -642,16 +636,6 @@ def _run_chunking_variants(
                 conn.close()
     _annotate(rows, series)
     return rows
-
-
-def _split_only(
-    judgments: dict[str, list[dict[str, Any]]], split: str
-) -> dict[str, Any]:
-    """Read only the requested half: dev for tuning, test for gate checks."""
-    return {
-        corpus: [entry for entry in entries if entry["split"] == split]
-        for corpus, entries in judgments.items()
-    }
 
 
 def _answerable_rows(evaluation: dict[str, Any]) -> list[dict[str, Any]]:
@@ -734,6 +718,11 @@ def _series(evaluation: dict[str, Any], k: int) -> dict[str, list[float]]:
         for row, value in zip(rows, values["recall"], strict=True)
         if row.get("filter_triggered")
     ]
+    values["intent_mrr"] = [
+        value
+        for row, value in zip(rows, values["mrr"], strict=True)
+        if row.get("intent_query")
+    ]
     return values
 
 
@@ -747,6 +736,7 @@ EFFECT_METRICS = (
     "expansion_recall",
     "filter_mrr",
     "filter_recall",
+    "intent_mrr",
 )
 
 _JITTER_KEY = {
@@ -756,6 +746,7 @@ _JITTER_KEY = {
     "filter_mrr": "mrr_at_k",
     "expansion_recall": "recall_at_k",
     "filter_recall": "recall_at_k",
+    "intent_mrr": "mrr_at_k",
     "ndcg": "ndcg_at_k",
 }
 
@@ -935,6 +926,7 @@ def _write(out_dir: Path, rows: list[dict[str, Any]]) -> Path:
             "Δ锚定MRR [95%] | 主显著",
             "Δ扩张Recall [95%] | 主显著",
             "Δ过滤MRR [95%] | 显著",
+            "Δ意图MRR [95%] | 显著",
         ]
         if has_chunks:
             columns.append("块数")
@@ -963,6 +955,7 @@ def _write(out_dir: Path, rows: list[dict[str, Any]]) -> Path:
                 _delta_cell(item, "anchored_mrr").removesuffix(" |"),
                 _delta_cell(item, "expansion_recall").removesuffix(" |"),
                 _delta_cell(item, "filter_mrr").removesuffix(" |"),
+                _delta_cell(item, "intent_mrr").removesuffix(" |"),
             ]
             if has_chunks:
                 cells.append(str(item.get("chunks", "")))
@@ -1011,9 +1004,8 @@ def _diagnose_anchors(
     data_dir: Path,
     manifest_path: Path,
     out_dir: Path,
-    split: str,
 ) -> dict[str, Any]:
-    """Measure how often dev/test queries anchor to mined API names per query type."""
+    """Measure how often queries anchor to mined API names per query type."""
     from libref.db import open_db
     from libref.store.retriever.features import _mined_api_names
     from tests.e2e.bench.evaluate import (
@@ -1024,9 +1016,9 @@ def _diagnose_anchors(
     )
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    judgments = _split_only(_load(), split)
+    judgments = _load()
     conn = open_db(data_dir / "bench.db")
-    out: dict[str, Any] = {"split": split, "corpora": {}}
+    out: dict[str, Any] = {"corpora": {}}
     try:
         for name, info in manifest["fixtures"].items():
             if name not in judgments or info.get("tier") == "pool":
@@ -1039,6 +1031,7 @@ def _diagnose_anchors(
             version_id = _version_id(conn, scope)
             names = _mined_api_names(conn, [version_id])
             by_type: dict[str, dict[str, Any]] = {}
+            by_intent: dict[str, dict[str, Any]] = {}
             for entry in judgments[name]:
                 qtype = str(entry["type"])
                 bucket = by_type.setdefault(
@@ -1064,10 +1057,27 @@ def _diagnose_anchors(
                     bucket["expansion_eligible"] += 1
                 if triggered:
                     bucket["filter_triggered"] += 1
+                intent_bucket = by_intent.setdefault(
+                    str(entry.get("intent") or "none"),
+                    {
+                        "queries": 0,
+                        "anchored": 0,
+                        "expansion_eligible": 0,
+                        "filter_triggered": 0,
+                    },
+                )
+                intent_bucket["queries"] += 1
+                if anchored:
+                    intent_bucket["anchored"] += 1
+                if expansion:
+                    intent_bucket["expansion_eligible"] += 1
+                if triggered:
+                    intent_bucket["filter_triggered"] += 1
             out["corpora"][name] = {
                 "api_names": len(names),
                 "snippet_funnel": _snippet_funnel(conn, version_id),
                 "by_type": by_type,
+                "by_intent": by_intent,
             }
     finally:
         conn.close()
@@ -1090,16 +1100,15 @@ def main() -> int:
         manifest_path,
         groups,
         args.real,
-        args.split,
         args.repeat,
         variants,
         Path(args.vector_cache) if args.vector_cache else None,
     )
     if args.variants is None:
-        rows += _run_chunking_variants(groups, args.real, args.split)
+        rows += _run_chunking_variants(groups, args.real)
     path = _write(out_dir, rows)
     if args.diagnose:
-        _diagnose_anchors(data_dir, manifest_path, out_dir, args.split)
+        _diagnose_anchors(data_dir, manifest_path, out_dir)
     print(f"sweep: {path}")
     return 0
 

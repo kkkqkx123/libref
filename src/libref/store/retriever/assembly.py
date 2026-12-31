@@ -1,14 +1,17 @@
 """Passage assembly and evidence window expansion.
 
-Mining scoring is gated on query API anchors and measures conditional coverage
-of query-anchored usage patterns; semantic queries without anchors get no bonus.
+Mining scoring is gated on query API anchors plus parameter/example intent
+and measures conditional coverage of query-anchored usage patterns; queries
+without anchors or without that intent get no bonus. Automatic intent
+facet mismatches are softened here by a score penalty, never by deletion;
+hard facet filters stay an engine-level caller decision.
 """
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, Any
 
-from libref.mining.idiom import reuse_diversity
 from libref.mining.scoring import (
     capped_alpha,
     conditional_coverage_for_entities,
@@ -16,9 +19,9 @@ from libref.mining.scoring import (
 )
 from libref.store.retriever.candidates import _fetch_details
 from libref.store.retriever.features import (
-    _cluster_sets,
     _pattern_supports,
     doc_feature_annotations,
+    query_usage_intent,
 )
 from libref.text.snippet import truncate_material
 
@@ -38,6 +41,8 @@ class Assembly:
         rerank_scores: dict[int, float] | None = None,
         version_ids: list[int],
         api_names: set[str],
+        soft_keep: set[int] | None = None,
+        soft_penalty: float = 0.5,
     ) -> list[dict[str, Any]]:
         from libref.config import setting_or_default
 
@@ -52,21 +57,16 @@ class Assembly:
         vids = sorted(set(version_ids))
         anchors: list[str] = []
         patterns: dict[int, list[tuple[list[str], int]]] = {}
-        clusters: dict[int, list[set[str]]] = {}
         alpha = 0.0
-        if raw_alpha > 0 and vids and api_names:
+        if raw_alpha > 0 and vids and api_names and query_usage_intent(query):
             anchors = query_api_anchors(query, api_names)
             if anchors:
                 wanted = set(anchors)
                 patterns = _pattern_supports(self._conn, vids, wanted)
-                clusters = _cluster_sets(self._conn, vids, wanted)
-                health_rows = [
-                    {"support": s} for plist in patterns.values() for _, s in plist
-                ]
-                pattern_health = reuse_diversity(health_rows, [])
-                alpha = capped_alpha(
-                    raw_alpha, float(pattern_health.get("reusability", 0.0))
-                )
+                supports = [s for plist in patterns.values() for _, s in plist]
+                mean_support = (sum(supports) / len(supports)) if supports else 0.0
+                reusability = math.log(mean_support) if mean_support > 1 else 0.0
+                alpha = capped_alpha(raw_alpha, reusability)
         scored: list[tuple[float, int]] = []
         for doc in fused:
             info = details.get(doc)
@@ -76,24 +76,23 @@ class Assembly:
                 base = rerank_scores.get(doc, rrf.get(doc, 0.0))
             else:
                 base = rrf.get(doc, 0.0)
-            have_entities = list(
-                dict.fromkeys(
-                    [
-                        *(info.get("entities", []) or []),
-                        *(info.get("aligned_entities", []) or []),
-                    ]
-                )
-            )
+            entity_weights: dict[str, float] = {
+                str(name): float(conf)
+                for name, conf in (info.get("aligned_weights") or {}).items()
+            }
+            for name in info.get("entities", []) or []:
+                entity_weights[str(name)] = 1.0
             bonus = 0.0
             if alpha > 0 and anchors:
                 vid = info["version_id"]
                 bonus = conditional_coverage_for_entities(
-                    have_entities,
+                    entity_weights,
                     anchors,
                     patterns.get(vid, []),
-                    clusters.get(vid, []),
                 )
             final = base * (1.0 + alpha * bonus)
+            if soft_keep is not None and doc not in soft_keep:
+                final *= soft_penalty
             scored.append((final, doc))
         scored.sort(key=lambda kv: kv[0], reverse=True)
         out: list[dict[str, Any]] = []
@@ -151,6 +150,8 @@ class Assembly:
         rerank_scores: dict[int, float] | None = None,
         version_ids: list[int],
         api_names: set[str],
+        soft_keep: set[int] | None = None,
+        soft_penalty: float = 0.5,
     ) -> tuple[list[dict[str, Any]], bool]:
         """Post-processing chain: assembly runs in order; on window-expansion failure the assembled order is kept."""
         results = self._assemble(
@@ -161,6 +162,8 @@ class Assembly:
             rerank_scores=rerank_scores,
             version_ids=version_ids,
             api_names=api_names,
+            soft_keep=soft_keep,
+            soft_penalty=soft_penalty,
         )
         results, ok = self._expand_windows(
             results, enabled=expand_window, radius=window_radius

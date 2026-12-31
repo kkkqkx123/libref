@@ -11,7 +11,13 @@ import json
 
 import pytest
 
-from tests.e2e.bench.evaluate import _block_in_pool, _classify_pool, _load
+from tests.e2e.bench.evaluate import (
+    _block_in_pool,
+    _check_gates,
+    _classify_pool,
+    _load,
+    _vector_error_rate,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -26,7 +32,6 @@ def _entry(**overrides):
     base = {
         "id": "Q1",
         "type": "qualified",
-        "split": "dev" if overrides.pop("dev", False) else "test",
         "query": "timeout settings",
         "targets": [],
     }
@@ -39,7 +44,7 @@ def test_load_derives_query_language_from_script(tmp_path):
         tmp_path,
         {
             "corpus": [
-                _entry(id="Q1", dev=True, query="证书校验"),
+                _entry(id="Q1", query="证书校验"),
                 _entry(id="Q2", query="timeout settings"),
             ]
         },
@@ -55,6 +60,52 @@ def test_load_rejects_unknown_scope_and_language(tmp_path):
     path = _judgments_file(tmp_path, {"corpus": [_entry(query_lang="fr")]})
     with pytest.raises(SystemExit):
         _load(path)
+
+
+def test_vector_error_rate_counts_degraded_rows():
+    payload = {
+        "by_type": {
+            "qualified": [{"vector_error": True}, {"vector_error": False}],
+            "absent": [{"vector_error": True}],
+        }
+    }
+    assert _vector_error_rate(payload) == pytest.approx(2 / 3)
+    assert _vector_error_rate({"by_type": {}}) == 0.0
+
+
+def test_check_gates_rejects_degraded_vector_lane():
+    def payload(rate):
+        return {
+            "all": {"duplicate_rate": 0.0},
+            "by_direction": {},
+            "absent": {"abstain_rate": 0.5},
+            "wrong_abstain": {"all": 0.0},
+            "vector_error_rate": rate,
+        }
+
+    gates = {
+        "invariants": {"max_duplicate_rate": 1.0, "max_wrong_abstain_rate": 1.0},
+        "revisions": {"c/docs": "r1"},
+        "precise_floors": {"c/docs": {}},
+        "absent_abstain_floors": {"c/docs": 0.4},
+        "real_floors": {},
+        "cross_lingual_floors": {},
+        "mining_floors": {},
+    }
+    degraded = _check_gates(
+        {"c/docs": {"fused": payload(0.25)}},
+        gates,
+        real=True,
+        revisions={"c/docs": "r1"},
+    )
+    assert any("vector_error_rate" in item for item in degraded)
+    healthy = _check_gates(
+        {"c/docs": {"fused": payload(0.0)}},
+        gates,
+        real=True,
+        revisions={"c/docs": "r1"},
+    )
+    assert not any("vector_error_rate" in item for item in healthy)
 
 
 def test_block_in_pool_requires_the_named_section():

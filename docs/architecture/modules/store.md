@@ -47,7 +47,7 @@
 3. **向量候选**：先剔除 (model, dim) 与配置不符的漂移版本（`version_drift` 降级）→ 嵌入查询（失败降级纯 FTS）→ 多版本时截断至 `retrieval_max_versions`（默认 8）并发检索后按 (score, id) 合并。可选用法扩张：查询锚定 API 的模式同伴与簇成员按 `usage_expansion_budget` 在既有召回预算内与全文候选竞争槽位，全文召回至少保留一半预算；`debug` 独立记录扩张与过滤阶段。挖掘读取经实体源绑定展开：文档版本同时读其绑定代码版本的模式与簇（词表对源侧名称设链接/限定名护栏），文档召回本身仍限查询版本。
 4. **RRF 融合**：`score(doc) = Σ w_lane/(rrf_k + rank_lane(doc))`，k=20 平滑常数，双通道权重各 1.0。
 5. **同源去重折叠**：两条分块通道（BM25 辅助 + embedding 主）索引同一 section；按 alignment key 分组后，凡 (key, part) 已有正文孪生的 BM25 行丢弃；每组最多保留 2 个 chunk（合并 section 合法地拆多块）。
-6. **特征过滤**（features.py）：block_type 白名单 / min_code_ratio / exclude_deprecated / aligned_only（仅 symbol/signature 级对齐的文档），基于 doc_features 与 doc_api_links 表；表缺失时放行。参数/示例类查询可由 `usage_intent_filters` 自动触发 block_type 与代码比例过滤。对齐边只用于过滤与结果增强，不产生无条件排序加成。
+6. **特征过滤**（features.py）：block_type 白名单 / min_code_ratio / exclude_deprecated / aligned_only（仅 symbol/signature 级对齐的文档），基于 doc_features 与 doc_api_links 表；表缺失时放行。参数/示例类查询可由 `usage_intent_filters` 自动触发 block_type 与代码比例的软惩罚（组装时降权，不删除文档）；显式调用方过滤仍为硬过滤。对齐边只用于过滤与结果增强，不产生无条件排序加成。
 7. **重排**：只作用于 recall 头部 `window = min(assemble_window, rerank_top_n)`；取正文截断后交 rerank 函数；失败保留融合序并记 `rerank_error` 降级。
 8. **组装与意图门控覆盖**（assembly.py）：
 
